@@ -44,6 +44,26 @@ public final class MySqlWmsTenantMfaThrottleStorageAdapter
     }
 
     @Override
+    public java.util.Optional<WmsTenantMfaThrottleDecision> findDecision(
+            WmsTenantMfaThrottleBucketKey key,
+            Instant windowStartedAt) {
+        Objects.requireNonNull(key, "key must not be null");
+        Objects.requireNonNull(windowStartedAt, "windowStartedAt must not be null");
+        byte[] digest = HexFormat.of().parseHex(key.digestHex());
+        LocalDateTime window = LocalDateTime.ofInstant(windowStartedAt, ZoneOffset.UTC);
+        return jdbcTemplate.query("""
+                SELECT attempt_count, blocked_until
+                FROM wms_tenant_mfa_throttle_buckets
+                WHERE bucket_type = ? AND key_version = ? AND bucket_key_hash = ? AND window_started_at = ?
+                """, (rs, row) -> {
+            LocalDateTime storedBlock = rs.getObject("blocked_until", LocalDateTime.class);
+            return new WmsTenantMfaThrottleDecision(rs.getLong("attempt_count"),
+                    storedBlock == null ? null : storedBlock.toInstant(ZoneOffset.UTC));
+        }, key.type().name(), key.keyVersion(), digest, window).stream().findFirst();
+    }
+
+
+    @Override
     public WmsTenantMfaThrottleDecision recordAttempt(
             WmsTenantMfaThrottleBucketKey key,
             Instant windowStartedAt,
