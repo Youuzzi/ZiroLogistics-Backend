@@ -17,12 +17,16 @@ import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Profile;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.validation.annotation.Validated;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
 @RestController
+@Validated
 @Profile("wms")
 @RequestMapping("/api/wms/v1/tenants/current")
 @Conditional(WmsHttpApiEnabledCondition.class)
@@ -35,8 +39,10 @@ public class WmsWarehouseController {
     }
 
     @GetMapping("/warehouses")
-    public List<Map<String, Object>> listWarehouses(Authentication authentication) {
-        return service.listWarehouses(principal(authentication));
+    public Map<String, Object> listWarehouses(Authentication authentication,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "50") @Min(1) @Max(100) int size) {
+        return service.listWarehousesPage(principal(authentication), page, size);
     }
 
     @PostMapping("/warehouses")
@@ -68,9 +74,11 @@ public class WmsWarehouseController {
     }
 
     @GetMapping("/warehouses/{warehousePublicId}/locations")
-    public List<Map<String, Object>> listLocations(
-            Authentication authentication, @PathVariable String warehousePublicId) {
-        return service.listLocations(principal(authentication), warehousePublicId);
+    public Map<String, Object> listLocations(
+            Authentication authentication, @PathVariable String warehousePublicId,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "50") @Min(1) @Max(100) int size) {
+        return service.listLocationsPage(principal(authentication), warehousePublicId, page, size);
     }
 
     @PostMapping("/warehouses/{warehousePublicId}/locations")
