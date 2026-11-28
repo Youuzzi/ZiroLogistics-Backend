@@ -39,10 +39,14 @@ public class WmsWarehouseController {
     }
 
     @GetMapping("/warehouses")
-    public Map<String, Object> listWarehouses(Authentication authentication,
-            @RequestParam(defaultValue = "0") @Min(0) int page,
-            @RequestParam(defaultValue = "50") @Min(1) @Max(100) int size) {
-        return service.listWarehousesPage(principal(authentication), page, size);
+    public Object listWarehouses(Authentication authentication,
+            @RequestParam(required = false) @Min(0) Integer page,
+            @RequestParam(required = false) @Min(1) @Max(100) Integer size) {
+        WmsAuthenticatedPrincipal principal = principal(authentication);
+        if (page == null && size == null) {
+            return service.listWarehouses(principal);
+        }
+        return service.listWarehousesPage(principal, page == null ? 0 : page, size == null ? 50 : size);
     }
 
     @PostMapping("/warehouses")
@@ -74,11 +78,16 @@ public class WmsWarehouseController {
     }
 
     @GetMapping("/warehouses/{warehousePublicId}/locations")
-    public Map<String, Object> listLocations(
+    public Object listLocations(
             Authentication authentication, @PathVariable String warehousePublicId,
-            @RequestParam(defaultValue = "0") @Min(0) int page,
-            @RequestParam(defaultValue = "50") @Min(1) @Max(100) int size) {
-        return service.listLocationsPage(principal(authentication), warehousePublicId, page, size);
+            @RequestParam(required = false) @Min(0) Integer page,
+            @RequestParam(required = false) @Min(1) @Max(100) Integer size) {
+        WmsAuthenticatedPrincipal principal = principal(authentication);
+        if (page == null && size == null) {
+            return service.listLocations(principal, warehousePublicId);
+        }
+        return service.listLocationsPage(principal, warehousePublicId,
+                page == null ? 0 : page, size == null ? 50 : size);
     }
 
     @PostMapping("/warehouses/{warehousePublicId}/locations")
