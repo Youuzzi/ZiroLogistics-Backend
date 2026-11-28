@@ -10,6 +10,9 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -23,7 +26,7 @@ import java.util.UUID;
  * so a concurrent revocation cannot race past the authorization decision.
  */
 @Service
-public class PlatformSupportGrantAccessEvaluator {
+public class PlatformSupportGrantAccessEvaluator {\n    private static final Duration MAX_MFA_AGE = Duration.ofMinutes(5);
     private static final String ACCESS_SQL = """
             SELECT support_grant.id AS grant_id,
                    support_grant.tenant_id AS tenant_id,
