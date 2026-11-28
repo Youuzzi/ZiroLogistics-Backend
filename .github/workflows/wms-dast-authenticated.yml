@@ -182,7 +182,7 @@ jobs:
             zap-api-scan.py \
             -t /zap/wrk/docs/security/wms-dast-authenticated-openapi.yaml \
             -f openapi \
-            -z "-configfile /zap/wrk/zap-auth-options.prop" \
+            -z "-port 18080 -configfile /zap/wrk/zap-auth-options.prop" \
             -r /zap/wrk/target/wms-dast-authenticated/report.html \
             -w /zap/wrk/target/wms-dast-authenticated/report.md \
             -J /zap/wrk/target/wms-dast-authenticated/report.json \
