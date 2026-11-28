@@ -25,6 +25,8 @@ class PlatformOwnerBootstrapTokenServiceTest {
         assertEquals(1, issued.keyVersion());
         assertTrue(service.matches(issued.rawToken(), issued.digest(), issued.keyVersion()));
         assertFalse(Arrays.equals(issued.rawToken().getBytes(), issued.digest()));
+        assertFalse(issued.toString().contains(issued.rawToken()));
+        assertFalse(issued.toString().contains(Arrays.toString(issued.digest())));
     }
 
     @Test
