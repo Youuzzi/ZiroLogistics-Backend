@@ -2,6 +2,7 @@ package com.zirocraft.zirologistics.wms.security.mfa.application;
 
 import java.time.Instant;
 import java.util.UUID;
+import java.util.Optional;
 
 /**
  * Persistence boundary for the tenant TOTP factor enrollment lifecycle.
@@ -18,6 +19,16 @@ public interface WmsTenantMfaFactorLifecyclePort {
             byte[] encryptedSeed,
             Instant createdAt,
             Instant expiresAt);
+
+    /**
+     * Loads unexpired encrypted material for the exact active account and
+     * pending factor. Plaintext seed material must only be produced in memory
+     * by the application service and must never be returned by persistence.
+     */
+    Optional<WmsTenantMfaPendingFactor> findPendingFactor(
+            String userPublicId,
+            UUID factorPublicId,
+            Instant now);
 
     boolean activatePendingFactor(
             String userPublicId,
