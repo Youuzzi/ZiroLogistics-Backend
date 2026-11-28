@@ -1,0 +1,202 @@
+package com.zirocraft.zirologistics.wms.platform.support.application;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.zirocraft.zirologistics.wms.platform.security.PlatformAuthenticatedPrincipal;
+import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.MigrationVersion;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.IllegalTransactionStateException;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.EnableTransactionManagement;
+import org.springframework.test.util.AopTestUtils;
+import org.testcontainers.containers.MySQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+import javax.sql.DataSource;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.*;
+
+@Testcontainers(disabledWithoutDocker = true)
+class PlatformSupportTenantMetadataReadMySqlIntegrationTest {
+    @Container
+    static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4")
+            .withDatabaseName("zirowms_support_metadata_test")
+            .withUsername("wms_support_metadata_test")
+            .withPassword("wms_support_metadata_test");
+
+    @AfterEach
+    void clearSecurityContext() {
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void grantLockAuditAndTenantMetadataReadShareOneTransactionAndFailClosed() {
+        Flyway.configure()
+                .dataSource(MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword())
+                .locations("classpath:db/wms-migration")
+                .target(MigrationVersion.fromVersion("30"))
+                .load()
+                .migrate();
+
+        DataSource dataSource = new DriverManagerDataSource(
+                MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword());
+        try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext()) {
+            context.registerBean(DataSource.class, () -> dataSource);
+            context.register(TestConfiguration.class);
+            context.refresh();
+
+            JdbcTemplate jdbc = context.getBean(JdbcTemplate.class);
+            PlatformSupportGrantAccessEvaluator evaluator =
+                    context.getBean(PlatformSupportGrantAccessEvaluator.class);
+            PlatformSupportTenantMetadataReadService service =
+                    context.getBean(PlatformSupportTenantMetadataReadService.class);
+
+            String tenantPublicId = UUID.randomUUID().toString();
+            String operatorPublicId = UUID.randomUUID().toString();
+            String approverPublicId = UUID.randomUUID().toString();
+            String grantPublicId = UUID.randomUUID().toString();
+            String operationRef = UUID.randomUUID().toString();
+            long tenantId = insertTenant(jdbc, tenantPublicId);
+            long operatorId = insertOperator(jdbc, operatorPublicId, "requester@example.test");
+            long approverId = insertOperator(jdbc, approverPublicId, "approver@example.test");
+            long grantId = insertApprovedGrant(jdbc, grantPublicId, tenantId, operatorId,
+                    approverId, operationRef);
+
+            authenticate(operatorPublicId);
+            var metadata = service.read(tenantPublicId, grantPublicId, operationRef);
+            assertThat(metadata.tenantPublicId()).isEqualTo(tenantPublicId);
+            assertThat(metadata.tenantCode()).isEqualTo("ACME-01");
+            assertThat(metadata.displayName()).isEqualTo("Acme");
+            assertThat(count(jdbc, "SELECT COUNT(*) FROM platform_audit_events WHERE operation_ref = ?",
+                    operationRef)).isEqualTo(1);
+
+            // The evaluator must never be callable outside the consumer's transaction.
+            assertThatThrownBy(() -> evaluator.authorizeRead(tenantPublicId, grantPublicId,
+                    PlatformSupportScope.TENANT_METADATA_READ, UUID.randomUUID().toString()))
+                    .isInstanceOf(IllegalTransactionStateException.class);
+
+            jdbc.update("""
+                    UPDATE platform_support_grants
+                       SET status = 'REVOKED', revoked_by_operator_id = ?,
+                           revoked_at = UTC_TIMESTAMP(6)
+                     WHERE id = ? AND status = 'APPROVED'
+                    """, approverId, grantId);
+            assertThatThrownBy(() -> service.read(tenantPublicId, grantPublicId,
+                    UUID.randomUUID().toString()))
+                    .isInstanceOf(PlatformSupportGrantRejectedException.class);
+            assertThat(count(jdbc, "SELECT COUNT(*) FROM platform_audit_events WHERE subject_public_id = ?",
+                    grantPublicId)).isEqualTo(1);
+
+            String secondGrantPublicId = UUID.randomUUID().toString();
+            String duplicateOperationRef = UUID.randomUUID().toString();
+            insertApprovedGrant(jdbc, secondGrantPublicId, tenantId, operatorId,
+                    approverId, UUID.randomUUID().toString());
+            insertExistingAudit(jdbc, operatorId, duplicateOperationRef);
+
+            assertThatThrownBy(() -> service.read(tenantPublicId, secondGrantPublicId,
+                    duplicateOperationRef))
+                    .isInstanceOf(PlatformSupportGrantRejectedException.class);
+            assertThat(count(jdbc, "SELECT COUNT(*) FROM platform_audit_events WHERE operation_ref = ?",
+                    duplicateOperationRef)).isEqualTo(1);
+        }
+    }
+
+    private static void authenticate(String operatorPublicId) {
+        SecurityContextHolder.getContext().setAuthentication(
+                UsernamePasswordAuthenticationToken.authenticated(
+                        new PlatformAuthenticatedPrincipal(operatorPublicId, Instant.now()), null, List.of()));
+    }
+
+    private static long insertTenant(JdbcTemplate jdbc, String publicId) {
+        jdbc.update("""
+                INSERT INTO tenants
+                  (public_id, tenant_code, legal_name, display_name, status, timezone, default_currency)
+                VALUES (?, 'ACME-01', 'Acme Logistics PT', 'Acme', 'ACTIVE', 'Asia/Jakarta', 'IDR')
+                """, publicId);
+        return jdbc.queryForObject("SELECT id FROM tenants WHERE public_id = ?", Long.class, publicId);
+    }
+
+    private static long insertOperator(JdbcTemplate jdbc, String publicId, String email) {
+        jdbc.update("""
+                INSERT INTO platform_operators
+                  (public_id, email, password_hash, full_name, status, email_verified_at)
+                VALUES (?, ?, '$argon2id$integration-test', 'Platform Operator', 'ACTIVE', UTC_TIMESTAMP(6))
+                """, publicId, email);
+        return jdbc.queryForObject("SELECT id FROM platform_operators WHERE public_id = ?", Long.class, publicId);
+    }
+
+    private static long insertApprovedGrant(JdbcTemplate jdbc, String publicId, long tenantId,
+                                            long requesterId, long approverId, String requestOperation) {
+        Instant now = Instant.now();
+        jdbc.update("""
+                INSERT INTO platform_support_grants
+                  (public_id, tenant_id, requested_by_operator_id, approved_by_operator_id,
+                   operation_ref, purpose, status, starts_at, expires_at, approved_at)
+                VALUES (?, ?, ?, ?, ?, 'Approved tenant metadata support inspection',
+                        'APPROVED', ?, ?, UTC_TIMESTAMP(6))
+                """, publicId, tenantId, requesterId, approverId, requestOperation,
+                Timestamp.from(now.minusSeconds(60)), Timestamp.from(now.plusSeconds(3600)));
+        long grantId = jdbc.queryForObject(
+                "SELECT id FROM platform_support_grants WHERE public_id = ?", Long.class, publicId);
+        jdbc.update("""
+                INSERT INTO platform_support_grant_scopes (grant_id, scope_code)
+                VALUES (?, 'TENANT_METADATA_READ')
+                """, grantId);
+        return grantId;
+    }
+
+    private static void insertExistingAudit(JdbcTemplate jdbc, long actorId, String operationRef) {
+        jdbc.update("""
+                INSERT INTO platform_audit_events
+                  (public_id, actor_operator_id, operation_ref, event_type,
+                   subject_type, subject_public_id, reason, change_payload)
+                VALUES (?, ?, ?, 'TEST_EXISTING_AUDIT', 'SUPPORT_GRANT', ?,
+                        'Pre-existing operation reference', '{}')
+                """, UUID.randomUUID().toString(), actorId, operationRef, UUID.randomUUID().toString());
+    }
+
+    private static int count(JdbcTemplate jdbc, String sql, String value) {
+        return jdbc.queryForObject(sql, Integer.class, value);
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @EnableTransactionManagement
+    static class TestConfiguration {
+        @Bean JdbcTemplate jdbcTemplate(DataSource dataSource) {
+            return new JdbcTemplate(dataSource);
+        }
+
+        @Bean PlatformTransactionManager transactionManager(DataSource dataSource) {
+            return new DataSourceTransactionManager(dataSource);
+        }
+
+        @Bean ObjectMapper objectMapper() {
+            return new ObjectMapper();
+        }
+
+        @Bean PlatformSupportGrantAccessEvaluator accessEvaluator(
+                JdbcTemplate jdbc, ObjectMapper objectMapper) {
+            return new PlatformSupportGrantAccessEvaluator(jdbc, objectMapper);
+        }
+
+        @Bean PlatformSupportTenantMetadataReadService metadataReadService(
+                PlatformSupportGrantAccessEvaluator evaluator, JdbcTemplate jdbc) {
+            return new PlatformSupportTenantMetadataReadService(evaluator, jdbc);
+        }
+    }
+}
