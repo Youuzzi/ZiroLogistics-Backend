@@ -1,6 +1,7 @@
 package com.zirocraft.zirologistics.wms.platform.support.application;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.zirocraft.zirologistics.wms.platform.authorization.application.PlatformPermissionEvaluator;
 import com.zirocraft.zirologistics.wms.platform.security.PlatformAuthenticatedPrincipal;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -23,6 +24,7 @@ import static org.mockito.Mockito.*;
 
 class PlatformSupportGrantAccessEvaluatorTest {
     private JdbcTemplate jdbc;
+    private PlatformPermissionEvaluator permissions;
     private PlatformSupportGrantAccessEvaluator evaluator;
     private static final Instant NOW = Instant.parse("2026-11-28T17:00:00Z");
     private final String actor = UUID.randomUUID().toString();
@@ -33,8 +35,10 @@ class PlatformSupportGrantAccessEvaluatorTest {
     @BeforeEach
     void setUp() {
         jdbc = mock(JdbcTemplate.class);
+        permissions = mock(PlatformPermissionEvaluator.class);
+        when(permissions.hasPermission(any(), eq("PLATFORM_TENANT_METADATA_READ"))).thenReturn(true);
         evaluator = new PlatformSupportGrantAccessEvaluator(
-                jdbc, new ObjectMapper(), Clock.fixed(NOW, ZoneOffset.UTC));
+                jdbc, new ObjectMapper(), permissions, Clock.fixed(NOW, ZoneOffset.UTC));
         var context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
                 new PlatformAuthenticatedPrincipal(actor, NOW.minusSeconds(60)), null, List.of()));
@@ -64,6 +68,19 @@ class PlatformSupportGrantAccessEvaluatorTest {
         assertThat(authorized.scope()).isEqualTo(PlatformSupportScope.TENANT_METADATA_READ);
         verify(jdbc).update(contains("SUPPORT_GRANT_ACCESS"), any(), eq(63L), eq(operation),
                 eq(grant), contains("TENANT_METADATA_READ"));
+    }
+
+
+    @Test
+    void deniesWhenCurrentPlatformMetadataPermissionHasBeenRevoked() {
+        when(permissions.hasPermission(any(), eq("PLATFORM_TENANT_METADATA_READ"))).thenReturn(false);
+
+        assertThatThrownBy(() -> evaluator.authorizeRead(
+                tenant, grant, PlatformSupportScope.TENANT_METADATA_READ, operation))
+                .isInstanceOf(PlatformSupportGrantRejectedException.class);
+
+        verify(permissions).hasPermission(any(), eq("PLATFORM_TENANT_METADATA_READ"));
+        verifyNoInteractions(jdbc);
     }
 
     @Test

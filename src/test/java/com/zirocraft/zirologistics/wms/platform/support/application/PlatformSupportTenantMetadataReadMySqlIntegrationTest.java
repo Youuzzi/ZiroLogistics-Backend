@@ -1,6 +1,7 @@
 package com.zirocraft.zirologistics.wms.platform.support.application;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.zirocraft.zirologistics.wms.platform.authorization.application.PlatformPermissionEvaluator;
 import com.zirocraft.zirologistics.wms.platform.security.PlatformAuthenticatedPrincipal;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.MigrationVersion;
@@ -49,7 +50,7 @@ class PlatformSupportTenantMetadataReadMySqlIntegrationTest {
         Flyway.configure()
                 .dataSource(MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword())
                 .locations("classpath:db/wms-migration")
-                .target(MigrationVersion.fromVersion("30"))
+                .target(MigrationVersion.fromVersion("33"))
                 .load()
                 .migrate();
 
@@ -74,6 +75,7 @@ class PlatformSupportTenantMetadataReadMySqlIntegrationTest {
             long tenantId = insertTenant(jdbc, tenantPublicId);
             long operatorId = insertOperator(jdbc, operatorPublicId, "requester@example.test");
             long approverId = insertOperator(jdbc, approverPublicId, "approver@example.test");
+            assignPlatformOwner(jdbc, operatorId);
             long grantId = insertApprovedGrant(jdbc, grantPublicId, tenantId, operatorId,
                     approverId, operationRef);
 
@@ -84,6 +86,15 @@ class PlatformSupportTenantMetadataReadMySqlIntegrationTest {
             assertThat(metadata.displayName()).isEqualTo("Acme");
             assertThat(count(jdbc, "SELECT COUNT(*) FROM platform_audit_events WHERE operation_ref = ?",
                     operationRef)).isEqualTo(1);
+
+            // Permission revocation must deny even while the support grant remains approved.
+            jdbc.update("UPDATE platform_permissions SET status = 'INACTIVE' WHERE permission_code = 'PLATFORM_TENANT_METADATA_READ'");
+            assertThatThrownBy(() -> service.read(tenantPublicId, grantPublicId,
+                    UUID.randomUUID().toString()))
+                    .isInstanceOf(PlatformSupportGrantRejectedException.class);
+            assertThat(count(jdbc, "SELECT COUNT(*) FROM platform_audit_events WHERE subject_public_id = ?",
+                    grantPublicId)).isEqualTo(1);
+            jdbc.update("UPDATE platform_permissions SET status = 'ACTIVE' WHERE permission_code = 'PLATFORM_TENANT_METADATA_READ'");
 
             // The evaluator must never be callable outside the consumer's transaction.
             assertThatThrownBy(() -> evaluator.authorizeRead(tenantPublicId, grantPublicId,
@@ -120,6 +131,13 @@ class PlatformSupportTenantMetadataReadMySqlIntegrationTest {
         SecurityContextHolder.getContext().setAuthentication(
                 UsernamePasswordAuthenticationToken.authenticated(
                         new PlatformAuthenticatedPrincipal(operatorPublicId, Instant.now()), null, List.of()));
+    }
+
+    private static void assignPlatformOwner(JdbcTemplate jdbc, long operatorId) {
+        jdbc.update("""
+                INSERT INTO platform_operator_roles (operator_id, role_id, assigned_at)
+                SELECT ?, id, UTC_TIMESTAMP(6) FROM platform_roles WHERE role_code = 'PLATFORM_OWNER'
+                """, operatorId);
     }
 
     private static long insertTenant(JdbcTemplate jdbc, String publicId) {
@@ -189,9 +207,13 @@ class PlatformSupportTenantMetadataReadMySqlIntegrationTest {
             return new ObjectMapper();
         }
 
+        @Bean PlatformPermissionEvaluator platformPermissionEvaluator(JdbcTemplate jdbc) {
+            return new PlatformPermissionEvaluator(jdbc);
+        }
+
         @Bean PlatformSupportGrantAccessEvaluator accessEvaluator(
-                JdbcTemplate jdbc, ObjectMapper objectMapper) {
-            return new PlatformSupportGrantAccessEvaluator(jdbc, objectMapper);
+                JdbcTemplate jdbc, ObjectMapper objectMapper, PlatformPermissionEvaluator permissions) {
+            return new PlatformSupportGrantAccessEvaluator(jdbc, objectMapper, permissions);
         }
 
         @Bean PlatformSupportTenantMetadataReadService metadataReadService(

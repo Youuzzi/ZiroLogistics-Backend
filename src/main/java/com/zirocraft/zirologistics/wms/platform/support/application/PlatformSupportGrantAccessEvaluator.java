@@ -2,6 +2,7 @@ package com.zirocraft.zirologistics.wms.platform.support.application;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.zirocraft.zirologistics.wms.platform.authorization.application.PlatformPermissionEvaluator;
 import com.zirocraft.zirologistics.wms.platform.security.PlatformAuthenticatedPrincipal;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Profile;
@@ -59,16 +60,21 @@ public class PlatformSupportGrantAccessEvaluator {
 
     private final JdbcTemplate jdbc;
     private final ObjectMapper objectMapper;
+    private final PlatformPermissionEvaluator permissions;
     private final Clock clock;
 
     @Autowired
-    public PlatformSupportGrantAccessEvaluator(JdbcTemplate jdbc, ObjectMapper objectMapper) {
-        this(jdbc, objectMapper, Clock.systemUTC());
+    public PlatformSupportGrantAccessEvaluator(
+            JdbcTemplate jdbc, ObjectMapper objectMapper, PlatformPermissionEvaluator permissions) {
+        this(jdbc, objectMapper, permissions, Clock.systemUTC());
     }
 
-    PlatformSupportGrantAccessEvaluator(JdbcTemplate jdbc, ObjectMapper objectMapper, Clock clock) {
+    PlatformSupportGrantAccessEvaluator(
+            JdbcTemplate jdbc, ObjectMapper objectMapper,
+            PlatformPermissionEvaluator permissions, Clock clock) {
         this.jdbc = Objects.requireNonNull(jdbc, "jdbc must not be null");
         this.objectMapper = Objects.requireNonNull(objectMapper, "objectMapper must not be null");
+        this.permissions = Objects.requireNonNull(permissions, "permissions must not be null");
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
     }
 
@@ -84,6 +90,13 @@ public class PlatformSupportGrantAccessEvaluator {
             PlatformSupportScope scope,
             String operationRef) {
         PlatformAuthenticatedPrincipal actor = authenticatedActor();
+        // A grant is not a substitute for the operator's current persisted platform permission.
+        // Resolve it on every read so role/permission revocation takes effect immediately.
+        if (scope != PlatformSupportScope.TENANT_METADATA_READ
+                || !permissions.hasPermission(actor, "PLATFORM_TENANT_METADATA_READ")) {
+            throw new PlatformSupportGrantRejectedException();
+        }
+
         Instant mfaAt = actor.mfaAuthenticatedAt();
         Instant now = clock.instant();
         if (mfaAt == null || mfaAt.isAfter(now) || mfaAt.isBefore(now.minus(MAX_MFA_AGE))) {
