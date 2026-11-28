@@ -3,6 +3,7 @@ package com.zirocraft.zirologistics.wms.platform.support.application;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zirocraft.zirologistics.wms.platform.security.PlatformAuthenticatedPrincipal;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Profile;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -58,6 +59,7 @@ public class PlatformSupportGrantAccessEvaluator {
     private final ObjectMapper objectMapper;
     private final Clock clock;
 
+    @Autowired
     public PlatformSupportGrantAccessEvaluator(JdbcTemplate jdbc, ObjectMapper objectMapper) {
         this(jdbc, objectMapper, Clock.systemUTC());
     }
