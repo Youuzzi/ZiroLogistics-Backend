@@ -1,6 +1,6 @@
 # WMS v1 Collection Bounds and Pagination Audit
 
-**Audit date:** 2026-11-28  
+**Audit date:** 2026-11-28
 **Scope:** Source inspection of WMS HTTP collection routes and their application-service SQL. This is an implementation inventory, not a proposal to break the v1 response contract.
 
 ## Findings
