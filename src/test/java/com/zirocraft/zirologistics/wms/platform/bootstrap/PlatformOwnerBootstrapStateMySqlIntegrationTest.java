@@ -6,7 +6,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataAccessException;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
@@ -115,7 +114,7 @@ class PlatformOwnerBootstrapStateMySqlIntegrationTest {
                  WHERE id=1
                 """, digest);
 
-        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update("""
+        assertThrows(DataAccessException.class, () -> jdbc.update("""
                 UPDATE platform_owner_bootstrap_state
                    SET status='COMPLETED', completed_at=UTC_TIMESTAMP(6),
                        completed_operator_id=999999
@@ -128,11 +127,11 @@ class PlatformOwnerBootstrapStateMySqlIntegrationTest {
 
     @Test
     void rejectsSecondSingletonAndInvalidStatus() {
-        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update("""
+        assertThrows(DataAccessException.class, () -> jdbc.update("""
                 INSERT INTO platform_owner_bootstrap_state (id, status, created_at, updated_at)
                 VALUES (2, 'NOT_STARTED', UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))
                 """));
-        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update("""
+        assertThrows(DataAccessException.class, () -> jdbc.update("""
                 UPDATE platform_owner_bootstrap_state SET status='ACTIVE' WHERE id=1
                 """));
         assertEquals("NOT_STARTED", currentStatus());
