@@ -89,8 +89,10 @@ class WmsWarehouseTenantIsolationMySqlIntegrationTest {
         assertEquals(Boolean.TRUE, secondWarehousePage.get("hasPrevious"));
         assertEquals(1, ((java.util.List<?>) firstWarehousePage.get("content")).size());
         assertEquals(1, ((java.util.List<?>) secondWarehousePage.get("content")).size());
-        assertFalse(((java.util.List<?>) firstWarehousePage.get("content")).contains(warehouseB));
-        assertFalse(((java.util.List<?>) secondWarehousePage.get("content")).contains(warehouseB));
+        assertFalse(((java.util.List<java.util.Map<String, Object>>) firstWarehousePage.get("content")).stream()
+                .anyMatch(row -> warehouseB.equals(row.get("public_id"))));
+        assertFalse(((java.util.List<java.util.Map<String, Object>>) secondWarehousePage.get("content")).stream()
+                .anyMatch(row -> warehouseB.equals(row.get("public_id"))));
 
         String locationA1 = createLocation(tenantA, warehouseA1);
         createLocation(tenantA, warehouseA1);
