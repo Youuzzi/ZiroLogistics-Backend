@@ -510,6 +510,92 @@ class WmsOutboundShipmentMySqlIntegrationTest {
     }
 
     @Test
+    void packingRejectsAnExistingForeignTenantPackageInsideAnOwnedSession() {
+        String shipmentId = createShipment(fixture);
+        String lineId = addLine(fixture, shipmentId, "5.0000");
+        shipmentService.allocate(fixture.principal(), shipmentId, lineId,
+                new WmsOutboundShipmentService.AllocationCommand(List.of(
+                        new WmsOutboundShipmentService.AllocationLine(
+                                fixture.receivingLocationPublicId(), null, new BigDecimal("5.0000"), List.of()))));
+        shipmentService.release(fixture.principal(), shipmentId);
+
+        String taskId = (String) pickingService.create(fixture.principal(),
+                new WmsPickingManagementService.CreatePickingCommand(shipmentId,
+                        "PICK-NESTED-" + UUID.randomUUID().toString().substring(0, 8), "NORMAL", null))
+                .get("public_id");
+        pickingService.assign(fixture.principal(), taskId,
+                new WmsPickingManagementService.AssignPickingCommand(fixture.membershipPublicId()));
+        pickingService.start(fixture.principal(), taskId);
+        String staging = UUID.randomUUID().toString();
+        long ownWarehouseId = jdbc.queryForObject(
+                "SELECT id FROM warehouses WHERE tenant_id=? AND public_id=?", Long.class,
+                fixture.tenantId(), fixture.warehousePublicId());
+        jdbc.update("""
+                INSERT INTO warehouse_locations(public_id,tenant_id,warehouse_id,location_code,
+                  location_name,location_type,status)
+                VALUES(?,?,?,?,'Nested Isolation Staging','STAGING','ACTIVE')
+                """, staging, fixture.tenantId(), ownWarehouseId,
+                "STG_NESTED_" + UUID.randomUUID().toString().substring(0, 8));
+        pickingService.confirm(fixture.principal(), taskId, 1,
+                new WmsPickingManagementService.ConfirmPickingCommand(
+                        UUID.randomUUID(), new BigDecimal("5.0000"), staging, List.of(), null));
+
+        String ownSessionId = (String) packingService.create(fixture.principal(),
+                new WmsPackingManagementService.CreateSessionCommand(shipmentId,
+                        "PACK-NESTED-" + UUID.randomUUID().toString().substring(0, 8), null))
+                .get("public_id");
+        packingService.ready(fixture.principal(), ownSessionId);
+        packingService.assign(fixture.principal(), ownSessionId,
+                new WmsPackingManagementService.AssignSessionCommand(fixture.membershipPublicId()));
+        packingService.start(fixture.principal(), ownSessionId);
+        String ownPackageId = (String) packingService.createPackage(fixture.principal(), ownSessionId,
+                new WmsPackingManagementService.CreatePackageCommand(
+                        "BOX-NESTED-" + UUID.randomUUID().toString().substring(0, 8), "CARTON",
+                        null, null, null, null, null)).get("public_id");
+
+        Fixture otherTenant = fixture("NONE");
+        String foreignShipmentId = createShipment(otherTenant);
+        long foreignShipmentDbId = jdbc.queryForObject(
+                "SELECT id FROM outbound_shipments WHERE tenant_id=? AND public_id=?",
+                Long.class, otherTenant.tenantId(), foreignShipmentId);
+        long foreignWarehouseId = jdbc.queryForObject(
+                "SELECT id FROM warehouses WHERE tenant_id=? AND public_id=?",
+                Long.class, otherTenant.tenantId(), otherTenant.warehousePublicId());
+        String foreignSessionId = UUID.randomUUID().toString();
+        String foreignPackageId = UUID.randomUUID().toString();
+        jdbc.update("""
+                INSERT INTO packing_sessions(public_id,tenant_id,outbound_shipment_id,warehouse_id,
+                  packing_number,status,created_by_membership_id)
+                VALUES(?,?,?,?,?,'DRAFT',?)
+                """, foreignSessionId, otherTenant.tenantId(), foreignShipmentDbId, foreignWarehouseId,
+                "PACK-FOREIGN-" + UUID.randomUUID().toString().substring(0, 8),
+                otherTenant.principal().membershipId());
+        long foreignSessionDbId = jdbc.queryForObject(
+                "SELECT id FROM packing_sessions WHERE tenant_id=? AND public_id=?",
+                Long.class, otherTenant.tenantId(), foreignSessionId);
+        jdbc.update("""
+                INSERT INTO packing_packages(public_id,tenant_id,packing_session_id,outbound_shipment_id,
+                  warehouse_id,package_number,package_type,status)
+                VALUES(?,?,?,?,?,?,'CARTON','OPEN')
+                """, foreignPackageId, otherTenant.tenantId(), foreignSessionDbId, foreignShipmentDbId,
+                foreignWarehouseId, "BOX-FOREIGN-" + UUID.randomUUID().toString().substring(0, 8));
+
+        assertEquals(1, count("SELECT COUNT(*) FROM packing_packages WHERE tenant_id=? AND public_id=?",
+                otherTenant.tenantId(), foreignPackageId));
+        assertThrows(WmsResourceNotFoundException.class,
+                () -> packingService.addLine(fixture.principal(), ownSessionId, foreignPackageId,
+                        new WmsPackingManagementService.AddPackageLineCommand(
+                                UUID.randomUUID(), 1, BigDecimal.ONE, List.of(), "Foreign package probe")));
+        long ownSessionDbId = jdbc.queryForObject(
+                "SELECT id FROM packing_sessions WHERE tenant_id=? AND public_id=?",
+                Long.class, fixture.tenantId(), ownSessionId);
+        assertEquals(0, count("SELECT COUNT(*) FROM packing_package_lines WHERE tenant_id=? AND packing_session_id=?",
+                fixture.tenantId(), ownSessionDbId));
+        assertEquals(1, count("SELECT COUNT(*) FROM packing_packages WHERE tenant_id=? AND public_id=?",
+                fixture.tenantId(), ownPackageId));
+    }
+
+    @Test
     void outboundNestedLineAndLocationReferencesCannotCrossTenantBoundaries() {
         String ownShipmentId = createShipment(fixture);
         String ownLineId = addLine(fixture, ownShipmentId, "5.0000");
