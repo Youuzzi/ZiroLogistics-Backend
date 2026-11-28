@@ -36,6 +36,12 @@ class WmsTenantTotpServiceTest {
                 service.codeAt(secret, now.plusSeconds(30)), now).isPresent());
         assertTrue(service.verify(secret,
                 service.codeAt(secret, now.minusSeconds(30)), now).isPresent());
+        assertTrue(service.verify(secret,
+                service.codeAt(secret, now.plusSeconds(60)), now).isEmpty(),
+                "A code two time steps ahead must be rejected");
+        assertTrue(service.verify(secret,
+                service.codeAt(secret, now.minusSeconds(60)), now).isEmpty(),
+                "A code two time steps behind must be rejected");
         assertTrue(service.verify(secret, "12x456", now).isEmpty());
         assertTrue(service.verify(secret, "12345", now).isEmpty());
         assertTrue(service.verify(secret, "abcdef", now.plusSeconds(120)).isEmpty());
