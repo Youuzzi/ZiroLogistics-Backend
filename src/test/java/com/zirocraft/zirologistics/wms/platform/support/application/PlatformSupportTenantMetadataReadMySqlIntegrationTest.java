@@ -113,6 +113,40 @@ class PlatformSupportTenantMetadataReadMySqlIntegrationTest {
             assertThat(count(jdbc, "SELECT COUNT(*) FROM platform_audit_events WHERE subject_public_id = ?",
                     grantPublicId)).isEqualTo(1);
 
+            // Expired and not-yet-started grants must deny access even when the scope and operator match.
+            String expiredGrantPublicId = UUID.randomUUID().toString();
+            insertApprovedGrant(jdbc, expiredGrantPublicId, tenantId, operatorId,
+                    approverId, UUID.randomUUID().toString());
+            jdbc.update("UPDATE platform_support_grants SET expires_at = DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 1 SECOND) WHERE public_id = ?",
+                    expiredGrantPublicId);
+            assertThatThrownBy(() -> service.read(tenantPublicId, expiredGrantPublicId,
+                    UUID.randomUUID().toString()))
+                    .isInstanceOf(PlatformSupportGrantRejectedException.class);
+            assertThat(count(jdbc, "SELECT COUNT(*) FROM platform_audit_events WHERE subject_public_id = ?",
+                    expiredGrantPublicId)).isZero();
+
+            String futureGrantPublicId = UUID.randomUUID().toString();
+            insertApprovedGrant(jdbc, futureGrantPublicId, tenantId, operatorId,
+                    approverId, UUID.randomUUID().toString());
+            jdbc.update("UPDATE platform_support_grants SET starts_at = DATE_ADD(UTC_TIMESTAMP(6), INTERVAL 1 HOUR) WHERE public_id = ?",
+                    futureGrantPublicId);
+            assertThatThrownBy(() -> service.read(tenantPublicId, futureGrantPublicId,
+                    UUID.randomUUID().toString()))
+                    .isInstanceOf(PlatformSupportGrantRejectedException.class);
+            assertThat(count(jdbc, "SELECT COUNT(*) FROM platform_audit_events WHERE subject_public_id = ?",
+                    futureGrantPublicId)).isZero();
+
+            // A valid grant cannot be replayed against a different tenant identifier.
+            String validGrantForMismatchPublicId = UUID.randomUUID().toString();
+            insertApprovedGrant(jdbc, validGrantForMismatchPublicId, tenantId, operatorId,
+                    approverId, UUID.randomUUID().toString());
+            String tenantMismatchOperation = UUID.randomUUID().toString();
+            assertThatThrownBy(() -> service.read(UUID.randomUUID().toString(), validGrantForMismatchPublicId,
+                    tenantMismatchOperation))
+                    .isInstanceOf(PlatformSupportGrantRejectedException.class);
+            assertThat(count(jdbc, "SELECT COUNT(*) FROM platform_audit_events WHERE operation_ref = ?",
+                    tenantMismatchOperation)).isZero();
+
             String secondGrantPublicId = UUID.randomUUID().toString();
             String duplicateOperationRef = UUID.randomUUID().toString();
             insertApprovedGrant(jdbc, secondGrantPublicId, tenantId, operatorId,
