@@ -28,7 +28,8 @@ import java.util.UUID;
  */
 @Service
 @Profile("wms")
-public class PlatformSupportGrantAccessEvaluator {\n    private static final Duration MAX_MFA_AGE = Duration.ofMinutes(5);
+public class PlatformSupportGrantAccessEvaluator {
+    private static final Duration MAX_MFA_AGE = Duration.ofMinutes(5);
     private static final String ACCESS_SQL = """
             SELECT support_grant.id AS grant_id,
                    support_grant.tenant_id AS tenant_id,
@@ -55,10 +56,16 @@ public class PlatformSupportGrantAccessEvaluator {\n    private static final Dur
 
     private final JdbcTemplate jdbc;
     private final ObjectMapper objectMapper;
+    private final Clock clock;
 
     public PlatformSupportGrantAccessEvaluator(JdbcTemplate jdbc, ObjectMapper objectMapper) {
+        this(jdbc, objectMapper, Clock.systemUTC());
+    }
+
+    PlatformSupportGrantAccessEvaluator(JdbcTemplate jdbc, ObjectMapper objectMapper, Clock clock) {
         this.jdbc = Objects.requireNonNull(jdbc, "jdbc must not be null");
         this.objectMapper = Objects.requireNonNull(objectMapper, "objectMapper must not be null");
+        this.clock = Objects.requireNonNull(clock, "clock must not be null");
     }
 
     /**
@@ -73,6 +80,12 @@ public class PlatformSupportGrantAccessEvaluator {\n    private static final Dur
             PlatformSupportScope scope,
             String operationRef) {
         PlatformAuthenticatedPrincipal actor = authenticatedActor();
+        Instant mfaAt = actor.mfaAuthenticatedAt();
+        Instant now = clock.instant();
+        if (mfaAt == null || mfaAt.isAfter(now) || mfaAt.isBefore(now.minus(MAX_MFA_AGE))) {
+            throw new PlatformSupportGrantRejectedException();
+        }
+
         String tenantId = canonicalUuid(tenantPublicId);
         String grantId = canonicalUuid(grantPublicId);
         String operation = canonicalUuid(operationRef);
@@ -92,7 +105,7 @@ public class PlatformSupportGrantAccessEvaluator {\n    private static final Dur
                     INSERT INTO platform_audit_events
                       (public_id, actor_operator_id, operation_ref, event_type,
                        subject_type, subject_public_id, reason, change_payload)
-                    VALUES (?, ?, ?, 'SUPPORT_GRANT_ACCESS', 'SUPPORT_GRANT', ?, 
+                    VALUES (?, ?, ?, 'SUPPORT_GRANT_ACCESS', 'SUPPORT_GRANT', ?,
                             'Approved scoped support read', ?)
                     """,
                     UUID.randomUUID().toString(), actorDatabaseId, operation, grantId,
