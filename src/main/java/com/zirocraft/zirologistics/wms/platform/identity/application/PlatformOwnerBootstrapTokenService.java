@@ -64,11 +64,14 @@ public final class PlatformOwnerBootstrapTokenService {
     public IssuedToken issue() {
         byte[] tokenBytes = new byte[TOKEN_BYTES];
         random.nextBytes(tokenBytes);
+        byte[] tokenDigest = null;
         try {
             String token = Base64.getUrlEncoder().withoutPadding().encodeToString(tokenBytes);
-            return new IssuedToken(token, digest(tokenBytes, activeKeyVersion), activeKeyVersion);
+            tokenDigest = digest(tokenBytes, activeKeyVersion);
+            return new IssuedToken(token, tokenDigest, activeKeyVersion);
         } finally {
             Arrays.fill(tokenBytes, (byte) 0);
+            if (tokenDigest != null) Arrays.fill(tokenDigest, (byte) 0);
         }
     }
 
