@@ -22,7 +22,7 @@ class WmsTenantMfaReauthenticationThrottleServiceTest {
                         Clock.fixed(NOW, ZoneOffset.UTC));
         WmsTenantMfaThrottleBucketKey key = hasher.hashAccount("user-public-id");
         Instant window = Instant.parse("2026-11-28T10:00:00Z");
-        Instant lockUntil = Instant.parse("2026-11-28T10:15:00Z");
+        Instant lockUntil = Instant.parse("2026-11-28T10:22:00Z");
         when(storage.recordAttempt(eq(key), eq(window), eq(5), eq(lockUntil), eq(NOW)))
                 .thenReturn(new WmsTenantMfaThrottleDecision(1, null));
 
