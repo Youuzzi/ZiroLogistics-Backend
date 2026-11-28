@@ -38,7 +38,8 @@ public final class WmsTenantMfaReauthenticationService {
     private final UserRepository userRepository;
     private final WmsMembershipAccessService membershipAccessService;
     private final PasswordEncoder passwordEncoder;
-    private final WmsTenantMfaReauthenticationGrantStoragePort grantStorage;\n    private final WmsTenantMfaReauthenticationThrottleService throttleService;
+    private final WmsTenantMfaReauthenticationGrantStoragePort grantStorage;
+    private final WmsTenantMfaReauthenticationThrottleService throttleService;
     private final TransactionTemplate transactionTemplate;
     private final TransactionTemplate consumeTransactionTemplate;
     private final Clock clock;
@@ -144,6 +145,9 @@ public final class WmsTenantMfaReauthenticationService {
             String currentPassword,
             WmsTenantMfaReauthenticationPurpose purpose) {
         validateRequest(principal, purpose);
+        if (throttleService != null) {
+            throttleService.rejectIfBlocked(principal.userPublicId());
+        }
         if (currentPassword == null || currentPassword.isEmpty()) {
             throw new WmsTenantMfaReauthenticationRejectedException();
         }
@@ -162,6 +166,9 @@ public final class WmsTenantMfaReauthenticationService {
             passwordMatches = false;
         }
         if (!passwordMatches) {
+            if (throttleService != null) {
+                throttleService.recordFailure(principal.userPublicId());
+            }
             throw new WmsTenantMfaReauthenticationRejectedException();
         }
 
