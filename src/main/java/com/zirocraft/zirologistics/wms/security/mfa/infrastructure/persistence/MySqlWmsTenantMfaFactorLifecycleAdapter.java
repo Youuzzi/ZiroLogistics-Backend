@@ -1,6 +1,7 @@
 package com.zirocraft.zirologistics.wms.security.mfa.infrastructure.persistence;
 
 import com.zirocraft.zirologistics.wms.security.mfa.application.WmsTenantMfaFactorLifecyclePort;
+import com.zirocraft.zirologistics.wms.security.mfa.application.WmsTenantMfaPendingFactor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -9,6 +10,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -87,6 +89,38 @@ public final class MySqlWmsTenantMfaFactorLifecycleAdapter
             if (id == null) throw new IllegalStateException("Pending factor insert was not visible");
             return id;
         });
+    }
+
+    @Override
+    public Optional<WmsTenantMfaPendingFactor> findPendingFactor(
+            String userPublicId, UUID factorPublicId, Instant now) {
+        requireUser(userPublicId);
+        Objects.requireNonNull(factorPublicId, "factorPublicId must not be null");
+        Objects.requireNonNull(now, "now must not be null");
+
+        return jdbc.query("""
+                SELECT factor.id, factor.encryption_key_version, factor.seed_nonce,
+                       factor.encrypted_seed, factor.pending_expires_at
+                FROM wms_tenant_mfa_factors factor
+                INNER JOIN users account
+                    ON account.id = factor.user_id
+                   AND account.status = 'ACTIVE'
+                WHERE account.public_id = ?
+                  AND factor.public_id = ?
+                  AND factor.factor_type = 'TOTP'
+                  AND factor.status = 'PENDING'
+                  AND factor.pending_expires_at > ?
+                """, rs -> {
+            if (!rs.next()) return Optional.empty();
+            Timestamp expiry = rs.getTimestamp("pending_expires_at");
+            return Optional.of(new WmsTenantMfaPendingFactor(
+                    rs.getLong("id"),
+                    factorPublicId,
+                    rs.getString("encryption_key_version"),
+                    rs.getBytes("seed_nonce"),
+                    rs.getBytes("encrypted_seed"),
+                    expiry.toInstant()));
+        }, userPublicId, factorPublicId.toString(), Timestamp.from(now)).stream().findFirst();
     }
 
     @Override
