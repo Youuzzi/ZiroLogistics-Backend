@@ -34,7 +34,7 @@ public final class WmsTenantMfaReauthenticationThrottleService {
     public void recordFailure(String userPublicId) {
         Instant now = clock.instant();
         Instant windowStart = windowStart(now);
-        Instant blockUntil = windowStart.plus(WINDOW);
+        Instant blockUntil = now.plus(WINDOW);
         WmsTenantMfaThrottleDecision decision = storage.recordAttempt(
                 keyHasher.hashAccount(userPublicId), windowStart, FAILURE_LIMIT, blockUntil, now);
         if (decision.blockedAt(now)) {
