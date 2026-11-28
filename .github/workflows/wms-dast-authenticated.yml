@@ -164,8 +164,6 @@ jobs:
           options_file="$(mktemp)"
           trap 'rm -f "$options_file"' EXIT
           {
-            # Avoid the runner's commonly occupied default ZAP proxy port (8080).
-            printf '%s\n' 'proxy.port=18080'
             printf '%s\n' \
               'replacer.full_list(0).description=wms-bearer-auth' \
               'replacer.full_list(0).enabled=true' \
@@ -184,7 +182,7 @@ jobs:
             zap-api-scan.py \
             -t /zap/wrk/docs/security/wms-dast-authenticated-openapi.yaml \
             -f openapi \
-            -z "-configfile /zap/wrk/zap-auth-options.prop" \
+            -z "-port 18080 -configfile /zap/wrk/zap-auth-options.prop" \
             -r /zap/wrk/target/wms-dast-authenticated/report.html \
             -w /zap/wrk/target/wms-dast-authenticated/report.md \
             -J /zap/wrk/target/wms-dast-authenticated/report.json \
