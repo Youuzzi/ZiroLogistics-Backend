@@ -112,13 +112,8 @@ class WmsPasswordManagementServiceTest {
         when(tokenStorage.revokeOutstandingForUser(
                 42L, WmsIdentityActionTokenPurpose.PASSWORD_RESET, NOW)).thenReturn(0);
 
-        WmsTenantMfaReauthenticationGrantStoragePort grantStorage =
-                mock(WmsTenantMfaReauthenticationGrantStoragePort.class);
         WmsTenantMfaReauthenticationService reauthenticationService =
-                new WmsTenantMfaReauthenticationService(
-                        userRepository, mock(WmsMembershipAccessService.class), passwordEncoder,
-                        grantStorage, transactionManager, Clock.fixed(NOW, ZoneOffset.UTC),
-                        new java.security.SecureRandom());
+                mock(WmsTenantMfaReauthenticationService.class);
         WmsPasswordManagementService serviceWithMfaRevocation = new WmsPasswordManagementService(
                 userRepository, userLookupService, tokenStorage, tokenGenerator, passwordEncoder,
                 encryptionProvider, outboxStorage, new ObjectMapper().findAndRegisterModules(),
