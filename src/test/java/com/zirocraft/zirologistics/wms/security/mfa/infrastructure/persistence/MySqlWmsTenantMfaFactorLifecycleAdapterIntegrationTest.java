@@ -49,11 +49,25 @@ class MySqlWmsTenantMfaFactorLifecycleAdapterIntegrationTest {
         String user = insertUser("ACTIVE");
         UUID factor = UUID.randomUUID();
         Instant now = Instant.parse("2026-11-27T09:00:00Z");
+        byte[] nonce = new byte[12];
+        byte[] encryptedSeed = new byte[36];
+        java.util.Arrays.fill(nonce, (byte) 7);
+        java.util.Arrays.fill(encryptedSeed, (byte) 9);
         long id = adapter.createPendingFactor(user, factor, "v1",
-                new byte[12], new byte[36], now, now.plusSeconds(600));
+                nonce, encryptedSeed, now, now.plusSeconds(600));
 
         assertEquals("PENDING", status(id));
+        var pending = adapter.findPendingFactor(user, factor, now.plusSeconds(1)).orElseThrow();
+        assertEquals(id, pending.factorId());
+        assertEquals(factor, pending.factorPublicId());
+        assertEquals("v1", pending.encryptionKeyVersion());
+        assertArrayEquals(nonce, pending.nonce());
+        assertArrayEquals(encryptedSeed, pending.encryptedSeed());
+        assertEquals(now.plusSeconds(600), pending.expiresAt());
+        assertTrue(adapter.findPendingFactor(user, factor, now.plusSeconds(600)).isEmpty());
+
         assertTrue(adapter.activatePendingFactor(user, factor, 1234, now.plusSeconds(30)));
+        assertTrue(adapter.findPendingFactor(user, factor, now.plusSeconds(31)).isEmpty());
         assertEquals("ACTIVE", status(id));
         assertEquals(1234L, jdbc.queryForObject(
                 "SELECT last_accepted_time_step FROM wms_tenant_mfa_factors WHERE id = ?",
