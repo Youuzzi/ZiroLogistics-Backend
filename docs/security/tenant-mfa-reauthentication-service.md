@@ -11,7 +11,7 @@ The runtime composition is disabled unless both `wms.security.tenant-mfa.enabled
 ## Reauthentication abuse control
 
 - Before password verification, checks the durable account throttle for the current UTC-aligned 15-minute window.
-- A maximum of five failed password attempts per account in a window triggers blocking through the end of that window.
+- A maximum of five failed password attempts per account in a window triggers a 15-minute block measured from the triggering failure.
 - Failed password attempts are counted atomically in the existing MySQL throttle bucket storage; the account key is HMAC-derived and raw account identifiers are not persisted in the bucket.
 - Throttle key material is supplied as Base64 through `WMS_TENANT_MFA_THROTTLE_KEY_BASE64` and must decode to at least 32 random bytes. It is a dedicated key, not the JWT, MFA encryption, or login-throttle key. When reauthentication is enabled, startup fails closed if the key is absent or invalid.
 - Storage errors propagate and fail closed. Successful reauthentication does not clear the bucket; the next fixed window starts fresh. No HTTP response exposes the attempt count or lock deadline.
