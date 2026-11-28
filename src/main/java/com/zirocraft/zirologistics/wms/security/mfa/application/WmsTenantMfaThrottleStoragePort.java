@@ -1,6 +1,7 @@
 package com.zirocraft.zirologistics.wms.security.mfa.application;
 
 import java.time.Instant;
+import java.util.Optional;
 
 /**
  * Durable atomic attempt counter for tenant MFA account, factor and source
@@ -9,12 +10,19 @@ import java.time.Instant;
 public interface WmsTenantMfaThrottleStoragePort {
 
     /**
+     * Returns the current fixed-window decision without mutating the bucket.
+     */
+    Optional<WmsTenantMfaThrottleDecision> findDecision(
+            WmsTenantMfaThrottleBucketKey key,
+            Instant windowStartedAt);
+
+    /**
      * Atomically increments the selected fixed-window bucket and applies the
      * absolute block deadline when the post-increment count reaches threshold.
      * A caller must reject the operation whenever the returned deadline is
      * after decisionTime. Repeated calls cannot reset an existing block.
      */
-    java.util.Optional<WmsTenantMfaThrottleDecision> findDecision(\n            WmsTenantMfaThrottleBucketKey key,\n            Instant windowStartedAt);\n\n    WmsTenantMfaThrottleDecision recordAttempt(
+    WmsTenantMfaThrottleDecision recordAttempt(
             WmsTenantMfaThrottleBucketKey key,
             Instant windowStartedAt,
             int threshold,
