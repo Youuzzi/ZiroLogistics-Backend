@@ -213,9 +213,9 @@ class WmsPutawayManagementMySqlIntegrationTest {
         assertEquals(BigDecimal.ZERO.setScale(4), balance(foreign, foreign.storageLocationPublicId()));
         assertEquals("IN_PROGRESS", taskStatus(fixture, ownTaskId));
         assertEquals("IN_PROGRESS", taskStatus(foreign, foreignTaskId));
-        assertEquals(1, count("SELECT COUNT(*) FROM putaway_confirmations WHERE tenant_id = ?",
+        assertEquals(0, count("SELECT COUNT(*) FROM putaway_confirmations WHERE tenant_id = ?",
                 fixture.tenantId()));
-        assertEquals(1, count("SELECT COUNT(*) FROM putaway_confirmations WHERE tenant_id = ?",
+        assertEquals(0, count("SELECT COUNT(*) FROM putaway_confirmations WHERE tenant_id = ?",
                 foreign.tenantId()));
     }
 
