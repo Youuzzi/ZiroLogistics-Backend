@@ -115,7 +115,7 @@ class WmsWarehouseTenantIsolationMySqlIntegrationTest {
         jdbc.update("""
                 INSERT INTO warehouses (public_id, tenant_id, warehouse_code, warehouse_name, status)
                 VALUES (?, ?, ?, ?, 'ACTIVE')
-                """, publicId, fixture.tenantId(), fixture.prefix() + "_WH", fixture.prefix() + " Warehouse");
+                """, publicId, fixture.tenantId(), fixture.prefix() + "_WH_" + UUID.randomUUID().toString().substring(0, 8), fixture.prefix() + " Warehouse");
         return publicId;
     }
 
@@ -128,7 +128,7 @@ class WmsWarehouseTenantIsolationMySqlIntegrationTest {
                 INSERT INTO warehouse_locations
                   (public_id, tenant_id, warehouse_id, location_code, location_name, location_type, status)
                 VALUES (?, ?, ?, ?, 'Foreign Parent', 'STORAGE', 'ACTIVE')
-                """, publicId, fixture.tenantId(), warehouseId, fixture.prefix() + "_PARENT");
+                """, publicId, fixture.tenantId(), warehouseId, fixture.prefix() + "_PARENT_" + UUID.randomUUID().toString().substring(0, 8));
         return publicId;
     }
 
