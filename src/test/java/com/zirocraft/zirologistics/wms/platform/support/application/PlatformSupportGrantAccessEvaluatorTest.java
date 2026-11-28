@@ -110,7 +110,7 @@ class PlatformSupportGrantAccessEvaluatorTest {
                 .isInstanceOf(PlatformSupportGrantRejectedException.class);
 
         SecurityContextHolder.getContext().setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
-                new PlatformAuthenticatedPrincipal(actor), null, List.of()));
+                new PlatformAuthenticatedPrincipal(actor, NOW.minusSeconds(60)), null, List.of()));
         assertThatThrownBy(() -> evaluator.authorizeRead(
                 "not-a-tenant", grant, PlatformSupportScope.TENANT_METADATA_READ, operation))
                 .isInstanceOf(PlatformSupportGrantRejectedException.class);
