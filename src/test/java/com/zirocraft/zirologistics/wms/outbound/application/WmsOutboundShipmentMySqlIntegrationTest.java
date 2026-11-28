@@ -1204,6 +1204,42 @@ class WmsOutboundShipmentMySqlIntegrationTest {
     }
 
     @Test
+    void outboundAllocationRejectsMixedTenantBulkSerialIdsAtomically() {
+        Fixture ownSerialTenant = fixture("SERIAL");
+        receive(ownSerialTenant, "1.0000", List.of("OWN-" + UUID.randomUUID()));
+        Fixture foreignSerialTenant = fixture("SERIAL");
+        receive(foreignSerialTenant, "1.0000", List.of("FOREIGN-" + UUID.randomUUID()));
+
+        String ownSerialId = jdbc.queryForObject("""
+                SELECT public_id FROM inventory_serials
+                WHERE tenant_id = ? ORDER BY id DESC LIMIT 1
+                """, String.class, ownSerialTenant.tenantId());
+        String foreignSerialId = jdbc.queryForObject("""
+                SELECT public_id FROM inventory_serials
+                WHERE tenant_id = ? ORDER BY id DESC LIMIT 1
+                """, String.class, foreignSerialTenant.tenantId());
+
+        String shipmentId = createShipment(ownSerialTenant);
+        String lineId = addLine(ownSerialTenant, shipmentId, "2.0000");
+        int allocationsBefore = count(
+                "SELECT COUNT(*) FROM outbound_shipment_allocations WHERE tenant_id = ?",
+                ownSerialTenant.tenantId());
+
+        assertThrows(WmsResourceNotFoundException.class, () -> shipmentService.allocate(
+                ownSerialTenant.principal(), shipmentId, lineId,
+                new WmsOutboundShipmentService.AllocationCommand(List.of(
+                        new WmsOutboundShipmentService.AllocationLine(
+                                ownSerialTenant.receivingLocationPublicId(), null, new BigDecimal("2.0000"),
+                                List.of(ownSerialId, foreignSerialId))))));
+
+        assertEquals(BigDecimal.ZERO.setScale(4), reserved(ownSerialTenant));
+        assertEquals(allocationsBefore, count(
+                "SELECT COUNT(*) FROM outbound_shipment_allocations WHERE tenant_id = ?",
+                ownSerialTenant.tenantId()));
+        assertEquals("DRAFT", shipmentStatus(ownSerialTenant, shipmentId));
+    }
+
+    @Test
     void rejectedPartialReleasePreservesShipmentStateAndReservation() {
         String shipmentId = createShipment(fixture);
         String lineId = addLine(fixture, shipmentId, "5.0000");
