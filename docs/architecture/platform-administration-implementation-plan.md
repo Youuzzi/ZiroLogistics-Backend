@@ -56,6 +56,9 @@ V29 seeds the following role codes, separate from tenant system-role templates. 
 
 These are platform control-plane roles, not warehouse job titles. The permission catalogue carries risk levels, but the complete operational role-to-permission matrix and externally reachable administration workflow remain subject to implementation and verification. Billing permissions remain dormant until subscription and invoice workflows are implemented.
 
+### Slice 6a — Reserved Platform Owner permission matrix
+**V33 migration in review.** The initial `PLATFORM_OWNER` permission matrix is seeded explicitly from the reviewed V29/V30 permission catalogue. The migration does not create an operator or an assignment. Other platform roles remain ungranted until their least-privilege matrices are approved. The first operator must receive this reserved role only through a one-time, audited bootstrap path; routine role administration must continue to reject `PLATFORM_OWNER` assignment. This matrix is a prerequisite, not proof that a first operator or a usable platform administration API exists.
+
 ## 5. Verification gates
 
 - Migration clean-install and upgrade tests on MySQL 8.4.
