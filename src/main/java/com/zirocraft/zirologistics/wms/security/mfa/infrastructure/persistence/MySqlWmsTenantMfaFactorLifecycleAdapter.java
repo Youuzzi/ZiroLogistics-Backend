@@ -120,7 +120,7 @@ public final class MySqlWmsTenantMfaFactorLifecycleAdapter
                     rs.getBytes("seed_nonce"),
                     rs.getBytes("encrypted_seed"),
                     expiry.toInstant()));
-        }, userPublicId, factorPublicId.toString(), Timestamp.from(now)).stream().findFirst();
+        }, userPublicId, factorPublicId.toString(), Timestamp.from(now));
     }
 
     @Override
