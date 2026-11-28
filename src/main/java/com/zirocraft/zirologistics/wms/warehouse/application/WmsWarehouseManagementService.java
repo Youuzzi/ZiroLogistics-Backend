@@ -29,6 +29,8 @@ import java.util.regex.Pattern;
 @Service
 @Profile("wms")
 public class WmsWarehouseManagementService {
+    private static final int DEFAULT_PAGE_SIZE = 50;
+    private static final int MAX_PAGE_SIZE = 100;
     private static final Pattern CODE = Pattern.compile("[A-Z0-9][A-Z0-9_-]{1,99}");
     private static final Pattern COUNTRY = Pattern.compile("[A-Z]{2}");
     private static final Pattern EMAIL = Pattern.compile("[^\\s@]+@[^\\s@]+\\.[^\\s@]+");
@@ -63,6 +65,26 @@ public class WmsWarehouseManagementService {
                 ORDER BY warehouse_code
                 LIMIT 200
                 """, access.tenantId());
+    }
+
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> listWarehousesPage(
+            WmsAuthenticatedPrincipal principal, int page, int size) {
+        Access access = access(principal, "WMS_WAREHOUSE_READ");
+        PageWindow window = pageWindow(page, size);
+        Long total = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM warehouses WHERE tenant_id = ?", Long.class, access.tenantId());
+        List<Map<String, Object>> content = jdbc.queryForList("""
+                SELECT public_id, warehouse_code, warehouse_name, description, address_line,
+                       city, province, postal_code, country_code, contact_name, contact_phone,
+                       contact_email, timezone, status, version, created_at, updated_at
+                FROM warehouses
+                WHERE tenant_id = ?
+                ORDER BY warehouse_code, id
+                LIMIT ? OFFSET ?
+                """, access.tenantId(), window.size(), window.offset());
+        return pageResult(content, page, window.size(), total == null ? 0 : total);
     }
 
     @Transactional(readOnly = true)
@@ -195,6 +217,36 @@ public class WmsWarehouseManagementService {
                 ORDER BY l.location_code
                 LIMIT 500
                 """, access.tenantId(), number(warehouse, "id"));
+    }
+
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> listLocationsPage(
+            WmsAuthenticatedPrincipal principal, String warehousePublicId, int page, int size) {
+        Access access = access(principal, "WMS_LOCATION_READ");
+        Map<String, Object> warehouse = requireWarehouse(access.tenantId(), warehousePublicId, false);
+        long warehouseId = number(warehouse, "id");
+        PageWindow window = pageWindow(page, size);
+        Long total = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM warehouse_locations
+                WHERE tenant_id = ? AND warehouse_id = ?
+                """, Long.class, access.tenantId(), warehouseId);
+        List<Map<String, Object>> content = jdbc.queryForList("""
+                SELECT l.public_id, l.location_code, l.location_name, l.location_type, l.description,
+                       p.public_id AS parent_location_public_id,
+                       l.max_weight_capacity, l.weight_uom, l.max_volume_capacity, l.volume_uom,
+                       l.is_pickable, l.is_receivable, l.allow_mixed_skus, l.allow_mixed_lots,
+                       l.picking_sequence, l.putaway_sequence, l.status, l.version,
+                       l.created_at, l.updated_at
+                FROM warehouse_locations l
+                LEFT JOIN warehouse_locations p
+                  ON p.id = l.parent_location_id AND p.warehouse_id = l.warehouse_id
+                     AND p.tenant_id = l.tenant_id
+                WHERE l.tenant_id = ? AND l.warehouse_id = ?
+                ORDER BY l.location_code, l.id
+                LIMIT ? OFFSET ?
+                """, access.tenantId(), warehouseId, window.size(), window.offset());
+        return pageResult(content, page, window.size(), total == null ? 0 : total);
     }
 
     @Transactional(readOnly = true)
@@ -558,6 +610,34 @@ public class WmsWarehouseManagementService {
         };
     }
 
+
+    private static PageWindow pageWindow(int page, int requestedSize) {
+        if (page < 0) throw new IllegalArgumentException("page must be zero or greater");
+        if (requestedSize < 1 || requestedSize > MAX_PAGE_SIZE) {
+            throw new IllegalArgumentException("size must be between 1 and " + MAX_PAGE_SIZE);
+        }
+        long offset;
+        try {
+            offset = Math.multiplyExact((long) page, requestedSize);
+        } catch (ArithmeticException overflow) {
+            throw new IllegalArgumentException("page offset is out of range", overflow);
+        }
+        return new PageWindow(requestedSize, offset);
+    }
+
+    private static Map<String, Object> pageResult(
+            List<Map<String, Object>> content, int page, int size, long totalElements) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("content", content);
+        result.put("page", page);
+        result.put("size", size);
+        result.put("totalElements", totalElements);
+        result.put("totalPages", totalElements == 0 ? 0 : (totalElements + size - 1) / size);
+        result.put("hasNext", ((long) page + 1) * size < totalElements);
+        result.put("hasPrevious", page > 0);
+        return result;
+    }
+
     private static Map<String, Object> publicWarehouse(Map<String, Object> source) {
         Map<String, Object> result = new LinkedHashMap<>(source);
         result.remove("id");
@@ -590,6 +670,8 @@ public class WmsWarehouseManagementService {
             String volumeUom, Boolean pickable, Boolean receivable, Boolean allowMixedSkus,
             Boolean allowMixedLots, int pickingSequence, int putawaySequence) {
     }
+
+    private record PageWindow(int size, long offset) { }
 
     private record Access(String userPublicId, long tenantId, long membershipId) {
     }
