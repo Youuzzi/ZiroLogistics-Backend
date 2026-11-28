@@ -189,6 +189,36 @@ class WmsPutawayManagementMySqlIntegrationTest {
         assertEquals("IN_PROGRESS", taskStatus(serialFixture, taskId));
     }
 
+    @Test
+    void tenantCannotConfirmForeignTenantPutawayLineEvenWhenOwnTaskIdIsValid() {
+        Receipt ownReceipt = receive(fixture, "NONE", "2.0000", List.of());
+        String ownTaskId = createTask(fixture, ownReceipt, "2.0000", List.of());
+        startTask(fixture, ownTaskId);
+
+        Fixture foreign = fixture("NONE");
+        Receipt foreignReceipt = receive(foreign, "NONE", "2.0000", List.of());
+        String foreignTaskId = createTask(foreign, foreignReceipt, "2.0000", List.of());
+        String foreignLineId = taskLineId(foreign, foreignTaskId);
+        startTask(foreign, foreignTaskId);
+
+        assertThrows(com.zirocraft.zirologistics.wms.application.WmsResourceNotFoundException.class,
+                () -> putawayService.confirm(fixture.principal(), ownTaskId, foreignLineId,
+                        new WmsPutawayManagementService.ConfirmPutawayCommand(
+                                UUID.randomUUID(), new BigDecimal("1.0000"), List.of(),
+                                "Foreign tenant line must not be disclosed")));
+
+        assertEquals(new BigDecimal("2.0000"), balance(fixture, fixture.receivingLocationPublicId()));
+        assertEquals(BigDecimal.ZERO.setScale(4), balance(fixture, fixture.storageLocationPublicId()));
+        assertEquals(new BigDecimal("2.0000"), balance(foreign, foreign.receivingLocationPublicId()));
+        assertEquals(BigDecimal.ZERO.setScale(4), balance(foreign, foreign.storageLocationPublicId()));
+        assertEquals("IN_PROGRESS", taskStatus(fixture, ownTaskId));
+        assertEquals("IN_PROGRESS", taskStatus(foreign, foreignTaskId));
+        assertEquals(0, count("SELECT COUNT(*) FROM putaway_confirmations WHERE tenant_id = ?",
+                fixture.tenantId()));
+        assertEquals(0, count("SELECT COUNT(*) FROM putaway_confirmations WHERE tenant_id = ?",
+                foreign.tenantId()));
+    }
+
     private WmsAuthenticatedPrincipal independentReceivingPrincipal(Fixture fixture) {
         String userPublicId = UUID.randomUUID().toString();
         jdbc.update("""
