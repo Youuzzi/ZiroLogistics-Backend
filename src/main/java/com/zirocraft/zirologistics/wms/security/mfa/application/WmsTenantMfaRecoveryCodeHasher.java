@@ -8,6 +8,7 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Keyed, domain-separated recovery-code digest utility.
@@ -21,6 +22,7 @@ public final class WmsTenantMfaRecoveryCodeHasher {
     private static final String DOMAIN = "zirologistics:wms:tenant-mfa:recovery-code:v1";
     private static final int MIN_KEY_BYTES = 32;
     private static final int MAX_KEYS = 16;
+    private static final int CODE_HEX_CHARACTERS = 32;
 
     private final String activeKeyVersion;
     private final Map<String, byte[]> keys;
@@ -55,10 +57,15 @@ public final class WmsTenantMfaRecoveryCodeHasher {
         return activeKeyVersion;
     }
 
+    /** Returns version identifiers only; key material is never exposed. */
+    public Set<String> availableKeyVersions() {
+        return keys.keySet();
+    }
+
     /**
-     * Computes a digest for database lookup. Normalization accepts user-entered
-     * ASCII letters/digits with optional hyphens/spaces and rejects all other
-     * characters to avoid ambiguous code representations.
+     * Computes a digest for database lookup using the active key version.
+     * Recovery codes contain 128 bits of random entropy, represented as 32 hex
+     * characters. Optional grouping separators and letter case are normalized.
      */
     public RecoveryCodeDigest digestForLookup(String code) {
         String normalized = normalize(code);
@@ -86,8 +93,9 @@ public final class WmsTenantMfaRecoveryCodeHasher {
         if (code == null) {
             throw new IllegalArgumentException("Recovery code must not be null");
         }
-        String normalized = code.replace("-", "").replace(" ", "").toUpperCase(java.util.Locale.ROOT);
-        if (!normalized.matches("[A-Z0-9]{16}")) {
+        String normalized = code.replace("-", "").replace(" ", "")
+                .toUpperCase(java.util.Locale.ROOT);
+        if (!normalized.matches("[A-F0-9]{" + CODE_HEX_CHARACTERS + "}")) {
             throw new IllegalArgumentException("Recovery code format is invalid");
         }
         return normalized;
