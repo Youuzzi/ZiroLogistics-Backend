@@ -123,7 +123,7 @@ class WmsPasswordManagementServiceTest {
         serviceWithMfaRevocation.changePassword(
                 "account-public-42", "CurrentPassword123", "NewPassword123");
 
-        verify(grantStorage).revokeOutstandingForUser(42L, NOW);
+        verify(reauthenticationService).revokeOutstandingForUser(42L);
     }
 
     @Test
