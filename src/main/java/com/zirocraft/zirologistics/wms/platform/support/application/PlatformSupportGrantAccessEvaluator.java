@@ -10,6 +10,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
@@ -47,6 +48,7 @@ public class PlatformSupportGrantAccessEvaluator {
                AND tenant.status = 'ACTIVE'
                AND operator.status = 'ACTIVE'
                AND operator.email_verified_at IS NOT NULL
+               AND support_grant.requested_by_operator_id = operator.id
                AND support_grant.public_id = ?
                AND support_grant.status = 'APPROVED'
                AND support_grant.revoked_at IS NULL
@@ -75,7 +77,7 @@ public class PlatformSupportGrantAccessEvaluator {
      * exact tenant, exact read-only scope and time window. Access is audited
      * in the same transaction. Any missing row or persistence failure denies.
      */
-    @Transactional
+    @Transactional(propagation = Propagation.MANDATORY)
     public AuthorizedSupportRead authorizeRead(
             String tenantPublicId,
             String grantPublicId,
