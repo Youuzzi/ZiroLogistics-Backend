@@ -73,6 +73,41 @@ class WmsWarehouseTenantIsolationMySqlIntegrationTest {
                 "Rejected foreign parent reference must not create a location for Tenant A");
     }
 
+
+    @Test
+    void warehouseAndLocationPagesAreBoundedAndRemainTenantScoped() {
+        Fixture tenantA = fixture("PAGE_A");
+        Fixture tenantB = fixture("PAGE_B");
+        String warehouseA1 = createWarehouse(tenantA);
+        String warehouseA2 = createWarehouse(tenantA);
+        String warehouseB = createWarehouse(tenantB);
+        var firstWarehousePage = warehouseService.listWarehousesPage(tenantA.principal(), 0, 1);
+        var secondWarehousePage = warehouseService.listWarehousesPage(tenantA.principal(), 1, 1);
+        assertEquals(2L, firstWarehousePage.get("totalElements"));
+        assertEquals(2L, firstWarehousePage.get("totalPages"));
+        assertEquals(Boolean.TRUE, firstWarehousePage.get("hasNext"));
+        assertEquals(Boolean.TRUE, secondWarehousePage.get("hasPrevious"));
+        assertEquals(1, ((java.util.List<?>) firstWarehousePage.get("content")).size());
+        assertEquals(1, ((java.util.List<?>) secondWarehousePage.get("content")).size());
+        assertFalse(((java.util.List<?>) firstWarehousePage.get("content")).contains(warehouseB));
+        assertFalse(((java.util.List<?>) secondWarehousePage.get("content")).contains(warehouseB));
+
+        String locationA1 = createLocation(tenantA, warehouseA1);
+        createLocation(tenantA, warehouseA1);
+        String locationB = createLocation(tenantB, warehouseB);
+        var firstLocationPage = warehouseService.listLocationsPage(tenantA.principal(), warehouseA1, 0, 1);
+        assertEquals(2L, firstLocationPage.get("totalElements"));
+        assertEquals(Boolean.TRUE, firstLocationPage.get("hasNext"));
+        assertEquals(1, ((java.util.List<?>) firstLocationPage.get("content")).size());
+        assertNotEquals(locationB, ((java.util.Map<?, ?>) ((java.util.List<?>) firstLocationPage.get("content")).getFirst()).get("public_id"));
+        assertThrows(IllegalArgumentException.class,
+                () -> warehouseService.listWarehousesPage(tenantA.principal(), 0, 101));
+        assertThrows(IllegalArgumentException.class,
+                () -> warehouseService.listWarehousesPage(tenantA.principal(), -1, 10));
+        assertThrows(WmsWarehouseNotFoundException.class,
+                () -> warehouseService.listLocationsPage(tenantA.principal(), warehouseB, 0, 10));
+    }
+
     private String createWarehouse(Fixture fixture) {
         String publicId = uuid();
         jdbc.update("""
@@ -132,7 +167,7 @@ class WmsWarehouseTenantIsolationMySqlIntegrationTest {
         jdbc.update("""
                 INSERT INTO role_permissions (role_id, permission_id)
                 SELECT ?, id FROM permissions
-                WHERE permission_code IN ('WMS_WAREHOUSE_READ', 'WMS_LOCATION_CREATE')
+                WHERE permission_code IN ('WMS_WAREHOUSE_READ', 'WMS_LOCATION_READ', 'WMS_LOCATION_CREATE')
                 """, roleId);
 
         WmsAuthenticatedPrincipal principal = new WmsAuthenticatedPrincipal(
