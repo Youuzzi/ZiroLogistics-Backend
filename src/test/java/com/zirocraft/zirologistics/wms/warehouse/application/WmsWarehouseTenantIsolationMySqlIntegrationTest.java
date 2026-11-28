@@ -73,12 +73,49 @@ class WmsWarehouseTenantIsolationMySqlIntegrationTest {
                 "Rejected foreign parent reference must not create a location for Tenant A");
     }
 
+
+    @Test
+    void warehouseAndLocationPagesAreBoundedAndRemainTenantScoped() {
+        Fixture tenantA = fixture("PAGE_A");
+        Fixture tenantB = fixture("PAGE_B");
+        String warehouseA1 = createWarehouse(tenantA);
+        String warehouseA2 = createWarehouse(tenantA);
+        String warehouseB = createWarehouse(tenantB);
+        var firstWarehousePage = warehouseService.listWarehousesPage(tenantA.principal(), 0, 1);
+        var secondWarehousePage = warehouseService.listWarehousesPage(tenantA.principal(), 1, 1);
+        assertEquals(2L, firstWarehousePage.get("totalElements"));
+        assertEquals(2L, firstWarehousePage.get("totalPages"));
+        assertEquals(Boolean.TRUE, firstWarehousePage.get("hasNext"));
+        assertEquals(Boolean.TRUE, secondWarehousePage.get("hasPrevious"));
+        assertEquals(1, ((java.util.List<?>) firstWarehousePage.get("content")).size());
+        assertEquals(1, ((java.util.List<?>) secondWarehousePage.get("content")).size());
+        assertFalse(((java.util.List<java.util.Map<String, Object>>) firstWarehousePage.get("content")).stream()
+                .anyMatch(row -> warehouseB.equals(row.get("public_id"))));
+        assertFalse(((java.util.List<java.util.Map<String, Object>>) secondWarehousePage.get("content")).stream()
+                .anyMatch(row -> warehouseB.equals(row.get("public_id"))));
+
+        String locationA1 = createLocation(tenantA, warehouseA1);
+        createLocation(tenantA, warehouseA1);
+        String locationB = createLocation(tenantB, warehouseB);
+        var firstLocationPage = warehouseService.listLocationsPage(tenantA.principal(), warehouseA1, 0, 1);
+        assertEquals(2L, firstLocationPage.get("totalElements"));
+        assertEquals(Boolean.TRUE, firstLocationPage.get("hasNext"));
+        assertEquals(1, ((java.util.List<?>) firstLocationPage.get("content")).size());
+        assertNotEquals(locationB, ((java.util.Map<?, ?>) ((java.util.List<?>) firstLocationPage.get("content")).getFirst()).get("public_id"));
+        assertThrows(IllegalArgumentException.class,
+                () -> warehouseService.listWarehousesPage(tenantA.principal(), 0, 101));
+        assertThrows(IllegalArgumentException.class,
+                () -> warehouseService.listWarehousesPage(tenantA.principal(), -1, 10));
+        assertThrows(WmsWarehouseNotFoundException.class,
+                () -> warehouseService.listLocationsPage(tenantA.principal(), warehouseB, 0, 10));
+    }
+
     private String createWarehouse(Fixture fixture) {
         String publicId = uuid();
         jdbc.update("""
                 INSERT INTO warehouses (public_id, tenant_id, warehouse_code, warehouse_name, status)
                 VALUES (?, ?, ?, ?, 'ACTIVE')
-                """, publicId, fixture.tenantId(), fixture.prefix() + "_WH", fixture.prefix() + " Warehouse");
+                """, publicId, fixture.tenantId(), fixture.prefix() + "_WH_" + UUID.randomUUID().toString().substring(0, 8), fixture.prefix() + " Warehouse");
         return publicId;
     }
 
@@ -91,7 +128,7 @@ class WmsWarehouseTenantIsolationMySqlIntegrationTest {
                 INSERT INTO warehouse_locations
                   (public_id, tenant_id, warehouse_id, location_code, location_name, location_type, status)
                 VALUES (?, ?, ?, ?, 'Foreign Parent', 'STORAGE', 'ACTIVE')
-                """, publicId, fixture.tenantId(), warehouseId, fixture.prefix() + "_PARENT");
+                """, publicId, fixture.tenantId(), warehouseId, fixture.prefix() + "_PARENT_" + UUID.randomUUID().toString().substring(0, 8));
         return publicId;
     }
 
@@ -132,7 +169,7 @@ class WmsWarehouseTenantIsolationMySqlIntegrationTest {
         jdbc.update("""
                 INSERT INTO role_permissions (role_id, permission_id)
                 SELECT ?, id FROM permissions
-                WHERE permission_code IN ('WMS_WAREHOUSE_READ', 'WMS_LOCATION_CREATE')
+                WHERE permission_code IN ('WMS_WAREHOUSE_READ', 'WMS_LOCATION_READ', 'WMS_LOCATION_CREATE')
                 """, roleId);
 
         WmsAuthenticatedPrincipal principal = new WmsAuthenticatedPrincipal(

@@ -17,12 +17,16 @@ import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Profile;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.validation.annotation.Validated;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
 @RestController
+@Validated
 @Profile("wms")
 @RequestMapping("/api/wms/v1/tenants/current")
 @Conditional(WmsHttpApiEnabledCondition.class)
@@ -35,8 +39,14 @@ public class WmsWarehouseController {
     }
 
     @GetMapping("/warehouses")
-    public List<Map<String, Object>> listWarehouses(Authentication authentication) {
-        return service.listWarehouses(principal(authentication));
+    public Object listWarehouses(Authentication authentication,
+            @RequestParam(required = false) @Min(0) Integer page,
+            @RequestParam(required = false) @Min(1) @Max(100) Integer size) {
+        WmsAuthenticatedPrincipal principal = principal(authentication);
+        if (page == null && size == null) {
+            return service.listWarehouses(principal);
+        }
+        return service.listWarehousesPage(principal, page == null ? 0 : page, size == null ? 50 : size);
     }
 
     @PostMapping("/warehouses")
@@ -68,9 +78,16 @@ public class WmsWarehouseController {
     }
 
     @GetMapping("/warehouses/{warehousePublicId}/locations")
-    public List<Map<String, Object>> listLocations(
-            Authentication authentication, @PathVariable String warehousePublicId) {
-        return service.listLocations(principal(authentication), warehousePublicId);
+    public Object listLocations(
+            Authentication authentication, @PathVariable String warehousePublicId,
+            @RequestParam(required = false) @Min(0) Integer page,
+            @RequestParam(required = false) @Min(1) @Max(100) Integer size) {
+        WmsAuthenticatedPrincipal principal = principal(authentication);
+        if (page == null && size == null) {
+            return service.listLocations(principal, warehousePublicId);
+        }
+        return service.listLocationsPage(principal, warehousePublicId,
+                page == null ? 0 : page, size == null ? 50 : size);
     }
 
     @PostMapping("/warehouses/{warehousePublicId}/locations")
