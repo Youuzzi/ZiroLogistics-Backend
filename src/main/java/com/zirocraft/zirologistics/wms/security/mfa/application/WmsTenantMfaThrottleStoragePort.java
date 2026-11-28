@@ -14,7 +14,7 @@ public interface WmsTenantMfaThrottleStoragePort {
      * A caller must reject the operation whenever the returned deadline is
      * after decisionTime. Repeated calls cannot reset an existing block.
      */
-    WmsTenantMfaThrottleDecision recordAttempt(
+    java.util.Optional<WmsTenantMfaThrottleDecision> findDecision(\n            WmsTenantMfaThrottleBucketKey key,\n            Instant windowStartedAt);\n\n    WmsTenantMfaThrottleDecision recordAttempt(
             WmsTenantMfaThrottleBucketKey key,
             Instant windowStartedAt,
             int threshold,
