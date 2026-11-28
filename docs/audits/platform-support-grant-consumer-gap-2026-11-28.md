@@ -1,38 +1,33 @@
-# Platform Support Grant Consumer Enforcement Gap
+# Platform Support Grant Enforcement Audit
 
-**Baseline:** `main` at `cd4026d7add5573c56faac89f9aa1059d9ba0e9c` (2026-11-28)
-**Status:** Source inventory finding; no tenant-data access endpoint is certified by this review.
+**Baseline:** main at e33d16f (2026-11-29)
+**Status:** A narrow production consumer exists for tenant metadata reads. This is not a general support-data API and does not certify other scopes.
 
-## Verified governance foundation
+## Verified implementation
 
-`PlatformSupportGrantService` implements request, approval/rejection and revocation. It requires an authenticated platform principal and persisted platform permissions; prevents the requester from approving their own request; requires an active tenant for approval; constrains the allowed scopes; limits the grant window to four hours; and writes platform audit events in the same transaction.
+- PlatformSupportGrantService provides request, separate approval/rejection and revocation. It checks active verified platform operators, persisted platform permissions, prevents self-approval, limits grant duration to four hours, locks grant/tenant rows for decisions, and writes audit events transactionally.
+- PlatformSupportGrantAccessEvaluator enforces the authenticated operator, recent MFA, exact tenant, exact grant, approved status, start/expiry window, non-revocation, active tenant/operator, and requested scope. It locks the relevant rows and writes a durable access audit in the caller's transaction.
+- PlatformSupportTenantMetadataReadService is the only verified production consumer. It reads a deliberately limited set of tenant metadata columns after authorization, in the same transaction.
+- The support grant itself is not sufficient authority: every consumer must also check the operator's current persisted platform permission. The metadata consumer requires PLATFORM_TENANT_METADATA_READ at read time so permission/role revocation takes effect immediately.
+- No warehouse inventory, customer identity, financial, or mutation capability is implied by this scope.
 
-The governance migration and service tests cover lifecycle and persistence behavior.
+## Remaining gaps
 
-## Confirmed integration gap
+1. No platform HTTP controller currently exposes the support-grant lifecycle or metadata consumer; do not treat these application services as a shipped API.
+2. TENANT_CONFIGURATION_READ, INTEGRATION_DIAGNOSTICS_READ, and TENANT_AUDIT_METADATA_READ have no production consumer. They must remain unavailable until each receives a dedicated read-only service, a scope-to-platform-permission mapping, and positive/negative MySQL tests.
+3. The current evaluator intentionally denies scopes without an explicit permission mapping. Do not replace this with a generic tenant-data proxy.
+4. Verify permission revocation, grant revocation/expiry, wrong operator, wrong tenant, wrong scope, inactive tenant/operator, stale MFA, database failure, audit failure, and concurrent revoke/read behavior in integration tests before declaring P0.3 complete.
 
-A repository code-search inventory for `platform_support_grants`, `platform_support_grant_scopes`, and the scope code `TENANT_METADATA_READ` found production references only in the migration and `PlatformSupportGrantService` (plus tests/docs). No production tenant-data consumer currently reads or enforces an approved grant. The grant lifecycle therefore must not be interpreted as granting effective tenant-data access today.
+## Required consumer contract
 
-This is an integration gap, not evidence of an existing cross-tenant disclosure.
+Every future consumer must:
+- resolve tenant identity from a persisted tenant record, never trust an internal tenant ID from the caller;
+- require an authenticated, active, email-verified platform operator and recent MFA;
+- check the operator's current persisted platform permission on every request;
+- require an approved grant for that exact tenant, operator, scope, and time window;
+- fail closed on missing, expired, revoked, mismatched, inactive, or unreadable authorization data;
+- expose only the approved read-only fields and never infer write or impersonation authority;
+- lock/consistently read grant and tenant state through the scoped read transaction;
+- write actor, tenant, grant, scope, operation reference, and timestamp to the platform audit trail without logging tenant payloads.
 
-## Required enforcement contract before any support-data consumer ships
-
-Every consumer must:
-1. Require an authenticated, active, email-verified platform operator.
-2. Resolve the requested tenant from the persisted tenant record; never trust a caller-supplied internal tenant ID.
-3. Require an approved grant for that exact tenant and operator, with the requested scope.
-4. Enforce `starts_at <= now < expires_at`, `revoked_at IS NULL`, and active tenant state at the point of access.
-5. Fail closed on missing, expired, revoked, mismatched, or unreadable grant data.
-6. Restrict returned data to the approved read-only scope; no operational inventory or mutation access is implied.
-7. Re-check authorization on every request rather than caching approval beyond grant expiry/revocation.
-8. Audit support access with actor, tenant, grant, scope, operation reference and timestamp; do not log sensitive tenant payloads.
-9. Test tenant mismatch, wrong operator, wrong scope, not-yet-active, expired, revoked, inactive tenant, permission revocation and database failure.
-10. Ensure the consumer and authorization check share a transaction/consistent snapshot where required to prevent a revoke/access race.
-
-## Implementation sequencing
-
-Build a reusable, fail-closed grant evaluator and tests first. Wire it only into explicit platform support read endpoints after their data contracts are defined. Do not add a generic tenant-data proxy or permit writes. Keep the current grant scopes as the maximum authority.
-
-## Evidence limitations
-
-This review is a repository source inventory. It does not execute MySQL, and it does not establish a runtime data leak. The production consumer gap is based on the absence of production references to the grant tables/scope codes in the current source search.
+This audit records a source-level implementation boundary, not a runtime security certification. MySQL integration, DAST, CodeQL, and full regression evidence are still required.
