@@ -189,6 +189,48 @@ class WmsInboundReceivingMySqlIntegrationTest {
 
 
     @Test
+    void postingOwnReceiptWithForeignTenantLineIdRollsBackWithoutStockOrAuditChanges() {
+        Fixture otherTenant = fixture("NONE");
+        String ownReceiptId = createReceipt(fixture);
+        String ownLineId = addLine(fixture, ownReceiptId, fixture.itemPublicId(), "5.0000");
+        String foreignReceiptId = createReceipt(otherTenant);
+        String foreignLineId = addLine(otherTenant, foreignReceiptId, otherTenant.itemPublicId(), "5.0000");
+
+        int ownReceiptAuditBefore = count("""
+                SELECT COUNT(*) FROM tenant_audit_events
+                WHERE tenant_id = ? AND subject_public_id = ?
+                """, fixture.tenantId(), ownReceiptId);
+        int ownLedgerBefore = count(
+                "SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id = ?", fixture.tenantId());
+        BigDecimal ownStockBefore = stockBalance(fixture, fixture.itemPublicId());
+
+        assertThrows(IllegalStateException.class, () -> receivingService.post(
+                independentReceivingPrincipal(fixture), ownReceiptId,
+                new WmsInboundReceivingService.PostReceiptCommand(UUID.randomUUID(), List.of(
+                        new WmsInboundReceivingService.LineReceiptCommand(
+                                foreignLineId, new BigDecimal("5.0000"), new BigDecimal("5.0000"),
+                                BigDecimal.ZERO, null, List.of(), List.of())))));
+
+        assertEquals("DRAFT", receiptStatus(fixture, ownReceiptId));
+        assertEquals("DRAFT", receiptStatus(otherTenant, foreignReceiptId));
+        assertEquals("PENDING", jdbc.queryForObject("""
+                SELECT status FROM inbound_receipt_lines
+                WHERE tenant_id = ? AND public_id = ?
+                """, String.class, fixture.tenantId(), ownLineId));
+        assertEquals("PENDING", jdbc.queryForObject("""
+                SELECT status FROM inbound_receipt_lines
+                WHERE tenant_id = ? AND public_id = ?
+                """, String.class, otherTenant.tenantId(), foreignLineId));
+        assertEquals(ownStockBefore, stockBalance(fixture, fixture.itemPublicId()));
+        assertEquals(ownLedgerBefore, count(
+                "SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id = ?", fixture.tenantId()));
+        assertEquals(ownReceiptAuditBefore, count("""
+                SELECT COUNT(*) FROM tenant_audit_events
+                WHERE tenant_id = ? AND subject_public_id = ?
+                """, fixture.tenantId(), ownReceiptId));
+    }
+
+    @Test
     void inboundReceiptsAndReferencesAreIsolatedAcrossTenants() {
         Fixture otherTenant = fixture("NONE");
         String receiptId = createReceipt(fixture);
