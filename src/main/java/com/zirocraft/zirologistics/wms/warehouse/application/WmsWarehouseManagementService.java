@@ -29,7 +29,6 @@ import java.util.regex.Pattern;
 @Service
 @Profile("wms")
 public class WmsWarehouseManagementService {
-    private static final int DEFAULT_PAGE_SIZE = 50;
     private static final int MAX_PAGE_SIZE = 100;
     private static final Pattern CODE = Pattern.compile("[A-Z0-9][A-Z0-9_-]{1,99}");
     private static final Pattern COUNTRY = Pattern.compile("[A-Z]{2}");
@@ -66,7 +65,6 @@ public class WmsWarehouseManagementService {
                 LIMIT 200
                 """, access.tenantId());
     }
-
 
     @Transactional(readOnly = true)
     public Map<String, Object> listWarehousesPage(
@@ -218,7 +216,6 @@ public class WmsWarehouseManagementService {
                 LIMIT 500
                 """, access.tenantId(), number(warehouse, "id"));
     }
-
 
     @Transactional(readOnly = true)
     public Map<String, Object> listLocationsPage(
@@ -609,7 +606,6 @@ public class WmsWarehouseManagementService {
             default -> false;
         };
     }
-
 
     private static PageWindow pageWindow(int page, int requestedSize) {
         if (page < 0) throw new IllegalArgumentException("page must be zero or greater");
