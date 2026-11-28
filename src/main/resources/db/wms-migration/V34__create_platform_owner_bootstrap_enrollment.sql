@@ -12,8 +12,8 @@ CREATE TABLE platform_owner_bootstrap_state (
   completed_at DATETIME(6) DEFAULT NULL,
   completed_operator_id BIGINT DEFAULT NULL,
   version BIGINT UNSIGNED NOT NULL DEFAULT 0,
-  created_at DATETIME(6) NOT NULL DEFAULT UTC_TIMESTAMP(6),
-  updated_at DATETIME(6) NOT NULL DEFAULT UTC_TIMESTAMP(6) ON UPDATE UTC_TIMESTAMP(6),
+  created_at DATETIME(6) NOT NULL,
+  updated_at DATETIME(6) NOT NULL,
   PRIMARY KEY (id),
   UNIQUE KEY uk_platform_owner_bootstrap_token_digest (token_digest),
   UNIQUE KEY uk_platform_owner_bootstrap_completed_operator (completed_operator_id),
@@ -38,7 +38,8 @@ CREATE TABLE platform_owner_bootstrap_state (
     FOREIGN KEY (completed_operator_id) REFERENCES platform_operators (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
-INSERT INTO platform_owner_bootstrap_state (id, status) VALUES (1, 'NOT_STARTED');
+INSERT INTO platform_owner_bootstrap_state (id, status, created_at, updated_at)
+VALUES (1, 'NOT_STARTED', UTC_TIMESTAMP(6), UTC_TIMESTAMP(6));
 
 -- Encrypted email payload only; bearer enrollment tokens must never be stored in plaintext.
 CREATE TABLE platform_identity_email_outbox (
@@ -55,8 +56,8 @@ CREATE TABLE platform_identity_email_outbox (
   locked_at DATETIME(6) DEFAULT NULL,
   sent_at DATETIME(6) DEFAULT NULL,
   last_error_code VARCHAR(80) DEFAULT NULL,
-  created_at DATETIME(6) NOT NULL DEFAULT UTC_TIMESTAMP(6),
-  updated_at DATETIME(6) NOT NULL DEFAULT UTC_TIMESTAMP(6) ON UPDATE UTC_TIMESTAMP(6),
+  created_at DATETIME(6) NOT NULL,
+  updated_at DATETIME(6) NOT NULL,
   PRIMARY KEY (id),
   UNIQUE KEY uk_platform_identity_email_outbox_public_id (public_id),
   KEY idx_platform_identity_email_outbox_claim (status, available_at, id),
