@@ -1495,6 +1495,37 @@ class WmsStockCountMySqlIntegrationTest {
                            String itemPublicId, WmsAuthenticatedPrincipal principal) {}
 
     @Test
+    void stockCountRejectsBulkLocationSetContainingForeignTenantLocationAtomically() {
+        Fixture foreign = fixture("NONE");
+        int countsBefore = (int) count(
+                "SELECT COUNT(*) FROM stock_counts WHERE tenant_id = ?", fixture.tenantId());
+        int scopesBefore = (int) count(
+                "SELECT COUNT(*) FROM stock_count_scopes WHERE tenant_id = ?", fixture.tenantId());
+        int auditBefore = (int) count(
+                "SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id = ?", fixture.tenantId());
+
+        assertThrows(com.zirocraft.zirologistics.wms.application.WmsResourceNotFoundException.class,
+                () -> stockCountService.create(fixture.principal(),
+                        new WmsStockCountManagementService.CreateCountCommand(
+                                fixture.warehousePublicId(),
+                                "CROSS-TENANT-" + UUID.randomUUID().toString().substring(0, 8),
+                                "CYCLE_COUNT", "BLIND",
+                                List.of(fixture.locationPublicId(), foreign.locationPublicId()),
+                                "Reject mixed-tenant bulk location scope")));
+
+        assertEquals(countsBefore, count(
+                "SELECT COUNT(*) FROM stock_counts WHERE tenant_id = ?", fixture.tenantId()));
+        assertEquals(scopesBefore, count(
+                "SELECT COUNT(*) FROM stock_count_scopes WHERE tenant_id = ?", fixture.tenantId()));
+        assertEquals(auditBefore, count(
+                "SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id = ?", fixture.tenantId()));
+        assertEquals(0, count("""
+                SELECT COUNT(*) FROM stock_counts
+                WHERE tenant_id = ? AND document_number LIKE 'CROSS-TENANT-%'
+                """, fixture.tenantId()));
+    }
+
+    @Test
     void tenantCannotReadForeignStockCountOrItsCountLines() {
         Fixture foreign = fixture("NONE");
         receive(foreign, "1.0000");
