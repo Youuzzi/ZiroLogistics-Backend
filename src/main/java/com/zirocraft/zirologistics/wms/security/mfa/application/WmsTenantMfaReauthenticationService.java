@@ -64,6 +64,19 @@ public final class WmsTenantMfaReauthenticationService {
             WmsMembershipAccessService membershipAccessService,
             PasswordEncoder passwordEncoder,
             WmsTenantMfaReauthenticationGrantStoragePort grantStorage,
+            PlatformTransactionManager transactionManager,
+            Clock clock,
+            SecureRandom secureRandom) {
+        this(userRepository, membershipAccessService, passwordEncoder, grantStorage, null,
+                requiredTransactionTemplate(transactionManager),
+                mandatoryTransactionTemplate(transactionManager), clock, secureRandom);
+    }
+
+    WmsTenantMfaReauthenticationService(
+            UserRepository userRepository,
+            WmsMembershipAccessService membershipAccessService,
+            PasswordEncoder passwordEncoder,
+            WmsTenantMfaReauthenticationGrantStoragePort grantStorage,
             TransactionTemplate transactionTemplate,
             Clock clock,
             SecureRandom secureRandom) {
