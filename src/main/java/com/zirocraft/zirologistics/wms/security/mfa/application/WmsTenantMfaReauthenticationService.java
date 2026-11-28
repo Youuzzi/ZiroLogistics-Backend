@@ -105,37 +105,6 @@ public final class WmsTenantMfaReauthenticationService {
         this.secureRandom = Objects.requireNonNull(secureRandom);
     }
 
-    WmsTenantMfaReauthenticationService(
-            UserRepository userRepository,
-            WmsMembershipAccessService membershipAccessService,
-            PasswordEncoder passwordEncoder,
-            WmsTenantMfaReauthenticationGrantStoragePort grantStorage,
-            TransactionTemplate transactionTemplate,
-            Clock clock,
-            SecureRandom secureRandom) {
-        this(userRepository, membershipAccessService, passwordEncoder, grantStorage,
-                transactionTemplate, transactionTemplate, clock, secureRandom);
-    }
-
-    WmsTenantMfaReauthenticationService(
-            UserRepository userRepository,
-            WmsMembershipAccessService membershipAccessService,
-            PasswordEncoder passwordEncoder,
-            WmsTenantMfaReauthenticationGrantStoragePort grantStorage,
-            TransactionTemplate transactionTemplate,
-            TransactionTemplate consumeTransactionTemplate,
-            Clock clock,
-            SecureRandom secureRandom) {
-        this.userRepository = Objects.requireNonNull(userRepository);
-        this.membershipAccessService = Objects.requireNonNull(membershipAccessService);
-        this.passwordEncoder = Objects.requireNonNull(passwordEncoder);
-        this.grantStorage = Objects.requireNonNull(grantStorage);
-        this.transactionTemplate = Objects.requireNonNull(transactionTemplate);
-        this.consumeTransactionTemplate = Objects.requireNonNull(consumeTransactionTemplate);
-        this.clock = Objects.requireNonNull(clock);
-        this.secureRandom = Objects.requireNonNull(secureRandom);
-    }
-
     /**
      * Verifies the current global-account password and issues a grant for the
      * exact active tenant membership and one explicitly allowed security purpose.
