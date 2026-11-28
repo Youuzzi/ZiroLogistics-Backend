@@ -38,7 +38,7 @@ public final class WmsTenantMfaReauthenticationService {
     private final UserRepository userRepository;
     private final WmsMembershipAccessService membershipAccessService;
     private final PasswordEncoder passwordEncoder;
-    private final WmsTenantMfaReauthenticationGrantStoragePort grantStorage;
+    private final WmsTenantMfaReauthenticationGrantStoragePort grantStorage;\n    private final WmsTenantMfaReauthenticationThrottleService throttleService;
     private final TransactionTemplate transactionTemplate;
     private final TransactionTemplate consumeTransactionTemplate;
     private final Clock clock;
