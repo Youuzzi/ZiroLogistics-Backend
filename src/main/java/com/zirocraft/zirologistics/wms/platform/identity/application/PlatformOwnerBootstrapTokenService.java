@@ -135,5 +135,8 @@ public final class PlatformOwnerBootstrapTokenService {
             }
         }
         @Override public byte[] digest() { return digest.clone(); }
+        @Override public String toString() {
+            return "IssuedToken[rawToken=<redacted>, digest=<redacted>, keyVersion=" + keyVersion + "]";
+        }
     }
 }
