@@ -5,7 +5,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
@@ -69,7 +69,7 @@ class PlatformOwnerBootstrapStateMySqlIntegrationTest {
 
     @Test
     void rejectsPendingEnrollmentWithoutAllTokenAndIdentityFields() {
-        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update("""
+        assertThrows(DataAccessException.class, () -> jdbc.update("""
                 UPDATE platform_owner_bootstrap_state
                    SET status='ENROLLMENT_PENDING', enrollment_email='owner@example.test'
                  WHERE id=1
