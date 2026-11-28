@@ -164,6 +164,8 @@ jobs:
           options_file="$(mktemp)"
           trap 'rm -f "$options_file"' EXIT
           {
+            # Avoid the runner's commonly occupied default ZAP proxy port (8080).
+            printf '%s\n' 'proxy.port=18080'
             printf '%s\n' \
               'replacer.full_list(0).description=wms-bearer-auth' \
               'replacer.full_list(0).enabled=true' \
