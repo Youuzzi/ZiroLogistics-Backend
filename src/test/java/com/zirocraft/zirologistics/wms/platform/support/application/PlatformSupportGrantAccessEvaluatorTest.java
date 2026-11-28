@@ -10,6 +10,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -21,6 +24,7 @@ import static org.mockito.Mockito.*;
 class PlatformSupportGrantAccessEvaluatorTest {
     private JdbcTemplate jdbc;
     private PlatformSupportGrantAccessEvaluator evaluator;
+    private static final Instant NOW = Instant.parse("2026-11-28T17:00:00Z");
     private final String actor = UUID.randomUUID().toString();
     private final String tenant = UUID.randomUUID().toString();
     private final String grant = UUID.randomUUID().toString();
@@ -29,10 +33,11 @@ class PlatformSupportGrantAccessEvaluatorTest {
     @BeforeEach
     void setUp() {
         jdbc = mock(JdbcTemplate.class);
-        evaluator = new PlatformSupportGrantAccessEvaluator(jdbc, new ObjectMapper());
+        evaluator = new PlatformSupportGrantAccessEvaluator(
+                jdbc, new ObjectMapper(), Clock.fixed(NOW, ZoneOffset.UTC));
         var context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
-                new PlatformAuthenticatedPrincipal(actor), null, List.of()));
+                new PlatformAuthenticatedPrincipal(actor, NOW.minusSeconds(60)), null, List.of()));
         SecurityContextHolder.setContext(context);
     }
 
@@ -109,5 +114,23 @@ class PlatformSupportGrantAccessEvaluatorTest {
         assertThatThrownBy(() -> evaluator.authorizeRead(
                 "not-a-tenant", grant, PlatformSupportScope.TENANT_METADATA_READ, operation))
                 .isInstanceOf(PlatformSupportGrantRejectedException.class);
+    }
+
+    @Test
+    void deniesSupportReadWhenPlatformMfaIsMissingOrStale() {
+        SecurityContextHolder.getContext().setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
+                new PlatformAuthenticatedPrincipal(actor), null, List.of()));
+
+        assertThatThrownBy(() -> evaluator.authorizeRead(
+                tenant, grant, PlatformSupportScope.TENANT_METADATA_READ, operation))
+                .isInstanceOf(PlatformSupportGrantRejectedException.class);
+        verifyNoInteractions(jdbc);
+
+        SecurityContextHolder.getContext().setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
+                new PlatformAuthenticatedPrincipal(actor, NOW.minusSeconds(301)), null, List.of()));
+        assertThatThrownBy(() -> evaluator.authorizeRead(
+                tenant, grant, PlatformSupportScope.TENANT_METADATA_READ, operation))
+                .isInstanceOf(PlatformSupportGrantRejectedException.class);
+        verifyNoInteractions(jdbc);
     }
 }
