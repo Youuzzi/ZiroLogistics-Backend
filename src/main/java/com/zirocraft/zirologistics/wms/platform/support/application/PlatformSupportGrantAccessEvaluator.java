@@ -3,6 +3,7 @@ package com.zirocraft.zirologistics.wms.platform.support.application;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zirocraft.zirologistics.wms.platform.security.PlatformAuthenticatedPrincipal;
+import org.springframework.context.annotation.Profile;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.Authentication;
@@ -26,6 +27,7 @@ import java.util.UUID;
  * so a concurrent revocation cannot race past the authorization decision.
  */
 @Service
+@Profile("wms")
 public class PlatformSupportGrantAccessEvaluator {\n    private static final Duration MAX_MFA_AGE = Duration.ofMinutes(5);
     private static final String ACCESS_SQL = """
             SELECT support_grant.id AS grant_id,
