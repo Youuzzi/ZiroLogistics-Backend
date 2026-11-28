@@ -1181,6 +1181,29 @@ class WmsOutboundShipmentMySqlIntegrationTest {
     }
 
     @Test
+    void outboundAllocationRejectsForeignTenantNestedShipmentLineWithoutReservingStock() {
+        Fixture otherTenant = fixture("NONE");
+        String ownShipmentId = createShipment(fixture);
+        String foreignShipmentId = createShipment(otherTenant);
+        String foreignLineId = addLine(otherTenant, foreignShipmentId, "1.0000");
+
+        BigDecimal reservedBefore = reserved(fixture);
+        int allocationsBefore = count(
+                "SELECT COUNT(*) FROM outbound_shipment_allocations WHERE tenant_id = ?", fixture.tenantId());
+
+        assertThrows(WmsResourceNotFoundException.class, () -> shipmentService.allocate(
+                fixture.principal(), ownShipmentId, foreignLineId,
+                new WmsOutboundShipmentService.AllocationCommand(List.of(
+                        new WmsOutboundShipmentService.AllocationLine(
+                                fixture.receivingLocationPublicId(), null, BigDecimal.ONE, List.of())))));
+
+        assertEquals(reservedBefore, reserved(fixture));
+        assertEquals(allocationsBefore, count(
+                "SELECT COUNT(*) FROM outbound_shipment_allocations WHERE tenant_id = ?", fixture.tenantId()));
+        assertEquals("DRAFT", shipmentStatus(fixture, ownShipmentId));
+    }
+
+    @Test
     void rejectedPartialReleasePreservesShipmentStateAndReservation() {
         String shipmentId = createShipment(fixture);
         String lineId = addLine(fixture, shipmentId, "5.0000");
