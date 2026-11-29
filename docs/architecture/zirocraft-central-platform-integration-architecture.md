@@ -2,7 +2,7 @@
 
 **Status:** Architecture target and WMS source-backed compatibility assessment
 **Document date:** 2026-11-30
-**WMS source baseline:** `main` at `5b8e9a293e25a0480779a3629d46f58c2782f234`
+**WMS source baseline:** `main` at `56f98bdf9e42a54e34561b4a418bcb51cdedee2a` (latest merged WMS source change in the audited mainline; subsequent #439 is documentation-only)
 **Scope:** WMS repository only. POS, CMS, official website and other product repositories have not been audited by this document.
 
 ## 1. Executive architecture decision
