@@ -1,8 +1,14 @@
 package com.zirocraft.zirologistics.wms.platform.api;
 
 import com.zirocraft.zirologistics.wms.platform.identity.application.PlatformOperatorRoleAdministrationRejectedException;
+import com.zirocraft.zirologistics.wms.platform.api.PlatformControlPlaneResourceNotFoundException;
 import com.zirocraft.zirologistics.wms.platform.support.application.PlatformSupportGrantRejectedException;
 import com.zirocraft.zirologistics.wms.platform.tenancy.application.PlatformTenantLifecycleAccessDeniedException;
+import com.zirocraft.zirologistics.wms.tenancy.application.WmsTenantLifecycleRejectedException;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.context.annotation.Profile;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
@@ -31,6 +37,24 @@ public class PlatformControlPlaneExceptionHandler {
     })
     public ResponseEntity<ApiError> forbidden(RuntimeException failure) {
         return response(HttpStatus.FORBIDDEN, "FORBIDDEN", "The operation is not authorized.");
+    }
+
+    @ExceptionHandler({
+            HttpMessageNotReadableException.class,
+            MethodArgumentNotValidException.class,
+            MissingServletRequestParameterException.class
+    })
+    public ResponseEntity<ApiError> malformedHttpRequest(Exception failure) {
+        return response(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "The request is invalid.");
+    }
+
+    @ExceptionHandler({
+            WmsTenantLifecycleRejectedException.class,
+            DuplicateKeyException.class
+    })
+    public ResponseEntity<ApiError> stateConflict(RuntimeException failure) {
+        return response(HttpStatus.CONFLICT, "CONFLICT",
+                "The operation conflicts with the current resource state or operation reference.");
     }
 
     @ExceptionHandler(PlatformControlPlaneResourceNotFoundException.class)
