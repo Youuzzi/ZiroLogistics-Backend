@@ -3,7 +3,7 @@
 **Status:** Partially implemented; bounded operator/tenant read routes and first governance command routes exist. This contract remains the acceptance target for unfinished HTTP negative tests and lifecycle idempotency verification.
 **Namespace:** `/api/platform/v1`
 **Security plane:** Platform operator JWT only. Tenant access tokens and tenant MFA assurance are never accepted as platform identity or assurance.
-**Implementation baseline:** Platform security chain and application services exist; endpoint adapters and HTTP integration tests remain open.
+**Implementation baseline:** Platform security chain, production command adapters, bounded read projections, and first HTTP security tests exist; full endpoint-by-endpoint negative coverage and lifecycle idempotency verification remain open.
 
 ## 1. Non-negotiable boundary
 
