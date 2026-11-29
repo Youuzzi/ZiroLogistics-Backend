@@ -1,9 +1,9 @@
 # Platform Control-Plane HTTP API v1 Contract
 
-**Status:** Proposed API contract; no production platform controllers are present yet.
+**Status:** Partially implemented; bounded operator/tenant read routes and first governance command routes exist. This contract remains the acceptance target for unfinished HTTP negative tests and lifecycle idempotency verification.
 **Namespace:** `/api/platform/v1`
 **Security plane:** Platform operator JWT only. Tenant access tokens and tenant MFA assurance are never accepted as platform identity or assurance.
-**Implementation baseline:** Platform security chain and application services exist; endpoint adapters and HTTP integration tests remain open.
+**Implementation baseline:** Platform security chain, production command adapters, bounded read projections, and first HTTP security tests exist; full endpoint-by-endpoint negative coverage and lifecycle idempotency verification remain open.
 
 ## 1. Non-negotiable boundary
 
@@ -31,7 +31,7 @@ Pagination contract:
 - Status filters are enum-validated and applied identically to count and content queries.
 - Read projections must not return raw emails unless a separately reviewed privacy policy permits them; default to masked or operational identifiers.
 
-These read services/controllers must be implemented and MySQL-tested; this table does not claim they currently exist.
+Implemented in `PlatformControlPlaneReadService` and `PlatformControlPlaneController`: persisted permission checks, canonical UUID detail lookup, status allowlists, bounded page sizes, matching count/content filters, and safe projections. The service selects only masked operator email plus active effective role codes; password hashes, MFA secrets, recovery material, and token state are excluded. MySQL 8.4 integration coverage and full HTTP JWT negative tests remain required.
 
 ## 3. Operator role governance
 
@@ -131,4 +131,4 @@ Do not disclose whether a foreign tenant/operator/grant exists when doing so wou
 5. Add HTTP integration tests for every row in the verification matrix.
 6. Only then mark Platform HTTP API as implemented. Platform JWT remains disabled until key provisioning and operator bootstrap are separately approved.
 
-**Current completion status:** dedicated security chain and application services exist; no production platform controllers are present. This contract is a proposal and does not change runtime behavior.
+**Current completion status:** dedicated platform security chain, production controller adapters, operator/tenant safe read projections, role governance, tenant lifecycle commands, support-grant governance, and scoped metadata read adapter are present. The read projection service is permission-gated and bounded. Remaining: verify MySQL 8.4 read-projection integration tests and endpoint-specific HTTP denial tests (platform-vs-tenant JWT and per-permission denial), lifecycle operation-reference conflict tests, complete validation/conflict error-envelope behavior, and end-to-end Platform MFA/login/bootstrap. Tests for MySQL projections and initial HTTP authentication boundary are present on this branch but await fresh CI on its current head. Platform JWT remains disabled by default; no operator account or credentials are provisioned.

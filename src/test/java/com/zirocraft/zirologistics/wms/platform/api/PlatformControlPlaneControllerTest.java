@@ -132,6 +132,6 @@ class PlatformControlPlaneControllerTest {
             PlatformTenantLifecycleApplicationService lifecycle,
             PlatformSupportGrantService grants,
             PlatformSupportTenantMetadataReadService metadata) {
-        return new PlatformControlPlaneController(roles, lifecycle, grants, metadata);
+        return new PlatformControlPlaneController(mock(PlatformControlPlaneReadService.class), roles, lifecycle, grants, metadata);
     }
 }
