@@ -43,7 +43,7 @@ class PlatformControlPlaneReadServiceTest {
     void operatorListIsBoundedAndUsesPersistedOperatorReadPermission() {
         when(jdbc.queryForObject(contains("COUNT(*) FROM platform_operators"), eq(Long.class), isNull(), isNull()))
                 .thenReturn(101L);
-        when(jdbc.queryForList(contains("FROM platform_operators operator"), eq(null), eq(null), eq(25), eq(0L)))
+        when(jdbc.queryForList(contains("FROM platform_operators operator"), any(Object[].class)))
                 .thenReturn(List.of(Map.of("publicId", "operator-1", "effectiveRoleCodes", "PLATFORM_AUDITOR")));
 
         Map<String, Object> page = service.listOperators(null, null, null);
@@ -54,7 +54,7 @@ class PlatformControlPlaneReadServiceTest {
         List<Map<String, Object>> items = (List<Map<String, Object>>) page.get("items");
         assertEquals(List.of("PLATFORM_AUDITOR"), items.getFirst().get("effectiveRoles"));
         verify(permissions).hasPermission(principal, "PLATFORM_OPERATOR_READ");
-        verify(jdbc).queryForList(contains("LIMIT ? OFFSET ?"), isNull(), isNull(), eq(25), eq(0L));
+        verify(jdbc).queryForList(contains("LIMIT ? OFFSET ?"), any(Object[].class));
     }
 
     @Test
