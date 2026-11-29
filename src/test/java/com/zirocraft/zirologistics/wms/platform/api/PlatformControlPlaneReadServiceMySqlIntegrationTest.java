@@ -56,8 +56,8 @@ class PlatformControlPlaneReadServiceMySqlIntegrationTest {
 
     @Test
     void operatorInventoryUsesMaskedEmailEffectiveRolesAndBoundedStatusPagination() {
-        String operatorA = operator("read-a@example.test", "ACTIVE");
         operator("read-b@example.test", "ACTIVE");
+        String operatorA = operator("read-a@example.test", "ACTIVE");
         operator("read-c@example.test", "SUSPENDED");
         grant(operatorA, "PLATFORM_OPERATOR_READ");
         authenticate(operatorA);
