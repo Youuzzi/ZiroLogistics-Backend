@@ -4,7 +4,7 @@ Tenant-aware Warehouse Management System (WMS) backend for the ZiroLogistics Saa
 
 The repository contains the Java/Spring Boot runtime, persistence and schema migrations, security and authorization foundations, automated tests, local Docker Compose environment, and engineering documentation.
 
-> **Development status:** Active development. Documentation refresh and filename/content standardization PRs #367 and #368 are merged. The frontend foundation may proceed independently using synthetic data behind replaceable adapters while prioritized backend security and operational follow-up remains open. This repository is **not production-ready**. Several security orchestration, authorization-enforcement, tenant-isolation verification, operational, and release-readiness items remain open. A module or endpoint being present does not mean its complete business workflow or production controls are finished.
+> **Development status:** Active development. Recent mainline work includes tenant recovery-code persistence (#433), bounded platform inventory read APIs (#434), and a POS–WMS integration readiness architecture plan (#436, documentation only). The frontend foundation may proceed independently using synthetic data behind replaceable adapters while prioritized backend security and operational follow-up remains open. This repository is **not production-ready**. Several security orchestration, authorization-enforcement, tenant-isolation verification, operational, and release-readiness items remain open. A module or endpoint being present does not mean its complete business workflow or production controls are finished.
 
 ## Contents
 
@@ -226,7 +226,7 @@ Only the WMS runtime is supported by the current build and container setup:
 | Backend host port | `8081` (container port `8080`) |
 | Runtime database | `zirologistics_wms` |
 | Flyway location | `classpath:db/wms-migration` |
-| Current migration set | `V1`–`V32` |
+| Current migration set | `V1`–`V35` |
 
 Important database rules:
 
@@ -397,9 +397,9 @@ Mock data and frontend behavior are not evidence of backend authorization or ten
 
 ## Project status and continuation
 
-The latest security-focused implementation checkpoint on the current `main` code line includes tenant credential-version enforcement, tenant MFA persistence and reauthentication-grant foundations, JWT trust-domain startup guards, tenant-scoped inventory mutation predicates, outbound fulfillment tenant-isolation source review, and cross-signature rejection tests between tenant and platform JWT decoders.
+The latest verified main checkpoint is `5b8e9a293e25a0480779a3629d46f58c2782f234` (2026-11-30). It includes tenant credential-version enforcement, tenant MFA persistence/recovery-code foundations, JWT trust-domain guards, tenant-scoped inventory mutation predicates, platform command and bounded read APIs, outbound fulfillment tenant-isolation evidence, and cross-signature rejection tests. Stage 16 remains open: tenant MFA orchestration/enforcement, complete tenant-isolation verification, support-grant consumer coverage, controlled platform operator bootstrap, and production operations are not complete. PR #435 and #437 have additional regression coverage under CI and are not part of this main checkpoint yet.
 
-The current checkpoint, evidence boundaries, and resume order are recorded in the [Backend Maintenance Handoff](docs/project/backend-maintenance-handoff-2026-11-27.md). Remaining work is prioritized in the [Backend Improvement Roadmap](docs/roadmap/backend-improvement-roadmap.md).
+The Stage 16 live status is recorded in the [Master Roadmap & Completion Tracker](docs/roadmap/stage16-master-roadmap-tracker.md) and [Security/QA Closure Criteria](docs/audits/security-qa-closure-criteria.md). The current checkpoint, evidence boundaries, and resume order are recorded in the [Backend Maintenance Handoff](docs/project/backend-maintenance-handoff-2026-11-27.md). Remaining work is prioritized in the [Backend Improvement Roadmap](docs/roadmap/backend-improvement-roadmap.md).
 
 Do not infer completion from a package existing, an API reference being present, or a historical audit having passed. Use the handoff and roadmap for the current state and next engineering tasks.
 
