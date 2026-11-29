@@ -478,8 +478,7 @@ public class WmsInventoryMasterDataService {
             throw new IllegalStateException("UOM conversion pair already exists and cannot be duplicated");
         }
         Map<String, Object> after = conversionByCodes(access.tenantId(), number(item, "id"), fromCode, toCode);
-        audit(access, "ITEM_UOM_CONVERSION_CREATED",
-                itemPublicId + ":" + fromCode + ":" + toCode, Map.of(), after);
+        audit(access, "ITEM_UOM_CONVERSION_CREATED", itemPublicId, Map.of(), after);
         return after;
     }
 
@@ -502,8 +501,7 @@ public class WmsInventoryMasterDataService {
                 """, access.tenantId(), number(item, "id"), fromCode, toCode);
         if (changed != 1) throw new IllegalStateException("UOM conversion changed concurrently");
         Map<String, Object> after = conversionByCodes(access.tenantId(), number(item, "id"), fromCode, toCode);
-        audit(access, "ITEM_UOM_CONVERSION_DEACTIVATED",
-                itemPublicId + ":" + fromCode + ":" + toCode, before, after);
+        audit(access, "ITEM_UOM_CONVERSION_DEACTIVATED", itemPublicId, before, after);
         return after;
     }
 
