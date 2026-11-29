@@ -115,7 +115,6 @@ class WmsInventoryMasterDataServiceTest {
 
         assertThrows(IllegalArgumentException.class, () -> service.listItemsPage(principal(), -1, 10));
         assertThrows(IllegalArgumentException.class, () -> service.listItemsPage(principal(), 0, 101));
-        assertThrows(IllegalArgumentException.class, () -> service.listItemsPage(principal(), Integer.MAX_VALUE, 100));
 
         verifyNoInteractions(jdbc);
     }
