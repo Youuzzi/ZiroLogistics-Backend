@@ -10,6 +10,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -84,6 +85,40 @@ class WmsInventoryMasterDataServiceTest {
         verify(jdbc).queryForList(contains("WHERE i.tenant_id = ?"), eq(10L));
     }
 
+
+    @Test
+    void returnsTenantScopedItemPageWithStableOrderingAndMetadata() {
+        when(accessService.resolve("user-public", "membership-public"))
+                .thenReturn(access(Set.of("WMS_ITEM_READ")));
+        when(jdbc.queryForObject(anyString(), eq(Long.class), eq(10L))).thenReturn(5L);
+        when(jdbc.queryForList(anyString(), eq(10L), eq(2), eq(2L)))
+                .thenReturn(List.of(Map.of("public_id", "item-3", "sku", "SKU-3")));
+
+        Map<String, Object> result = service.listItemsPage(principal(), 1, 2);
+
+        assertEquals(1, result.get("page"));
+        assertEquals(2, result.get("size"));
+        assertEquals(5L, result.get("totalElements"));
+        assertEquals(3L, result.get("totalPages"));
+        assertEquals(Boolean.TRUE, result.get("hasNext"));
+        assertEquals(Boolean.TRUE, result.get("hasPrevious"));
+        assertEquals(1, ((List<?>) result.get("content")).size());
+        verify(jdbc).queryForObject(contains("FROM items WHERE tenant_id = ?"), eq(Long.class), eq(10L));
+        verify(jdbc).queryForList(contains("WHERE i.tenant_id = ?"), eq(10L), eq(2), eq(2L));
+        verify(jdbc).queryForList(contains("ORDER BY i.sku, i.id"), eq(10L), eq(2), eq(2L));
+    }
+
+    @Test
+    void rejectsInvalidItemPageWindowBeforeDatabaseQuery() {
+        when(accessService.resolve("user-public", "membership-public"))
+                .thenReturn(access(Set.of("WMS_ITEM_READ")));
+
+        assertThrows(IllegalArgumentException.class, () -> service.listItemsPage(principal(), -1, 10));
+        assertThrows(IllegalArgumentException.class, () -> service.listItemsPage(principal(), 0, 101));
+        assertThrows(IllegalArgumentException.class, () -> service.listItemsPage(principal(), Integer.MAX_VALUE, 100));
+
+        verifyNoInteractions(jdbc);
+    }
 
     @Test
     void itemWeightAndMassUomMustBeSuppliedTogetherBeforeUomResolution() {
