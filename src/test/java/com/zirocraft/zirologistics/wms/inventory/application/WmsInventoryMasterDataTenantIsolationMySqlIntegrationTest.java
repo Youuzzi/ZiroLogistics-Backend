@@ -16,6 +16,8 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -117,6 +119,40 @@ class WmsInventoryMasterDataTenantIsolationMySqlIntegrationTest {
         assertEquals(1, count("SELECT COUNT(*) FROM item_uom_conversions WHERE tenant_id = ? AND item_id = "
                 + "(SELECT id FROM items WHERE tenant_id = ? AND public_id = ?)",
                 tenantB.tenantId(), tenantB.tenantId(), itemB));
+    }
+
+    @Test
+    void pagedItemContentAndCountRemainScopedToTheAuthenticatedTenant() {
+        Fixture tenantA = fixture("PAGEA");
+        Fixture tenantB = fixture("PAGEB");
+
+        String itemA1 = item(tenantA, "A-ITEM-1", null);
+        String itemA2 = item(tenantA, "A-ITEM-2", null);
+        item(tenantB, "B-ITEM-1", null);
+        item(tenantB, "B-ITEM-2", null);
+        item(tenantB, "B-ITEM-3", null);
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> tenantAFirstPage = service.listItemsPage(tenantA.principal(), 0, 1);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> tenantAContent =
+                (List<Map<String, Object>>) tenantAFirstPage.get("content");
+
+        assertEquals(2L, ((Number) tenantAFirstPage.get("totalElements")).longValue());
+        assertEquals(1, tenantAContent.size());
+        assertEquals(2L, ((Number) tenantAFirstPage.get("totalPages")).longValue());
+        assertTrue(Set.of(itemA1, itemA2).contains(tenantAContent.getFirst().get("public_id")));
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> tenantBFirstPage = service.listItemsPage(tenantB.principal(), 0, 2);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> tenantBContent =
+                (List<Map<String, Object>>) tenantBFirstPage.get("content");
+
+        assertEquals(3L, ((Number) tenantBFirstPage.get("totalElements")).longValue());
+        assertEquals(2, tenantBContent.size());
+        assertTrue(tenantBContent.stream()
+                .allMatch(row -> ((String) row.get("sku")).startsWith("B-ITEM-")));
     }
 
     private String category(Fixture fixture, String code) {
