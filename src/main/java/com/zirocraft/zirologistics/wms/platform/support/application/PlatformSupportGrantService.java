@@ -27,11 +27,10 @@ import java.util.UUID;
 @Profile("wms")
 public class PlatformSupportGrantService {
     private static final Duration MAX_GRANT_WINDOW = Duration.ofHours(4);
-    private static final Set<String> ALLOWED_SCOPES = Set.of(
-            "TENANT_METADATA_READ",
-            "TENANT_CONFIGURATION_READ",
-            "INTEGRATION_DIAGNOSTICS_READ",
-            "TENANT_AUDIT_METADATA_READ");
+    // A grant may only be requested for a scope with a dedicated production
+    // consumer. Other schema-allowlisted scopes remain unavailable until their
+    // own permission mapping, read service, and integration tests are delivered.
+    private static final Set<String> ALLOWED_SCOPES = Set.of("TENANT_METADATA_READ");
 
     private final PlatformPermissionEvaluator permissions;
     private final JdbcTemplate jdbc;
