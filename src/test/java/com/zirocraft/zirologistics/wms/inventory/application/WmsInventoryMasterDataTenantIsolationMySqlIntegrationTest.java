@@ -16,6 +16,8 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -138,7 +140,7 @@ class WmsInventoryMasterDataTenantIsolationMySqlIntegrationTest {
 
         assertEquals(2L, ((Number) tenantAFirstPage.get("totalElements")).longValue());
         assertEquals(1, tenantAContent.size());
-        assertEquals(1L, ((Number) tenantAFirstPage.get("totalPages")).longValue() + 1L);
+        assertEquals(2L, ((Number) tenantAFirstPage.get("totalPages")).longValue());
         assertTrue(Set.of(itemA1, itemA2).contains(tenantAContent.getFirst().get("public_id")));
 
         @SuppressWarnings("unchecked")
