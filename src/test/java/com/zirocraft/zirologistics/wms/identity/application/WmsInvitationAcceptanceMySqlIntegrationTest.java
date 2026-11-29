@@ -138,6 +138,25 @@ class WmsInvitationAcceptanceMySqlIntegrationTest {
     }
 
     @Test
+    void existingAccountAcceptanceRejectsAuthenticatedUserWhoseIdentityDoesNotMatchInvitation() {
+        TenantEntity tenant = createTenant(TenantStatus.ACTIVE);
+        UserEntity inviter = createUser("identity-binding-inviter", "Inviter Name", "InviterPassword123");
+        UserEntity invited = createUser("identity-binding-invited", "Invited User", "InvitedPassword123");
+        UserEntity foreign = createUser("identity-binding-foreign", "Different User", "ForeignPassword123");
+        WmsGeneratedIdentityActionToken generated =
+                issueInvitation(invited.getId(), tenant, inviter, invited.getEmail());
+
+        assertThrows(WmsIdentityActionTokenRejectedException.class,
+                () -> acceptanceService.acceptForExistingUser(generated.rawToken(), foreign.getPublicId()));
+
+        assertTrue(membershipRepository.findByTenantIdAndUserId(tenant.getId(), invited.getId()).isEmpty());
+        assertTrue(membershipRepository.findByTenantIdAndUserId(tenant.getId(), foreign.getId()).isEmpty());
+        var token = tokenStorage.findByDigest(
+                generated.digest(), WmsIdentityActionTokenPurpose.INVITATION).orElseThrow();
+        assertNull(token.consumedAt(), "a mismatched authenticated identity must not consume the invitation");
+    }
+
+    @Test
     void suspendedTenantCannotAcceptInvitationOrCreateUser() {
         TenantEntity tenant = createTenant(TenantStatus.SUSPENDED);
         UserEntity inviter = createUser("suspended-inviter", "Inviter Name", "InviterPassword123");
