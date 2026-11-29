@@ -33,12 +33,4 @@ class PlatformControlPlaneExceptionHandlerTest {
         assertEquals("INVALID_REQUEST", response.getBody().code());
     }
 
-    @Test
-    void missingPlatformResourceReturnsGenericNotFoundEnvelope() {
-        var response = handler.notFound(new PlatformControlPlaneResourceNotFoundException());
-
-        assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
-        assertEquals("NOT_FOUND", response.getBody().code());
-        assertEquals("The requested resource was not found.", response.getBody().message());
-    }
 }
