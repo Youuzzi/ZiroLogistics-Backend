@@ -103,6 +103,43 @@ class PlatformControlPlaneHttpSecurityTest {
         verify(reads).listTenants(0, 25, null);
     }
 
+
+    @Test
+    void platformOperatorCanReachOperatorInventoryReadEndpoint() throws Exception {
+        Jwt token = token("platform-operator-read-token");
+        when(platformJwtDecoder.decode("platform-operator-read-token")).thenReturn(token);
+        PlatformAuthenticatedPrincipal principal =
+                new PlatformAuthenticatedPrincipal("platform-operator-public-id", Instant.now());
+        when(platformAuthenticationConverter.convert(any(Jwt.class))).thenReturn(authenticated(principal));
+        when(reads.listOperators(0, 25, null)).thenReturn(Map.of(
+                "items", List.of(Map.of("publicId", "operator-01", "emailMasked", "r***@example.test")),
+                "page", 0, "size", 25, "totalElements", 1L, "totalPages", 1L));
+
+        mockMvc.perform(get("/api/platform/v1/operators")
+                        .header("Authorization", "Bearer platform-operator-read-token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].emailMasked").value("r***@example.test"));
+
+        verify(reads).listOperators(0, 25, null);
+    }
+
+    @Test
+    void platformOperatorDetailRouteDelegatesCanonicalPathIdentity() throws Exception {
+        Jwt token = token("platform-operator-detail-token");
+        when(platformJwtDecoder.decode("platform-operator-detail-token")).thenReturn(token);
+        PlatformAuthenticatedPrincipal principal =
+                new PlatformAuthenticatedPrincipal("platform-operator-public-id", Instant.now());
+        when(platformAuthenticationConverter.convert(any(Jwt.class))).thenReturn(authenticated(principal));
+        when(reads.getTenant("tenant-public-id")).thenReturn(Map.of("tenantCode", "TENANT-02"));
+
+        mockMvc.perform(get("/api/platform/v1/tenants/tenant-public-id")
+                        .header("Authorization", "Bearer platform-operator-detail-token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tenantCode").value("TENANT-02"));
+
+        verify(reads).getTenant("tenant-public-id");
+    }
+
     private static Jwt token(String value) {
         Instant now = Instant.now();
         return Jwt.withTokenValue(value)
