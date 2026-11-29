@@ -1474,7 +1474,7 @@ class WmsOutboundShipmentMySqlIntegrationTest {
                 ) AND ps.status='ALLOCATED'
                 """, ownTenant.tenantId(), ownTenant.tenantId(), taskId));
         assertEquals("IN_PROGRESS", pickingService.get(ownTenant.principal(), taskId).get("status"));
-        assertEquals("RELEASED", shipmentStatus(ownTenant, shipmentId));
+        assertEquals("PICKING", shipmentStatus(ownTenant, shipmentId));
         assertEquals(new BigDecimal("2.0000"), reserved(ownTenant));
         assertEquals(new BigDecimal("2.0000"), onHand(ownTenant));
     }
