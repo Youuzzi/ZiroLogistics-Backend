@@ -164,6 +164,33 @@ class WmsTenantMfaReauthenticationServiceTest {
                 17L, Instant.parse("2026-11-28T10:00:00Z"));
     }
 
+    @Test
+    void rejectsConsumptionAfterGlobalCredentialVersionChanges() {
+        user.setCredentialVersion(8L);
+
+        assertThrows(WmsTenantMfaReauthenticationRejectedException.class,
+                () -> service.consume(principal, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+                        WmsTenantMfaReauthenticationPurpose.MFA_FACTOR_ENROLLMENT));
+
+        verify(userRepository).findByIdForUpdate(17L);
+        verifyNoInteractions(membershipAccessService, grantStorage);
+    }
+
+    @Test
+    void rejectsConsumptionWhenTheSelectedMembershipNowBelongsToAnotherTenant() {
+        when(membershipAccessService.resolveForUpdate("user-public-id", "membership-public-id"))
+                .thenReturn(new WmsMembershipAccess(
+                        17L, "user-public-id", 30L, "other-tenant-public-id",
+                        41L, "membership-public-id", 7L, Set.of()));
+
+        assertThrows(WmsTenantMfaReauthenticationRejectedException.class,
+                () -> service.consume(principal, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+                        WmsTenantMfaReauthenticationPurpose.MFA_FACTOR_ENROLLMENT));
+
+        verify(membershipAccessService).resolveForUpdate("user-public-id", "membership-public-id");
+        verifyNoInteractions(grantStorage);
+    }
+
     private static UserEntity activeUser() {
         UserEntity entity = new UserEntity();
         entity.setId(17L);
