@@ -1,6 +1,6 @@
 # Central Platform Product Adapter Contract
 
-**Status:** DOCUMENTED ONLY — target contract, not implemented  
+**Status:** DOCUMENTED ONLY — target contract, not implemented
 **Date:** 2026-11-30
 
 ## 1. Purpose
