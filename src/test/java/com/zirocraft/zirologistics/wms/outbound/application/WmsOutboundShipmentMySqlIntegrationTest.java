@@ -1445,10 +1445,12 @@ class WmsOutboundShipmentMySqlIntegrationTest {
                 "SELECT COUNT(*) FROM picking_confirmations WHERE tenant_id=?", ownTenant.tenantId());
         int auditBefore = count("SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id=?", ownTenant.tenantId());
         int allocatedBefore = count("""
-                SELECT COUNT(*) FROM picking_task_line_serials
-                WHERE tenant_id=? AND picking_task_id=(
+                SELECT COUNT(*) FROM picking_task_line_serials ps
+                JOIN picking_task_lines pl
+                  ON pl.id = ps.picking_task_line_id AND pl.tenant_id = ps.tenant_id
+                WHERE ps.tenant_id=? AND pl.picking_task_id=(
                   SELECT id FROM picking_tasks WHERE tenant_id=? AND public_id=?
-                ) AND status='ALLOCATED'
+                ) AND ps.status='ALLOCATED'
                 """, ownTenant.tenantId(), ownTenant.tenantId(), taskId);
 
         assertThrows(IllegalArgumentException.class, () -> pickingService.confirm(
@@ -1464,10 +1466,12 @@ class WmsOutboundShipmentMySqlIntegrationTest {
         assertEquals(auditBefore, count(
                 "SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id=?", ownTenant.tenantId()));
         assertEquals(allocatedBefore, count("""
-                SELECT COUNT(*) FROM picking_task_line_serials
-                WHERE tenant_id=? AND picking_task_id=(
+                SELECT COUNT(*) FROM picking_task_line_serials ps
+                JOIN picking_task_lines pl
+                  ON pl.id = ps.picking_task_line_id AND pl.tenant_id = ps.tenant_id
+                WHERE ps.tenant_id=? AND pl.picking_task_id=(
                   SELECT id FROM picking_tasks WHERE tenant_id=? AND public_id=?
-                ) AND status='ALLOCATED'
+                ) AND ps.status='ALLOCATED'
                 """, ownTenant.tenantId(), ownTenant.tenantId(), taskId));
         assertEquals("IN_PROGRESS", pickingService.get(ownTenant.principal(), taskId).get("status"));
         assertEquals("RELEASED", shipmentStatus(ownTenant, shipmentId));
