@@ -128,7 +128,10 @@ class PlatformSupportTenantMetadataReadMySqlIntegrationTest {
             String futureGrantPublicId = UUID.randomUUID().toString();
             insertApprovedGrant(jdbc, futureGrantPublicId, tenantId, operatorId,
                     approverId, UUID.randomUUID().toString());
-            jdbc.update("UPDATE platform_support_grants SET starts_at = DATE_ADD(UTC_TIMESTAMP(6), INTERVAL 1 HOUR) WHERE public_id = ?",
+            jdbc.update("UPDATE platform_support_grants
+                   SET starts_at = DATE_ADD(UTC_TIMESTAMP(6), INTERVAL 1 HOUR),
+                       expires_at = DATE_ADD(UTC_TIMESTAMP(6), INTERVAL 2 HOUR)
+                 WHERE public_id = ?",
                     futureGrantPublicId);
             assertThatThrownBy(() -> service.read(tenantPublicId, futureGrantPublicId,
                     UUID.randomUUID().toString()))
