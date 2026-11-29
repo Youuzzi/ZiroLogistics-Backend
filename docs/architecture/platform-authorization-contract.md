@@ -115,6 +115,8 @@ Before exposing each platform endpoint:
 This contract does not implement billing, payment processing, tenant plan entitlements, operator login/MFA enrollment endpoints, tenant impersonation, support data access, or first-operator bootstrap. It does not grant permissions to any operator and does not make the platform security chain enabled by default.
 
 
-## 10. 2026-11-30 source reconciliation
+## 10. Cross-product decision status (2026-11-30)
 
-The older statements above that describe missing platform HTTP controllers or a missing support metadata consumer have been corrected to match the current source. The WMS implementation is transitional and WMS-runtime/database-bound; it is not the permanent global identity owner. Central Identity and Central Platform remain NOT IMPLEMENTED. See the source audit for precise IMPLEMENTED/PARTIAL/DOCUMENTED ONLY/NOT IMPLEMENTED labels and repository evidence.
+This document defines current WMS-local authorization boundaries and is not a final cross-product policy standard. The six platform role codes are the agreed shared vocabulary, but the complete permission catalogue, six-role permission matrix, delegation rules and custom-role policy still require joint review. Operator identity lifecycle (invitation, verification, activation, suspension, recovery, MFA, session revocation and migration) is not finalized as a Central Identity contract. Support-grant federation (issuer, product binding, verification protocol, revocation propagation, offline behavior and audit correlation) is also not finalized. Existing WMS permission keys and support-grant checks are WMS implementation evidence only; do not copy them as universal product requirements without review.
+
+The WMS implementation is transitional and WMS-runtime/database-bound; it is not the permanent global identity owner. Central Identity and Central Platform remain NOT IMPLEMENTED. See the source audit for precise IMPLEMENTED/PARTIAL/DOCUMENTED ONLY/NOT IMPLEMENTED labels and repository evidence.
