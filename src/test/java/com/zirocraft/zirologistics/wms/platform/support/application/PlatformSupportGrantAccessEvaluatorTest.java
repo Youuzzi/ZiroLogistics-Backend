@@ -21,6 +21,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
+import org.mockito.InOrder;
 
 class PlatformSupportGrantAccessEvaluatorTest {
     private JdbcTemplate jdbc;
@@ -66,7 +67,12 @@ class PlatformSupportGrantAccessEvaluatorTest {
         assertThat(authorized.grantDatabaseId()).isEqualTo(41L);
         assertThat(authorized.grantPublicId()).isEqualTo(grant);
         assertThat(authorized.scope()).isEqualTo(PlatformSupportScope.TENANT_METADATA_READ);
-        verify(jdbc).update(contains("SUPPORT_GRANT_ACCESS"), any(), eq(63L), eq(operation),
+        // The row-locking authorization read must complete before the access audit is written.
+        // This serializes a concurrent revoke against the protected read transaction.
+        InOrder lockBeforeAudit = inOrder(jdbc);
+        lockBeforeAudit.verify(jdbc).queryForList(contains("FOR UPDATE"), eq((Object) actor),
+                eq((Object) "TENANT_METADATA_READ"), eq((Object) tenant), eq((Object) grant));
+        lockBeforeAudit.verify(jdbc).update(contains("SUPPORT_GRANT_ACCESS"), any(), eq(63L), eq(operation),
                 eq(grant), contains("TENANT_METADATA_READ"));
     }
 
