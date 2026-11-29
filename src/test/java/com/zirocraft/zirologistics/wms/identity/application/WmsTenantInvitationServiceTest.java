@@ -119,6 +119,24 @@ class WmsTenantInvitationServiceTest {
     }
 
     @Test
+    void rejectsPrincipalWhenNumericOrPublicTenantMembershipClaimsDifferFromResolvedMembership() {
+        WmsMembershipAccess resolved = activeAccess(Set.of(WmsTenantInvitationService.INVITE_PERMISSION));
+        when(membershipAccessService.resolve("user-public-1", "membership-public-11")).thenReturn(resolved);
+
+        WmsAuthenticatedPrincipal wrongTenantPublicId = new WmsAuthenticatedPrincipal(
+                "user-public-1", 5L, "different-tenant-public-id", 11L, "membership-public-11", Set.of());
+        WmsAuthenticatedPrincipal wrongMembershipId = new WmsAuthenticatedPrincipal(
+                "user-public-1", 5L, "tenant-public-5", 999L, "membership-public-11", Set.of());
+
+        assertThrows(WmsMembershipAccessDeniedException.class,
+                () -> service.invite(wrongTenantPublicId, "new.user@example.test"));
+        assertThrows(WmsMembershipAccessDeniedException.class,
+                () -> service.invite(wrongMembershipId, "new.user@example.test"));
+
+        verifyNoInteractions(tokenStorage, userLookupService, membershipRepository, outboxStorage);
+    }
+
+    @Test
     void rejectsInviterWithoutCurrentDatabasePermissionBeforeWritingAnything() {
         when(membershipAccessService.resolve("user-public-1", "membership-public-11"))
                 .thenReturn(activeAccess(Set.of()));
