@@ -1,7 +1,6 @@
 package com.zirocraft.zirologistics.wms.platform.api;
 
 import com.zirocraft.zirologistics.wms.platform.identity.application.PlatformOperatorRoleAdministrationRejectedException;
-import com.zirocraft.zirologistics.wms.platform.api.PlatformControlPlaneResourceNotFoundException;
 import com.zirocraft.zirologistics.wms.platform.support.application.PlatformSupportGrantRejectedException;
 import com.zirocraft.zirologistics.wms.platform.tenancy.application.PlatformTenantLifecycleAccessDeniedException;
 import org.springframework.context.annotation.Profile;
