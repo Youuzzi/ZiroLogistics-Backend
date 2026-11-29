@@ -2,7 +2,7 @@
 
 **Status: CURRENT SECURITY BASELINE — PARTIALLY VERIFIED; NOT A TENANT-ISOLATION CERTIFICATION**
 **Original source-review baseline:** `main` at `b95a98cde08492353e2d96f1de43fdb2da2d2b26` (historical)
-**Current code checkpoint:** `main` at `148177826c5eebd56b6134851e5d901809549448`
+**Current source checkpoint:** `main` at `56f98bdf9e42a54e34561b4a418bcb51cdedee2a` (latest merged WMS source change; #439 is documentation-only)
 **Follow-up evidence:** [Route-to-query verification plan](../audits/tenant-isolation-route-to-query-verification-plan.md), [Tenant isolation review](../audits/tenant-isolation-review-2026-11-27.md), [Outbound fulfillment review](../audits/outbound-tenant-isolation-review-2026-11-27.md), and [Cross-tenant verification](../audits/cross-tenant-verification.md).
 **Scope:** WMS tenant identity resolution, HTTP authorization boundary, tenant-scoped operational services, persistence access patterns, and available isolation tests.
 
@@ -52,11 +52,11 @@ The WMS servlet security configuration installs a catch-all security chain for t
 
 The token pipeline validates the token and resolves the selected membership against current database state before constructing the WMS principal. Effective permissions are database-derived rather than trusted from caller-supplied permission lists.
 
-This describes the WMS security chain; it is not evidence of a separate, implemented platform control-plane authentication chain. Platform administration architecture is documented separately and remains an implementation gap.
+This describes the WMS tenant security chain. A separate, stateless platform security chain for `/api/platform/v1/**` and production `PlatformControlPlaneController` now exist; the platform plane remains incomplete because end-to-end login/MFA/bootstrap and complete permission policy are not established. See the [WMS Central Platform Source Audit](../audits/wms-central-platform-source-audit-2026-11-30.md).
 
 ## 4. Tenant-scoped application and persistence pattern
 
-The route-boundary inventory in the repository identifies 19 WMS controller classes covering authentication, invitations, tenant profile, roles, warehouse/location, inventory/master data, inbound, putaway, outbound, picking, packing, shipping, transfer, stock count, adjustment, replenishment, and reporting.
+The current route-boundary inventory identifies 20 WMS tenant HTTP controller classes and 132 source mapping annotations, covering authentication, password change, invitations, tenant profile, roles, warehouse/location, inventory/master data, inbound, putaway, outbound, picking, packing, shipping, transfer, stock count, adjustment, replenishment, and reporting. This is a source inventory, not an effective Spring runtime mapping dump or route-level security certification.
 
 The inspected tenant-scoped application services generally follow this pattern:
 
@@ -73,6 +73,7 @@ Most operational modules use explicit SQL through `JdbcTemplate`; the WMS source
 - Warehouse MySQL integration test creates two tenants, verifies tenant A sees only its own warehouse, rejects tenant B's warehouse identifier, and exercises a foreign parent-location reference.
 - Warehouse foreign-tenant service test verifies the SQL lookup includes both tenant ID and public ID.
 - Picking and packing boundary tests verify foreign task/session identifiers are looked up under the authenticated tenant.
+- PR #437 adds MySQL 8.4 tests proving a tenant cannot assign a foreign-tenant membership to its picking task or packing session; rejected attempts leave workflow status, assignee and audit state unchanged.
 - Replenishment boundary test verifies a foreign replenishment task is not resolved under the authenticated tenant.
 - Transfer boundary test verifies a foreign transfer ID is not resolved under the authenticated tenant.
 - Membership and permission integration tests verify that another user's membership public ID cannot be used to resolve access, tenant A permissions do not leak into tenant B, inactive roles contribute no permissions, and suspended user/membership/tenant states are denied.
@@ -88,7 +89,7 @@ Evidence types must not be conflated:
 - **HTTP boundary tests** verify selected authentication, route, validation, and principal-forwarding behavior; they do not automatically prove every endpoint's cross-tenant behavior.
 - **Source review** identifies implementation patterns but cannot prove runtime behavior for every branch or dynamic query.
 
-The existing QA closure evidence document explicitly records the overall tenant-isolation assessment as partially verified and the claim that no cross-tenant leak exists anywhere as unverified. This audit preserves that conservative status.
+The current Stage 16 tracker and QA verification status continue to classify tenant isolation as partially verified. PR #437 closes only the two tested picking/packing assignee-membership cases; it does not establish complete route-to-query coverage or certify the absence of cross-tenant leaks elsewhere.
 
 ## 6. Required follow-up verification
 
