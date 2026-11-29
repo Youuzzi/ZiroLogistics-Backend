@@ -651,6 +651,94 @@ class WmsOutboundShipmentMySqlIntegrationTest {
 
 
     @Test
+    void foreignTenantMembershipCannotBeAssignedToPickingOrPackingWorkflows() {
+        String shipmentId = createShipment(fixture);
+        String lineId = addLine(fixture, shipmentId, "5.0000");
+        shipmentService.allocate(fixture.principal(), shipmentId, lineId,
+                new WmsOutboundShipmentService.AllocationCommand(List.of(
+                        new WmsOutboundShipmentService.AllocationLine(
+                                fixture.receivingLocationPublicId(), null, new BigDecimal("5.0000"), List.of()))));
+        shipmentService.release(fixture.principal(), shipmentId);
+
+        Fixture otherTenant = fixture("NONE");
+        String taskId = (String) pickingService.create(fixture.principal(),
+                new WmsPickingManagementService.CreatePickingCommand(shipmentId,
+                        "PICK-MEMBERSHIP-" + UUID.randomUUID().toString().substring(0, 8), "NORMAL", null))
+                .get("public_id");
+
+        assertThrows(WmsResourceNotFoundException.class,
+                () -> pickingService.assign(fixture.principal(), taskId,
+                        new WmsPickingManagementService.AssignPickingCommand(otherTenant.membershipPublicId())));
+        assertEquals("READY", pickingStatus(fixture, taskId));
+        assertNull(assignedPickingMembership(fixture, taskId));
+        assertEquals(0, count("""
+                SELECT COUNT(*) FROM tenant_audit_events
+                WHERE tenant_id = ? AND subject_public_id = ?
+                  AND event_type = 'PICKING_TASK_ASSIGNED'
+                """, fixture.tenantId(), taskId));
+
+        pickingService.assign(fixture.principal(), taskId,
+                new WmsPickingManagementService.AssignPickingCommand(fixture.membershipPublicId()));
+        pickingService.start(fixture.principal(), taskId);
+        String staging = UUID.randomUUID().toString();
+        long warehouseId = jdbc.queryForObject(
+                "SELECT id FROM warehouses WHERE tenant_id=? AND public_id=?",
+                Long.class, fixture.tenantId(), fixture.warehousePublicId());
+        jdbc.update("""
+                INSERT INTO warehouse_locations(public_id,tenant_id,warehouse_id,location_code,
+                  location_name,location_type,status)
+                VALUES(?,?,?,?,'Membership Isolation Staging','STAGING','ACTIVE')
+                """, staging, fixture.tenantId(), warehouseId,
+                "STG_MEMBERSHIP_" + UUID.randomUUID().toString().substring(0, 8));
+        pickingService.confirm(fixture.principal(), taskId, 1,
+                new WmsPickingManagementService.ConfirmPickingCommand(
+                        UUID.randomUUID(), new BigDecimal("5.0000"), staging, List.of(), null));
+
+        String sessionId = (String) packingService.create(fixture.principal(),
+                new WmsPackingManagementService.CreateSessionCommand(shipmentId,
+                        "PACK-MEMBERSHIP-" + UUID.randomUUID().toString().substring(0, 8), null))
+                .get("public_id");
+        packingService.ready(fixture.principal(), sessionId);
+
+        assertThrows(WmsResourceNotFoundException.class,
+                () -> packingService.assign(fixture.principal(), sessionId,
+                        new WmsPackingManagementService.AssignSessionCommand(otherTenant.membershipPublicId())));
+        assertEquals("READY", packingStatus(fixture, sessionId));
+        assertNull(assignedPackingMembership(fixture, sessionId));
+        assertEquals(0, count("""
+                SELECT COUNT(*) FROM tenant_audit_events
+                WHERE tenant_id = ? AND subject_public_id = ?
+                  AND event_type = 'PACKING_SESSION_ASSIGNED'
+                """, fixture.tenantId(), sessionId));
+    }
+
+    private String pickingStatus(Fixture f, String taskPublicId) {
+        return jdbc.queryForObject("""
+                SELECT status FROM picking_tasks WHERE tenant_id = ? AND public_id = ?
+                """, String.class, f.tenantId(), taskPublicId);
+    }
+
+    private Long assignedPickingMembership(Fixture f, String taskPublicId) {
+        return jdbc.queryForObject("""
+                SELECT assigned_to_membership_id FROM picking_tasks
+                WHERE tenant_id = ? AND public_id = ?
+                """, Long.class, f.tenantId(), taskPublicId);
+    }
+
+    private String packingStatus(Fixture f, String sessionPublicId) {
+        return jdbc.queryForObject("""
+                SELECT status FROM packing_sessions WHERE tenant_id = ? AND public_id = ?
+                """, String.class, f.tenantId(), sessionPublicId);
+    }
+
+    private Long assignedPackingMembership(Fixture f, String sessionPublicId) {
+        return jdbc.queryForObject("""
+                SELECT assigned_to_membership_id FROM packing_sessions
+                WHERE tenant_id = ? AND public_id = ?
+                """, Long.class, f.tenantId(), sessionPublicId);
+    }
+
+    @Test
     void duplicatePickingAndPackingRequestIdsCannotRepeatWorkflowEffects() {
         String shipmentId = createShipment(fixture);
         String lineId = addLine(fixture, shipmentId, "5.0000");
