@@ -48,6 +48,7 @@ Never mark a security priority complete from documentation alone. Record the exa
 | #395 | MERGED | Warehouse/location opt-in pagination with legacy bare-array compatibility |
 | #396 | MERGED | Packing nested-resource cross-tenant regression test |
 | #394 | MERGED | MySQL 8.4/Testcontainers Platform Owner bootstrap-state invariant tests |
+| #398 | MERGED | Tenant TOTP rejects codes outside the allowed one-step clock-skew window |
 
 These merges are scoped milestones only; they do not complete P0.2, P0.4, or the full Stage 16 audit.
 
@@ -64,3 +65,4 @@ Parallel changes must use isolated branches and must not edit the same migration
 ## Change log
 
 - 2026-11-29: Initial tracker created. Recorded merged PRs #394–#396 and current P0/P1 partial states from source/audit evidence.
+- 2026-11-29: Recorded PR #398 merged for TOTP clock-skew boundaries. PR #397 adds support-grant expiry/start/tenant-binding checks; PR #400 adds tenant MFA reauthentication consume-binding checks. PR #399 itself remains under CI validation.
