@@ -1,6 +1,7 @@
 package com.zirocraft.zirologistics.wms.platform.api;
 
 import com.zirocraft.zirologistics.wms.platform.identity.application.PlatformOperatorRoleAdministrationRejectedException;
+import com.zirocraft.zirologistics.wms.platform.api.PlatformControlPlaneResourceNotFoundException;
 import com.zirocraft.zirologistics.wms.platform.support.application.PlatformSupportGrantRejectedException;
 import com.zirocraft.zirologistics.wms.platform.tenancy.application.PlatformTenantLifecycleAccessDeniedException;
 import com.zirocraft.zirologistics.wms.tenancy.application.WmsTenantLifecycleRejectedException;
@@ -54,6 +55,11 @@ public class PlatformControlPlaneExceptionHandler {
     public ResponseEntity<ApiError> stateConflict(RuntimeException failure) {
         return response(HttpStatus.CONFLICT, "CONFLICT",
                 "The operation conflicts with the current resource state or operation reference.");
+    }
+
+    @ExceptionHandler(PlatformControlPlaneResourceNotFoundException.class)
+    public ResponseEntity<ApiError> notFound(PlatformControlPlaneResourceNotFoundException failure) {
+        return response(HttpStatus.NOT_FOUND, "NOT_FOUND", "The requested resource was not found.");
     }
 
     @ExceptionHandler(DataAccessException.class)
