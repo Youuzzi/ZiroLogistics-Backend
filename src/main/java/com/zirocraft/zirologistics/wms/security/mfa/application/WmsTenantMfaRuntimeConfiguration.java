@@ -4,6 +4,10 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import com.zirocraft.zirologistics.wms.security.mfa.infrastructure.persistence.MySqlWmsTenantMfaFactorLifecycleAdapter;
+import com.zirocraft.zirologistics.wms.security.mfa.infrastructure.persistence.MySqlWmsTenantMfaReplayProtectionAdapter;
 
 import java.util.Arrays;
 import java.util.Base64;
@@ -18,6 +22,19 @@ import java.util.Map;
  */
 @Configuration(proxyBeanMethods = false)
 public class WmsTenantMfaRuntimeConfiguration {
+    @Bean
+    @ConditionalOnProperty(prefix = "wms.security.tenant-mfa", name = "enabled", havingValue = "true")
+    WmsTenantMfaFactorLifecyclePort wmsTenantMfaFactorLifecyclePort(
+            JdbcTemplate jdbcTemplate, PlatformTransactionManager transactionManager) {
+        return new MySqlWmsTenantMfaFactorLifecycleAdapter(jdbcTemplate, transactionManager);
+    }
+
+    @Bean
+    @ConditionalOnProperty(prefix = "wms.security.tenant-mfa", name = "enabled", havingValue = "true")
+    WmsTenantMfaReplayProtectionPort wmsTenantMfaReplayProtectionPort(JdbcTemplate jdbcTemplate) {
+        return new MySqlWmsTenantMfaReplayProtectionAdapter(jdbcTemplate);
+    }
+
     @Bean
     @ConditionalOnProperty(prefix = "wms.security.tenant-mfa", name = "enabled", havingValue = "true")
     WmsTenantMfaKeyRing wmsTenantMfaKeyRing(
