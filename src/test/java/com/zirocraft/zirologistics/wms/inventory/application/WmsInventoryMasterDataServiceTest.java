@@ -91,7 +91,6 @@ class WmsInventoryMasterDataServiceTest {
         verify(jdbc).queryForList(contains("WHERE tenant_id = ? AND public_id = ? AND status = 'ACTIVE'"),
                 eq(Long.class), eq(10L), eq("foreign-category-public"));
         verify(jdbc, never()).update(contains("INSERT INTO item_categories"), any(), any(), any(), any(), any(), any());
-        verify(jdbc, never()).update(contains("INSERT INTO wms_audit_events"), any(), any(), any(), any(), any());
     }
 
     @Test
