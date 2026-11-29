@@ -76,6 +76,57 @@ class PlatformControlPlaneControllerTest {
         verify(grants).requestGrant(request);
     }
 
+
+    @Test
+    void roleRevocationDelegatesOperatorAndRoleIdentityFromPath() {
+        var roles = mock(PlatformOperatorRoleAdministrationService.class);
+        var controller = controller(roles, mock(PlatformTenantLifecycleApplicationService.class),
+                mock(PlatformSupportGrantService.class), mock(PlatformSupportTenantMetadataReadService.class));
+
+        var response = controller.revokeOperatorRole("operator-public-id", "PLATFORM_SUPPORT_OPERATOR",
+                new PlatformControlPlaneController.RoleRevocationRequest(
+                        "Coverage ended", "revoke-role-operation-001"));
+
+        assertEquals(HttpStatus.NO_CONTENT, response.getStatusCode());
+        verify(roles).revokeRole("operator-public-id", "PLATFORM_SUPPORT_OPERATOR",
+                "Coverage ended", "revoke-role-operation-001");
+    }
+
+    @Test
+    void supportGrantDecisionsDelegateExactGrantAndOperationReferences() {
+        var grants = mock(PlatformSupportGrantService.class);
+        var controller = controller(mock(PlatformOperatorRoleAdministrationService.class),
+                mock(PlatformTenantLifecycleApplicationService.class), grants,
+                mock(PlatformSupportTenantMetadataReadService.class));
+        var request = new PlatformControlPlaneController.GrantDecisionRequest(
+                "Independent approval decision", "grant-decision-operation-001");
+
+        assertEquals(HttpStatus.NO_CONTENT,
+                controller.approveSupportGrant("grant-public-id", request).getStatusCode());
+        assertEquals(HttpStatus.NO_CONTENT,
+                controller.rejectSupportGrant("grant-public-id", request).getStatusCode());
+        assertEquals(HttpStatus.NO_CONTENT,
+                controller.revokeSupportGrant("grant-public-id", request).getStatusCode());
+
+        verify(grants).approveGrant("grant-public-id", request.reason(), request.operationRef());
+        verify(grants).rejectGrant("grant-public-id", request.reason(), request.operationRef());
+        verify(grants).revokeGrant("grant-public-id", request.reason(), request.operationRef());
+    }
+
+    @Test
+    void supportMetadataReadDelegatesTenantGrantAndOperationReference() {
+        var metadata = mock(PlatformSupportTenantMetadataReadService.class);
+        var controller = controller(mock(PlatformOperatorRoleAdministrationService.class),
+                mock(PlatformTenantLifecycleApplicationService.class),
+                mock(PlatformSupportGrantService.class), metadata);
+
+        var response = controller.readSupportTenantMetadata(
+                "tenant-public-id", "grant-public-id", "metadata-read-operation-001");
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        verify(metadata).read("tenant-public-id", "grant-public-id", "metadata-read-operation-001");
+    }
+
     private static PlatformControlPlaneController controller(
             PlatformOperatorRoleAdministrationService roles,
             PlatformTenantLifecycleApplicationService lifecycle,
