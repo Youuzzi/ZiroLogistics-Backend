@@ -51,7 +51,7 @@ class PlatformSupportTenantMetadataReadMySqlIntegrationTest {
     }
 
     @Test
-    void grantLockAuditAndTenantMetadataReadShareOneTransactionAndFailClosed() {
+    void grantLockAuditAndTenantMetadataReadShareOneTransactionAndFailClosed() throws Exception {
         Flyway.configure()
                 .dataSource(MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword())
                 .locations("classpath:db/wms-migration")
