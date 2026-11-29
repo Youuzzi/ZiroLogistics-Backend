@@ -38,7 +38,7 @@
 | POST `/items/{id}/lots` | `createLot` | `WMS_LOT_MANAGE` | Resolves tenant-owned item; insert binds tenant + item. |
 | POST `/items/{id}/lots/{lotId}/status` | `changeLotStatus` | `WMS_LOT_MANAGE` | Resolves tenant-owned item and lot by tenant + item + lot public ID; versioned update. |
 
-*The table includes the 20 declared controller mappings; list and detail operations are shown separately where one mapping selects paged vs unpaged service behavior.*
+*The table includes the 21 declared controller mappings; list and detail operations are shown separately where one mapping selects paged vs unpaged service behavior.*
 
 ## 3. Evidence added by PR #410
 
