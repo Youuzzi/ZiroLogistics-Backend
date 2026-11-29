@@ -1,12 +1,12 @@
 # Security and QA Verification Status
 
 **Snapshot date:** 2026-11-30
-**Main checkpoint:** `5b8e9a293e25a0480779a3629d46f58c2782f234`
+**Main checkpoint:** `025342b619b7bbfbd23dc6a16dc9f99a8d8e591b` (latest main commit at this reconciliation); latest merged WMS source baseline: `56f98bdf9e42a54e34561b4a418bcb51cdedee2a`.
 **Disposition:** Documentation refresh PR #367 and filename/content standardization PR #368 are merged. This document records the remaining backend security/QA backlog; frontend foundation can proceed with synthetic data behind replaceable adapters after the handoff is accepted. Security and QA are not certified complete and production readiness is not asserted.
 
 ## Latest completed security PRs
 
-Mainline additions since the previous snapshot: PR #433 merged tenant recovery-code persistence/atomic consumption; PR #434 merged bounded read-only platform operator/tenant inventory APIs; PR #436 merged the POS–WMS integration readiness architecture document only. All three had Backend CI, CodeQL and authenticated DAST green on their reviewed PR heads before merge. These are scoped changes, not Stage 16 closure.
+Mainline additions since the previous snapshot: #433 merged tenant recovery-code persistence/atomic consumption; #434 merged bounded platform operator/tenant inventory reads; #436 merged POS–WMS integration readiness documentation only; #437 merged MySQL tenant-isolation tests for picking/packing assignee membership; #438 merged the WMS Central Platform source audit and architecture reconciliation; #439 merged the Stage 16 tracker reconciliation. These are scoped changes, not Stage 16 closure.
 
 | PR | Scope | PR checks |
 |---|---|---|
@@ -16,15 +16,16 @@ Mainline additions since the previous snapshot: PR #433 merged tenant recovery-c
 PR #358 merge commit: `6b1432a768385e5cc745ace642051de56e7dd8da`.
 PR #366 merge commit and current main checkpoint: `148177826c5eebd56b6134851e5d901809549448`.
 
-Other recent merged slices include #354, #355, #357, #362, #364, and #365. See the backend maintenance handoff for scope and evidence boundaries.
+Earlier merged slices include #354, #355, #357, #362, #364 and #365. See the backend maintenance handoff and Stage 16 master tracker for the current merged scope and evidence boundaries.
 
 ## Current verified conclusions
 
 - The tenant and platform JWT decoders reject tokens signed by the other trust domain in real RSA cross-signature tests.
-- Tenant credential-version enforcement and MFA lifecycle persistence are implemented.
+- Tenant credential-version enforcement, factor lifecycle persistence and recovery-code persistence/atomic consumption are implemented; end-to-end MFA orchestration remains incomplete.
 - Inventory mutation final-write predicates include tenant identifiers in the reviewed balance and serial write boundaries.
 - Selected warehouse, inventory, inbound, transfer, replenishment, stock-count, and outbound fulfillment source reviews did not confirm a concrete cross-tenant vulnerability in the inspected paths.
-- Platform support-grant request/approval/rejection/revocation governance is present, with bounded duration and read-only scope allowlisting in the governance service.
+- Platform support-grant request/approval/rejection/revocation governance is present, with bounded duration and only the tenant-metadata read scope backed by a production consumer.
+- The platform control-plane API now exposes bounded operator/tenant inventory reads in addition to the previously merged governance commands; platform JWT remains disabled by default.
 
 ## Open verification and implementation work
 
@@ -51,11 +52,12 @@ Other recent merged slices include #354, #355, #357, #362, #364, and #365. See t
 
 Historical detailed PR/CI/DAST/k6 evidence is retained in [Historical QA Closure Evidence](security-qa-evidence-history-2026-11-23.md), and the original early-stage test/tooling baseline is retained in [Historical QA and Security Baseline](security-qa-initial-baseline-history-2026-11-20.md). Both are provenance archives, not current verification status.
 
-## Active CI and regression findings (2026-11-30)
+## Mainline reconciliation (2026-11-30)
 
-- PR #435's first Backend CI run failed in `WmsOutboundShipmentMySqlIntegrationTest.pickingRejectsMixedTenantSerialIdsWithoutChangingPickingOrInventoryState`. The failure is in the test assertion SQL, not a confirmed application defect: `picking_task_line_serials` has `picking_task_line_id`, not `picking_task_id`. The query was corrected to join `picking_task_lines` and filter by its `picking_task_id` in commit `342f54e103014f79769e0dd906e5621007bae27e`; fresh CI is pending.
-- PR #437 adds MySQL coverage for foreign-tenant membership assignment to picking and packing. CodeQL and authenticated DAST passed on its current head; Backend CI remains in progress. It is not merge-ready until Backend CI finishes and mergeability is recalculated against current `main`.
-- Older open PR branches #417 and #429 overlap work merged through #433 and #434 respectively; do not treat the old PR numbers as current implementation evidence.
+- PR #437 is merged. Its MySQL 8.4 tests reject a tenant-B membership assigned to a tenant-A picking task or packing session and assert no workflow-status, assignee or audit side effects.
+- PR #438 is merged and adds the WMS Central Platform source audit plus architecture/documentation reconciliation.
+- PR #439 is merged and updates the Stage 16 master tracker with #437 evidence and current lane status.
+- This document intentionally reports only merged-main evidence. Open PRs and their CI states are excluded from this mainline snapshot.
 
 ## Important qualification
 
