@@ -76,6 +76,28 @@ class PlatformControlPlaneControllerTest {
         verify(grants).requestGrant(request);
     }
 
+    @Test
+    void operatorAndTenantInventoryRoutesDelegateToPermissionGatedReadService() {
+        var reads = mock(PlatformControlPlaneReadService.class);
+        var controller = new PlatformControlPlaneController(reads,
+                mock(PlatformOperatorRoleAdministrationService.class),
+                mock(PlatformTenantLifecycleApplicationService.class),
+                mock(PlatformSupportGrantService.class),
+                mock(PlatformSupportTenantMetadataReadService.class));
+        when(reads.listOperators(0, 25, "ACTIVE")).thenReturn(java.util.Map.of("items", java.util.List.of()));
+        when(reads.listTenants(1, 10, null)).thenReturn(java.util.Map.of("items", java.util.List.of()));
+
+        assertEquals(HttpStatus.OK, controller.listOperators(0, 25, "ACTIVE").getStatusCode());
+        assertEquals(HttpStatus.OK, controller.listTenants(1, 10, null).getStatusCode());
+        controller.getOperator("a5f2b7b5-8e7c-4d0b-9f8a-1e6a0d2b8a10");
+        controller.getTenant("b5f2b7b5-8e7c-4d0b-9f8a-1e6a0d2b8a10");
+
+        verify(reads).listOperators(0, 25, "ACTIVE");
+        verify(reads).listTenants(1, 10, null);
+        verify(reads).getOperator("a5f2b7b5-8e7c-4d0b-9f8a-1e6a0d2b8a10");
+        verify(reads).getTenant("b5f2b7b5-8e7c-4d0b-9f8a-1e6a0d2b8a10");
+    }
+
     private static PlatformControlPlaneController controller(
             PlatformOperatorRoleAdministrationService roles,
             PlatformTenantLifecycleApplicationService lifecycle,
