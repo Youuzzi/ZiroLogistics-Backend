@@ -1,6 +1,6 @@
 # Central Platform Migration Roadmap
 
-**Status:** DOCUMENTED ONLY — phased target plan  
+**Status:** DOCUMENTED ONLY — phased target plan
 **Date:** 2026-11-30
 
 ## Principles
