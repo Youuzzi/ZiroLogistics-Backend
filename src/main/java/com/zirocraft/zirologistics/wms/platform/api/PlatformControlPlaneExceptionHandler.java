@@ -1,6 +1,7 @@
 package com.zirocraft.zirologistics.wms.platform.api;
 
 import com.zirocraft.zirologistics.wms.platform.identity.application.PlatformOperatorRoleAdministrationRejectedException;
+import com.zirocraft.zirologistics.wms.platform.api.PlatformControlPlaneResourceNotFoundException;
 import com.zirocraft.zirologistics.wms.platform.support.application.PlatformSupportGrantRejectedException;
 import com.zirocraft.zirologistics.wms.platform.tenancy.application.PlatformTenantLifecycleAccessDeniedException;
 import org.springframework.context.annotation.Profile;
@@ -31,6 +32,11 @@ public class PlatformControlPlaneExceptionHandler {
     })
     public ResponseEntity<ApiError> forbidden(RuntimeException failure) {
         return response(HttpStatus.FORBIDDEN, "FORBIDDEN", "The operation is not authorized.");
+    }
+
+    @ExceptionHandler(PlatformControlPlaneResourceNotFoundException.class)
+    public ResponseEntity<ApiError> notFound(PlatformControlPlaneResourceNotFoundException failure) {
+        return response(HttpStatus.NOT_FOUND, "NOT_FOUND", "The requested resource was not found.");
     }
 
     @ExceptionHandler(DataAccessException.class)
