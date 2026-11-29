@@ -1,4 +1,4 @@
-> **Historical structural audit:** This disposition records the legacy-runtime cleanup at PR #162 and its V1–V26 migration checkpoint. The current WMS runtime has migrations V1–V32; use the [Runtime Boundary](../runtime/wms-runtime-boundary.md) and [Backend Maintenance Handoff](../project/backend-maintenance-handoff-2026-11-27.md) for current runtime facts.
+> **Historical structural audit:** This disposition records the legacy-runtime cleanup at PR #162 and its V1–V26 migration checkpoint. The current WMS runtime has migrations V1–V35; use the [Runtime Boundary](../runtime/wms-runtime-boundary.md) and [Backend Maintenance Handoff](../project/backend-maintenance-handoff-2026-11-27.md) for current runtime facts.
 
 # Backend Structural Audit — Legacy Disposition
 
