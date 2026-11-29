@@ -13,6 +13,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import javax.sql.DataSource;
 import java.sql.Connection;
 import java.sql.Statement;
+import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -35,6 +36,7 @@ class MySqlWmsTenantMfaRecoveryCodeStorageAdapterIntegrationTest {
 
     private static JdbcTemplate jdbc;
     private static DataSource dataSource;
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     @BeforeAll
     static void createDisposableSchema() throws Exception {
@@ -198,7 +200,7 @@ class MySqlWmsTenantMfaRecoveryCodeStorageAdapterIntegrationTest {
         List<WmsTenantMfaRecoveryCodeHasher.RecoveryCodeDigest> result = new ArrayList<>();
         for (int i = 0; i < count; i++) {
             byte[] digest = new byte[32];
-            java.util.Arrays.fill(digest, (byte) (offset + i));
+            SECURE_RANDOM.nextBytes(digest);
             result.add(new WmsTenantMfaRecoveryCodeHasher.RecoveryCodeDigest("v1", digest));
         }
         return result;
