@@ -1,9 +1,9 @@
 # POS–WMS Integration Readiness & Architecture Plan
 
-**Document status:** Preparation / architecture proposal; not an implementation specification approved for execution.  
-**Repository evidence baseline:** `main` at `530c96793a98e7868748d91d5a8b79f503782b03` (2026-11-30 review).  
-**Product scope audited:** ZiroCraft WMS repository only. POS repository has not been audited for this document.  
-**Implementation status:** No POS–WMS integration is implemented or authorized by this document.  
+**Document status:** Preparation / architecture proposal; not an implementation specification approved for execution.
+**Repository evidence baseline:** `main` at `530c96793a98e7868748d91d5a8b79f503782b03` (2026-11-30 review).
+**Product scope audited:** ZiroCraft WMS repository only. POS repository has not been audited for this document.
+**Implementation status:** No POS–WMS integration is implemented or authorized by this document.
 **Change policy:** This document does not authorize migrations, tables, endpoints, services, events, credentials, partner links, or runtime behavior.
 
 ## 1. Purpose and strategic direction
