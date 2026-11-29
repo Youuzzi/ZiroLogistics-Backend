@@ -14,6 +14,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import javax.sql.DataSource;
 import java.time.Instant;
 import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -118,6 +121,40 @@ class MySqlWmsTenantMfaFactorLifecycleAdapterIntegrationTest {
                 user, UUID.randomUUID(), "v1", new byte[11], new byte[36], now, now.plusSeconds(60)));
         assertThrows(IllegalArgumentException.class, () -> adapter.createPendingFactor(
                 user, UUID.randomUUID(), "v1", new byte[12], new byte[36], now, now.plusSeconds(601)));
+    }
+
+    @Test
+    void concurrentEnrollmentConfirmationAllowsOnlyOneActivation() throws Exception {
+        String user = insertUser("ACTIVE");
+        UUID factor = UUID.randomUUID();
+        Instant now = Instant.parse("2026-11-27T09:00:00Z");
+        long id = adapter.createPendingFactor(user, factor, "v1",
+                new byte[12], new byte[36], now, now.plusSeconds(300));
+        var start = new CyclicBarrier(2);
+        var executor = Executors.newFixedThreadPool(2);
+        try {
+            var first = executor.submit(() -> {
+                start.await(5, TimeUnit.SECONDS);
+                return adapter.activatePendingFactor(user, factor, 1234, now.plusSeconds(30));
+            });
+            var second = executor.submit(() -> {
+                start.await(5, TimeUnit.SECONDS);
+                return adapter.activatePendingFactor(user, factor, 1234, now.plusSeconds(30));
+            });
+
+            boolean firstActivated = first.get(10, TimeUnit.SECONDS);
+            boolean secondActivated = second.get(10, TimeUnit.SECONDS);
+
+            assertNotEquals(firstActivated, secondActivated,
+                    "Exactly one concurrent confirmation may transition PENDING to ACTIVE");
+            assertEquals("ACTIVE", status(id));
+            assertEquals(1234L, jdbc.queryForObject(
+                    "SELECT last_accepted_time_step FROM wms_tenant_mfa_factors WHERE id = ?",
+                    Long.class, id));
+        } finally {
+            executor.shutdownNow();
+            assertTrue(executor.awaitTermination(5, TimeUnit.SECONDS));
+        }
     }
 
     private static String insertUser(String status) {
