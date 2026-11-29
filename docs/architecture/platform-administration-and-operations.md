@@ -1,6 +1,6 @@
 # Platform Administration and Operations
 
-**Status:** Partial control-plane foundation implemented; the complete platform administration HTTP surface and controlled first-operator provisioning remain incomplete.
+**Status:** Partial WMS-local control-plane implementation; platform HTTP management routes now exist, but authentication/MFA orchestration, complete role policy, first-operator bootstrap and centralization remain incomplete. See the [Central Platform architecture](zirocraft-central-platform-integration-architecture.md) and [source audit](../audits/wms-central-platform-source-audit-2026-11-30.md).
 **Scope:** Global control-plane identity, platform authorization, tenant lifecycle administration, privileged support access, and platform audit.
 **Runtime baseline:** WMS Spring Boot runtime, MySQL 8.4, Spring Security, RS256 JWT, Flyway.
 **Database boundary:** Additive WMS migrations only. Do not modify the frozen schema reference or legacy database.
@@ -27,10 +27,10 @@ The following facts are verified in the current source:
 - V29 persists the separate platform operator/role/permission model and platform MFA/recovery persistence; V30 persists support-grant governance. These migrations establish schema, not a complete onboarding or runtime support-access workflow.
 - `PlatformCredentialAuthenticationService` is a platform-specific password-authentication use case, but it has no HTTP adapter or Spring component composition. `PlatformJwtTokenService` can issue a platform access token only when supplied a recent successful MFA timestamp; the full MFA proof lifecycle is not implemented.
 - `PlatformJwtAuthenticationConverter` validates platform token claims and current operator state, then creates a platform principal without authorities. `PlatformPermissionEvaluator` resolves current persisted grants and fails closed on missing grants or data-access errors; HIGH/CRITICAL permissions require recent MFA.
-- `PlatformOperatorRoleAdministrationService`, `PlatformSupportGrantService`, and `PlatformTenantLifecycleApplicationService` provide service-layer governance boundaries. No platform HTTP controllers were found in the current source tree, and support-grant scope consumption by tenant data services is not established.
+- `PlatformOperatorRoleAdministrationService`, `PlatformSupportGrantService`, and `PlatformTenantLifecycleApplicationService` provide service-layer governance boundaries. A production `PlatformControlPlaneController` is now present for read APIs, role governance, tenant lifecycle and support-grant operations. `PlatformSupportTenantMetadataReadService` is the only verified scope consumer; no operational customer-data consumer is established.
 - `WmsTenantLifecycleService` supports suspend, reactivate, and close transitions with an operation reference, reason, and audit event. `WmsTenantLifecycleCommandRunner` is enabled only in an explicitly invoked non-web command mode. The supplied `operatorReference` is currently a validated audit label, not a reference to an authenticated platform identity.
 - Tenant lifecycle audit events currently record actor type `PLATFORM_OPERATOR` and a string actor reference. This is not proof of operator authentication or authorization.
-- `application-wms.properties` defines separate tenant and platform JWT configuration namespaces, audiences, key IDs, and RSA key-material settings. Platform JWT is disabled by default and requires separately provisioned platform secrets. `PlatformSecurityConfiguration` installs a dedicated stateless chain for `/api/platform/v1/**`; no platform HTTP controllers were found, so a protected matcher is not evidence that a complete route surface exists.
+- `application-wms.properties` defines separate tenant and platform JWT configuration namespaces, audiences, key IDs, and RSA key-material settings. Platform JWT is disabled by default and requires separately provisioned platform secrets. `PlatformSecurityConfiguration` installs a dedicated stateless chain for `/api/platform/v1/**`; the protected matcher and current controller provide a bounded route surface, but do not constitute a complete Central Platform API or product adapter.
 
 These existing controls are useful foundations, but they must not be mistaken for a complete SaaS control plane.
 
@@ -295,3 +295,8 @@ These sources inform the security principles and must be rechecked against the v
 - OWASP Password Storage Cheat Sheet: https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
 - RFC 7519 — JSON Web Token (JWT): https://www.rfc-editor.org/rfc/rfc7519
 - RFC 9700 — OAuth 2.0 Security Best Current Practice: https://www.rfc-editor.org/rfc/rfc9700
+
+
+## 15. 2026-11-30 Central Platform reconciliation
+
+This WMS-local platform implementation is transitional. The six roles seeded by V29 are intended to align with the shared ZiroCraft Central Platform catalogue, but their global canonical ownership and complete role-to-permission policy are not yet implemented. V33 seeds initial permissions for `PLATFORM_OWNER`; do not infer complete grants for the other five roles. The platform JWT setting remains disabled by default. V34 bootstrap state is `NOT_STARTED`; no Platform Owner has been created. Central Identity, Central Platform Console and product adapters are NOT IMPLEMENTED. The source audit linked above is authoritative for current status and drift.
