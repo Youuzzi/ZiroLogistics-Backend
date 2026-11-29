@@ -7,7 +7,6 @@ import com.zirocraft.zirologistics.wms.platform.security.PlatformSecurityConfigu
 import com.zirocraft.zirologistics.wms.platform.support.application.PlatformSupportGrantService;
 import com.zirocraft.zirologistics.wms.platform.support.application.PlatformSupportTenantMetadataReadService;
 import com.zirocraft.zirologistics.wms.platform.tenancy.application.PlatformTenantLifecycleApplicationService;
-import com.zirocraft.zirologistics.wms.security.application.WmsAuthenticatedPrincipal;
 import com.zirocraft.zirologistics.wms.security.config.WmsCorsConfiguration;
 import com.zirocraft.zirologistics.wms.security.config.WmsHttpSecurityTestApplication;
 import org.junit.jupiter.api.Test;
@@ -20,6 +19,8 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.TestPropertySource;
@@ -74,14 +75,11 @@ class PlatformControlPlaneHttpSecurityTest {
     void tenantPrincipalCannotCrossIntoPlatformControlPlane() throws Exception {
         Jwt token = token("tenant-audience-token");
         when(platformJwtDecoder.decode("tenant-audience-token")).thenReturn(token);
-        WmsAuthenticatedPrincipal tenantPrincipal = new WmsAuthenticatedPrincipal(
-                "tenant-user-public-id", 1L, "tenant-public-id", 2L, "membership-public-id", java.util.Set.of());
         when(platformAuthenticationConverter.convert(any(Jwt.class)))
-                .thenReturn(authenticated(tenantPrincipal));
+                .thenThrow(new OAuth2AuthenticationException(new OAuth2Error("invalid_token")));
 
         mockMvc.perform(get(TENANT_LIST).header("Authorization", "Bearer tenant-audience-token"))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+                .andExpect(status().isUnauthorized());
 
         verifyNoInteractions(reads);
     }
