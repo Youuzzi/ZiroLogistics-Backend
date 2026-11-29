@@ -1,6 +1,6 @@
 # WMS Tenant Route-to-Service Inventory — 2026-11-29
 
-**Status:** Controller inventory completed; service-to-query trace is still in progress. This is not a tenant-isolation certification.
+**Status:** Controller inventory completed; service-to-query trace is still in progress. A focused recount on 2026-11-29 found the inventory master-data controller has 21 mapping annotations, not 20 as recorded in the initial table; the initial aggregate of 131 must therefore be treated as at least 132 pending a complete recount. This is not a tenant-isolation certification.
 **Source:** `main` tree inspected on 2026-11-29.
 **Purpose:** Establish a current, reproducible route inventory before deeper SQL and worker verification.
 
@@ -19,7 +19,7 @@ The WMS servlet security chain is catch-all (`/**`). When JWT is enabled, reques
 | 3 | `WmsInvitationController` | `/invitations` | `WmsTenantInvitationService`, `WmsInvitationAcceptanceService` | 3 | No route-wide tenant A/B evidence established by this inventory; inspect invitation creation, acceptance selectors, token binding and membership creation. |
 | 4 | `WmsInboundReceivingController` | `/tenants/current/inbound-receipts` | `WmsInboundReceivingService` | 5 | MySQL A/B coverage exists for receipt/detail and foreign warehouse, supplier, location, item and receipt references; not every route branch. |
 | 5 | `WmsInventoryController` | `/tenants/current/inventory` | `WmsInventoryPostingService`, `WmsInventoryQueryService` | 3 | MySQL posting and inventory projection tests cover selected foreign/mixed references and tenant-scoped reads; each query and posting variant still needs tracing. |
-| 6 | `WmsInventoryMasterDataController` | `/tenants/current/uoms`, item categories, items, identifiers, UOM conversions, lots | `WmsInventoryMasterDataService` | 20 | Prior source review found tenant predicates on sampled category/item/identifier/lot paths; all list/search/detail/update/status/nested routes remain to be checked individually. |
+| 6 | `WmsInventoryMasterDataController` | `/tenants/current/uoms`, item categories, items, identifiers, UOM conversions, lots | `WmsInventoryMasterDataService` | 21 | Prior source review found tenant predicates on sampled category/item/identifier/lot paths; all list/search/detail/update/status/nested routes remain to be checked individually. |
 | 7 | `WmsOutboundShipmentController` | `/tenants/current/outbound-shipments` | `WmsOutboundShipmentService` | 6 | MySQL A/B coverage exists for shipment and nested fulfillment resources; allocation bulk IDs and every transition need explicit trace. |
 | 8 | `WmsPackingManagementController` | `/tenants/current/packing-sessions` | `WmsPackingManagementService` | 9 | MySQL A/B coverage exists for selected session/nested resources; package, package-line and serial ownership plus concurrent transitions remain in scope. |
 | 9 | `WmsPickingManagementController` | `/tenants/current/picking-tasks` | `WmsPickingManagementService` | 6 | MySQL A/B coverage exists for selected task/nested fulfillment paths; mixed serial IDs, line confirmation and concurrency need separate evidence. |
