@@ -99,20 +99,20 @@ class MySqlWmsTenantMfaStepUpProofStorageAdapterIntegrationTest {
         Identity id = identity();
         byte[] digest = digest();
         Instant verified = Instant.parse("2026-11-29T10:00:00Z");
-        assertTrue(transaction.execute(status -> adapter.storeProof(
+        assertEquals(Boolean.TRUE, transaction.execute(status -> adapter.storeProof(
                 digest, id.userId(), id.tenantId(), id.membershipId(), 7,
                 "MFA_FACTOR_ENROLLMENT", verified, verified.plusSeconds(120))));
 
-        assertFalse(transaction.execute(status -> adapter.consumeProof(
+        assertEquals(Boolean.FALSE, transaction.execute(status -> adapter.consumeProof(
                 digest, id.userId(), id.tenantId(), id.membershipId(), 8,
                 "MFA_FACTOR_ENROLLMENT", verified.plusSeconds(10))));
-        assertFalse(transaction.execute(status -> adapter.consumeProof(
+        assertEquals(Boolean.FALSE, transaction.execute(status -> adapter.consumeProof(
                 digest, id.userId(), id.tenantId(), id.membershipId(), 7,
                 "MFA_FACTOR_RECOVERY", verified.plusSeconds(10))));
-        assertTrue(transaction.execute(status -> adapter.consumeProof(
+        assertEquals(Boolean.TRUE, transaction.execute(status -> adapter.consumeProof(
                 digest, id.userId(), id.tenantId(), id.membershipId(), 7,
                 "MFA_FACTOR_ENROLLMENT", verified.plusSeconds(10))));
-        assertFalse(transaction.execute(status -> adapter.consumeProof(
+        assertEquals(Boolean.FALSE, transaction.execute(status -> adapter.consumeProof(
                 digest, id.userId(), id.tenantId(), id.membershipId(), 7,
                 "MFA_FACTOR_ENROLLMENT", verified.plusSeconds(11))));
     }
@@ -149,13 +149,13 @@ class MySqlWmsTenantMfaStepUpProofStorageAdapterIntegrationTest {
                     java.sql.Timestamp.from(verified.plusSeconds(1)), revoked);
             return null;
         });
-        assertFalse(transaction.execute(status -> adapter.consumeProof(
+        assertEquals(Boolean.FALSE, transaction.execute(status -> adapter.consumeProof(
                 expired, id.userId(), id.tenantId(), id.membershipId(), 1,
                 "MFA_FACTOR_ENROLLMENT", verified.plusSeconds(11))));
-        assertFalse(transaction.execute(status -> adapter.consumeProof(
+        assertEquals(Boolean.FALSE, transaction.execute(status -> adapter.consumeProof(
                 revoked, id.userId(), id.tenantId(), id.membershipId(), 1,
                 "MFA_FACTOR_ENROLLMENT", verified.plusSeconds(2))));
-        assertFalse(transaction.execute(status -> adapter.consumeProof(
+        assertEquals(Boolean.FALSE, transaction.execute(status -> adapter.consumeProof(
                 future, id.userId(), id.tenantId(), id.membershipId(), 1,
                 "MFA_FACTOR_ENROLLMENT", verified.plusSeconds(10))));
     }
