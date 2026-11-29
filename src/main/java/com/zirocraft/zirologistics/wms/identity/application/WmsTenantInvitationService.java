@@ -103,6 +103,8 @@ public class WmsTenantInvitationService {
         WmsMembershipAccess access = membershipAccessService.resolve(
                 principal.userPublicId(), principal.membershipPublicId());
         if (!Objects.equals(principal.tenantId(), access.tenantId())
+                || !Objects.equals(principal.tenantPublicId(), access.tenantPublicId())
+                || !Objects.equals(principal.membershipId(), access.membershipId())
                 || !Objects.equals(principal.userPublicId(), access.userPublicId())
                 || !Objects.equals(principal.membershipPublicId(), access.membershipPublicId())) {
             throw new WmsMembershipAccessDeniedException();

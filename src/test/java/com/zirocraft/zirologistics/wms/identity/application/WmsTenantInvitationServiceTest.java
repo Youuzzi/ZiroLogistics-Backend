@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zirocraft.zirologistics.wms.authorization.application.WmsMembershipAccess;
 import com.zirocraft.zirologistics.wms.authorization.application.WmsMembershipAccessService;
+import com.zirocraft.zirologistics.wms.authorization.application.WmsMembershipAccessDeniedException;
 import com.zirocraft.zirologistics.wms.identity.domain.MembershipStatus;
 import com.zirocraft.zirologistics.wms.identity.domain.UserStatus;
 import com.zirocraft.zirologistics.wms.identity.domain.WmsEncryptedEmailPayload;
@@ -116,6 +117,24 @@ class WmsTenantInvitationServiceTest {
         assertEquals(5L, payload.get("tenantId").asLong());
         assertEquals(43, payload.get("actionToken").asText().length());
         verify(tokenStorage).revokeOutstandingInvitations(5L, "new.user@example.test", NOW);
+    }
+
+    @Test
+    void rejectsPrincipalWhenNumericOrPublicTenantMembershipClaimsDifferFromResolvedMembership() {
+        WmsMembershipAccess resolved = activeAccess(Set.of(WmsTenantInvitationService.INVITE_PERMISSION));
+        when(membershipAccessService.resolve("user-public-1", "membership-public-11")).thenReturn(resolved);
+
+        WmsAuthenticatedPrincipal wrongTenantPublicId = new WmsAuthenticatedPrincipal(
+                "user-public-1", 5L, "different-tenant-public-id", 11L, "membership-public-11", Set.of());
+        WmsAuthenticatedPrincipal wrongMembershipId = new WmsAuthenticatedPrincipal(
+                "user-public-1", 5L, "tenant-public-5", 999L, "membership-public-11", Set.of());
+
+        assertThrows(WmsMembershipAccessDeniedException.class,
+                () -> service.invite(wrongTenantPublicId, "new.user@example.test"));
+        assertThrows(WmsMembershipAccessDeniedException.class,
+                () -> service.invite(wrongMembershipId, "new.user@example.test"));
+
+        verifyNoInteractions(tokenStorage, userLookupService, membershipRepository, outboxStorage);
     }
 
     @Test
