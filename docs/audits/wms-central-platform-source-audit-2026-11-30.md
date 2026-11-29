@@ -1,8 +1,8 @@
 # WMS Central Platform Source Audit
 
-**Audit date:** 2026-11-30  
-**Source baseline:** `main` at `5b8e9a293e25a0480779a3629d46f58c2782f234`  
-**Repository:** `Youuzzi/ZiroLogistics-Backend`  
+**Audit date:** 2026-11-30
+**Source baseline:** `main` at `5b8e9a293e25a0480779a3629d46f58c2782f234`
+**Repository:** `Youuzzi/ZiroLogistics-Backend`
 **Scope:** WMS repository source, migrations, properties, current architecture/security contracts and known tests. This is not a runtime deployment attestation. POS and CMS are not audited.
 
 ## 1. Executive findings
