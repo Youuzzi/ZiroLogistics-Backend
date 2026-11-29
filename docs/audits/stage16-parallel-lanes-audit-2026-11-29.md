@@ -1,7 +1,7 @@
 # Stage 16 — Parallel Workstream Audit (2026-11-29)
 
-**Baseline:** `a9bf3a40c4b64d849784518a2130756818541cac`  
-**Status:** Audit snapshot only; not a security certification.  
+**Baseline:** `a9bf3a40c4b64d849784518a2130756818541cac`
+**Status:** Audit snapshot only; not a security certification.
 **Workstreams:** A — Tenant MFA, B — Tenant isolation, C — Support grants, D — Platform HTTP API.
 
 ## Executive disposition
