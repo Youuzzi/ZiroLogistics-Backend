@@ -75,6 +75,26 @@ class WmsInventoryMasterDataServiceTest {
     }
 
     @Test
+    void rejectsForeignTenantParentCategoryWithoutCreatingChildOrAudit() {
+        when(accessService.resolve("user-public", "membership-public"))
+                .thenReturn(access(Set.of("WMS_ITEM_CATEGORY_MANAGE")));
+        when(jdbc.queryForList(contains("FROM tenants"), eq(Long.class), eq(10L)))
+                .thenReturn(List.of(10L));
+        when(jdbc.queryForList(contains("FROM item_categories"), eq(Long.class),
+                eq(10L), eq("foreign-category-public")))
+                .thenReturn(List.of());
+
+        assertThrows(WmsResourceNotFoundException.class, () -> service.createCategory(principal(),
+                new WmsInventoryMasterDataService.CategoryCommand(
+                        "CHILD", "Child category", null, "foreign-category-public")));
+
+        verify(jdbc).queryForList(contains("WHERE tenant_id = ? AND public_id = ? AND status = 'ACTIVE'"),
+                eq(Long.class), eq(10L), eq("foreign-category-public"));
+        verify(jdbc, never()).update(contains("INSERT INTO item_categories"), any(), any(), any(), any(), any(), any());
+        verify(jdbc, never()).update(contains("INSERT INTO wms_audit_events"), any(), any(), any(), any(), any());
+    }
+
+    @Test
     void listsItemsOnlyInsideResolvedTenant() {
         when(accessService.resolve("user-public", "membership-public"))
                 .thenReturn(access(Set.of("WMS_ITEM_READ")));
