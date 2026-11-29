@@ -110,6 +110,63 @@ class WmsWarehouseTenantIsolationMySqlIntegrationTest {
                 () -> warehouseService.listLocationsPage(tenantA.principal(), warehouseB, 0, 10));
     }
 
+    @Test
+    void sameTenantLocationCannotUseParentFromAnotherWarehouseOnCreateOrUpdate() {
+        Fixture tenant = fixture("WH_PARENT");
+        String warehouseOne = createWarehouse(tenant);
+        String warehouseTwo = createWarehouse(tenant);
+        String foreignWarehouseParent = createLocation(tenant, warehouseTwo);
+        String child = createLocation(tenant, warehouseOne);
+
+        assertThrows(WmsWarehouseNotFoundException.class,
+                () -> warehouseService.createLocation(tenant.principal(), warehouseOne,
+                        new WmsWarehouseManagementService.LocationCommand(
+                                "CROSS-WH-" + UUID.randomUUID().toString().substring(0, 8),
+                                "Cross warehouse child", "STORAGE", null, foreignWarehouseParent,
+                                null, null, null, null, true, false, false, false, 10, 10)));
+
+        assertThrows(WmsWarehouseNotFoundException.class,
+                () -> warehouseService.updateLocation(tenant.principal(), warehouseOne, child,
+                        new WmsWarehouseManagementService.LocationCommand(
+                                "CHILD-UPDATED-" + UUID.randomUUID().toString().substring(0, 8),
+                                "Child with foreign warehouse parent", "STORAGE", null, foreignWarehouseParent,
+                                null, null, null, null, true, false, false, false, 10, 10),
+                        0L));
+
+        assertNull(jdbc.queryForObject("""
+                SELECT parent_location_id FROM warehouse_locations
+                 WHERE tenant_id = ? AND public_id = ?
+                """, Long.class, tenant.tenantId(), child),
+                "Rejected update must not attach a parent from another warehouse");
+    }
+
+    @Test
+    void locationHierarchyUpdateRejectsCyclesWithoutChangingParentLinks() {
+        Fixture tenant = fixture("WH_CYCLE");
+        String warehouse = createWarehouse(tenant);
+        String root = createLocation(tenant, warehouse);
+        String child = (String) warehouseService.createLocation(tenant.principal(), warehouse,
+                new WmsWarehouseManagementService.LocationCommand(
+                        "CHILD-" + UUID.randomUUID().toString().substring(0, 8),
+                        "Child location", "STORAGE", null, root,
+                        null, null, null, null, true, false, false, false, 10, 10))
+                .get("public_id");
+
+        assertThrows(IllegalArgumentException.class,
+                () -> warehouseService.updateLocation(tenant.principal(), warehouse, root,
+                        new WmsWarehouseManagementService.LocationCommand(
+                                "ROOT-" + UUID.randomUUID().toString().substring(0, 8),
+                                "Root location", "STORAGE", null, child,
+                                null, null, null, null, true, false, false, false, 10, 10),
+                        0L));
+
+        assertNull(jdbc.queryForObject("""
+                SELECT parent_location_id FROM warehouse_locations
+                 WHERE tenant_id = ? AND public_id = ?
+                """, Long.class, tenant.tenantId(), root),
+                "Cycle rejection must leave the original hierarchy intact");
+    }
+
     private String createWarehouse(Fixture fixture) {
         String publicId = uuid();
         jdbc.update("""
@@ -169,7 +226,7 @@ class WmsWarehouseTenantIsolationMySqlIntegrationTest {
         jdbc.update("""
                 INSERT INTO role_permissions (role_id, permission_id)
                 SELECT ?, id FROM permissions
-                WHERE permission_code IN ('WMS_WAREHOUSE_READ', 'WMS_LOCATION_READ', 'WMS_LOCATION_CREATE')
+                WHERE permission_code IN ('WMS_WAREHOUSE_READ', 'WMS_LOCATION_READ', 'WMS_LOCATION_CREATE', 'WMS_LOCATION_UPDATE')
                 """, roleId);
 
         WmsAuthenticatedPrincipal principal = new WmsAuthenticatedPrincipal(
