@@ -3,6 +3,7 @@ package com.zirocraft.zirologistics.wms.replenishment.application;
 import com.zirocraft.zirologistics.wms.WmsRuntimeApplication;
 import com.zirocraft.zirologistics.wms.inventory.application.WmsInventoryPostingService;
 import com.zirocraft.zirologistics.wms.stockcount.application.WmsStockCountManagementService;
+import com.zirocraft.zirologistics.wms.transfer.application.WmsInterWarehouseTransferService;
 import com.zirocraft.zirologistics.wms.security.application.WmsAuthenticatedPrincipal;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -51,6 +52,7 @@ class WmsReplenishmentPlanningMySqlIntegrationTest {
     @Autowired private WmsReplenishmentTaskService taskService;
     @Autowired private WmsInventoryPostingService postingService;
     @Autowired private WmsStockCountManagementService stockCountService;
+    @Autowired private WmsInterWarehouseTransferService transferService;
     @Autowired private JdbcTemplate jdbc;
 
     private Fixture fixture;
@@ -632,6 +634,39 @@ class WmsReplenishmentPlanningMySqlIntegrationTest {
         return value == null ? 0 : value;
     }
 
+
+    @Test
+    void interWarehouseTransferRejectsForeignDestinationWarehouseWithoutAnySideEffect() {
+        Fixture foreign = fixture("NONE");
+        int transfersBefore = count("SELECT COUNT(*) FROM stock_transfers WHERE tenant_id = ?", fixture.tenantId());
+        int linesBefore = count("SELECT COUNT(*) FROM stock_transfer_lines WHERE tenant_id = ?", fixture.tenantId());
+        int allocationsBefore = count("SELECT COUNT(*) FROM stock_transfer_allocations WHERE tenant_id = ?", fixture.tenantId());
+        int commandsBefore = count("SELECT COUNT(*) FROM stock_transfer_commands WHERE tenant_id = ?", fixture.tenantId());
+        int auditBefore = count("SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id = ?", fixture.tenantId());
+
+        assertThrows(com.zirocraft.zirologistics.wms.application.WmsResourceNotFoundException.class,
+                () -> transferService.create(fixture.principal(),
+                        new WmsInterWarehouseTransferService.TransferCommand(
+                                UUID.randomUUID(), fixture.warehousePublicId(), foreign.warehousePublicId(),
+                                "CROSS-TENANT-" + UUID.randomUUID().toString().substring(0, 8),
+                                null, "STANDARD", null, "Reject foreign destination warehouse",
+                                List.of(new WmsInterWarehouseTransferService.LineCommand(
+                                        fixture.itemPublicId(), BigDecimal.ONE, null,
+                                        List.of(new WmsInterWarehouseTransferService.AllocationCommand(
+                                                fixture.sourceLocationPublicId(), fixture.destinationLocationPublicId(),
+                                                null, BigDecimal.ONE, List.of())))))));
+
+        assertEquals(transfersBefore, count("SELECT COUNT(*) FROM stock_transfers WHERE tenant_id = ?", fixture.tenantId()));
+        assertEquals(linesBefore, count("SELECT COUNT(*) FROM stock_transfer_lines WHERE tenant_id = ?", fixture.tenantId()));
+        assertEquals(allocationsBefore, count("SELECT COUNT(*) FROM stock_transfer_allocations WHERE tenant_id = ?", fixture.tenantId()));
+        assertEquals(commandsBefore, count("SELECT COUNT(*) FROM stock_transfer_commands WHERE tenant_id = ?", fixture.tenantId()));
+        assertEquals(auditBefore, count("SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id = ?", fixture.tenantId()));
+        assertEquals(1, count("SELECT COUNT(*) FROM warehouses WHERE tenant_id = ? AND public_id = ?",
+                foreign.tenantId(), foreign.warehousePublicId()));
+        assertEquals(0, count("SELECT COUNT(*) FROM warehouses WHERE tenant_id = ? AND public_id = ?",
+                fixture.tenantId(), foreign.warehousePublicId()));
+    }
+
     private Fixture fixture(String trackingMethod) {
         String tenantPublicId = uuid();
         String userPublicId = uuid();
@@ -674,7 +709,8 @@ class WmsReplenishmentPlanningMySqlIntegrationTest {
                   'WMS_REPLENISHMENT_TASK_RELEASE','WMS_REPLENISHMENT_TASK_ASSIGN',
                   'WMS_REPLENISHMENT_TASK_START','WMS_REPLENISHMENT_TASK_CONFIRM',
                   'WMS_REPLENISHMENT_TASK_CANCEL','WMS_REPLENISHMENT_CONFIRMATION_REVERSE',
-                  'WMS_STOCK_COUNT_CREATE','WMS_STOCK_COUNT_PLAN','WMS_STOCK_COUNT_START'
+                  'WMS_STOCK_COUNT_CREATE','WMS_STOCK_COUNT_PLAN','WMS_STOCK_COUNT_START',
+                  'WMS_TRANSFER_CREATE'
                 )
                 """, roleId);
         jdbc.update("""
