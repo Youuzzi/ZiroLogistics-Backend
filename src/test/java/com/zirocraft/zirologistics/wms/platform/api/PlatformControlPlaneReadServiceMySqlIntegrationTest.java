@@ -69,7 +69,7 @@ class PlatformControlPlaneReadServiceMySqlIntegrationTest {
         assertEquals(1, ((List<?>) page.get("items")).size());
         @SuppressWarnings("unchecked")
         Map<String, Object> item = (Map<String, Object>) ((List<?>) page.get("items")).getFirst();
-        assertEquals("A***@example.test", item.get("maskedEmail"));
+        assertEquals("r***@example.test", item.get("maskedEmail"));
         assertFalse(item.containsKey("email"));
         assertFalse(item.containsKey("password_hash"));
         assertFalse(item.containsKey("secret_ciphertext"));
