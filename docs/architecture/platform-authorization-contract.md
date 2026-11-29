@@ -1,14 +1,14 @@
 # Platform Authorization Contract
 
-**Status:** Target authorization contract with partial service-layer enforcement implemented. Persisted platform roles/permissions, `PlatformPermissionEvaluator`, operator-role administration, support-grant governance, and platform tenant-lifecycle authorization exist; a complete HTTP endpoint surface and support-grant scope consumer remain incomplete.
+**Status:** Partial platform authorization and HTTP management surface implemented. See [ZiroCraft Central Platform Integration Architecture](zirocraft-central-platform-integration-architecture.md) and [WMS Central Platform Source Audit](../audits/wms-central-platform-source-audit-2026-11-30.md) for the 2026-11-30 source baseline.
 
 ## 1. Current implementation boundary
 
 - `PlatformPermissionEvaluator` reads current persisted operator-role-permission grants and denies on missing grants or data-access failure. HIGH/CRITICAL permissions require MFA no older than five minutes at use time.
 - `PlatformOperatorRoleAdministrationService` enforces actor permission, delegation ceiling, no self-assignment, no routine `PLATFORM_OWNER` assignment, and audit writes.
 - `PlatformTenantLifecycleApplicationService` derives the actor from Spring Security and checks action-specific platform permissions before lifecycle transitions.
-- V30 and `PlatformSupportGrantService` implement request/approve/reject/revoke governance with a four-hour maximum and a fixed read-only scope allowlist. A tenant data-service consumer that enforces those scopes is not established.
-- No platform HTTP controllers were found in the current source tree; service-layer tests do not prove a complete externally reachable platform API.
+- V30 and `PlatformSupportGrantService` implement request/approve/reject/revoke governance with a four-hour maximum and a fixed read-only scope allowlist. `PlatformSupportTenantMetadataReadService` is the only verified production consumer; no warehouse/inventory/customer identity/financial consumer exists.
+- `PlatformControlPlaneController` exposes a bounded but incomplete `/api/platform/v1` management surface (operator/tenant reads, role assignment/revocation, tenant lifecycle and support-grant operations). This is not a complete Central Platform API or product adapter.
 
 ## 2. Security boundary
 
@@ -113,3 +113,8 @@ Before exposing each platform endpoint:
 ## 9. Non-goals
 
 This contract does not implement billing, payment processing, tenant plan entitlements, operator login/MFA enrollment endpoints, tenant impersonation, support data access, or first-operator bootstrap. It does not grant permissions to any operator and does not make the platform security chain enabled by default.
+
+
+## 10. 2026-11-30 source reconciliation
+
+The older statements above that describe missing platform HTTP controllers or a missing support metadata consumer have been corrected to match the current source. The WMS implementation is transitional and WMS-runtime/database-bound; it is not the permanent global identity owner. Central Identity and Central Platform remain NOT IMPLEMENTED. See the source audit for precise IMPLEMENTED/PARTIAL/DOCUMENTED ONLY/NOT IMPLEMENTED labels and repository evidence.
