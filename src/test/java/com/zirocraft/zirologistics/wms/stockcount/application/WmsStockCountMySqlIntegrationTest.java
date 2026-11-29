@@ -1118,6 +1118,51 @@ class WmsStockCountMySqlIntegrationTest {
     }
 
     @Test
+    void manualAdjustmentRejectsMixedTenantBulkReferencesWithoutAnyPartialWrites() {
+        Fixture foreign = fixture();
+        receive(fixture, "5.0000");
+        receive(foreign, "7.0000");
+
+        long adjustmentsBefore = count(
+                "SELECT COUNT(*) FROM inventory_adjustments WHERE tenant_id = ?", fixture.tenantId());
+        long linesBefore = count(
+                "SELECT COUNT(*) FROM inventory_adjustment_lines WHERE tenant_id = ?", fixture.tenantId());
+        long allocationsBefore = count(
+                "SELECT COUNT(*) FROM inventory_adjustment_allocations WHERE tenant_id = ?", fixture.tenantId());
+        long ledgerBefore = count(
+                "SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id = ?", fixture.tenantId());
+        long auditBefore = count(
+                "SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id = ?", fixture.tenantId());
+
+        assertThrows(com.zirocraft.zirologistics.wms.application.WmsResourceNotFoundException.class,
+                () -> adjustmentService.createManual(fixture.principal(),
+                        new WmsInventoryAdjustmentService.CreateManualCommand(
+                                "MAN-MIXED-" + UUID.randomUUID().toString().substring(0, 8),
+                                "CORRECTION", "RECONCILE", "Reject mixed-tenant allocation set", null,
+                                List.of(
+                                        new WmsInventoryAdjustmentService.ManualAllocationCommand(
+                                                fixture.warehousePublicId(), fixture.locationPublicId(),
+                                                fixture.itemPublicId(), null, "AVAILABLE", new BigDecimal("7.0000")),
+                                        new WmsInventoryAdjustmentService.ManualAllocationCommand(
+                                                foreign.warehousePublicId(), foreign.locationPublicId(),
+                                                foreign.itemPublicId(), null, "AVAILABLE", new BigDecimal("9.0000"))
+                                ))));
+
+        assertEquals(adjustmentsBefore, count(
+                "SELECT COUNT(*) FROM inventory_adjustments WHERE tenant_id = ?", fixture.tenantId()));
+        assertEquals(linesBefore, count(
+                "SELECT COUNT(*) FROM inventory_adjustment_lines WHERE tenant_id = ?", fixture.tenantId()));
+        assertEquals(allocationsBefore, count(
+                "SELECT COUNT(*) FROM inventory_adjustment_allocations WHERE tenant_id = ?", fixture.tenantId()));
+        assertEquals(ledgerBefore, count(
+                "SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id = ?", fixture.tenantId()));
+        assertEquals(auditBefore, count(
+                "SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id = ?", fixture.tenantId()));
+        assertEquals(new BigDecimal("5.0000"), onHand(fixture));
+        assertEquals(new BigDecimal("7.0000"), onHand(foreign));
+    }
+
+    @Test
     void manualAdjustmentCreationRequiresDedicatedCreatePermission() {
         jdbc.update("""
                 DELETE rp FROM role_permissions rp
