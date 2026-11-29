@@ -1,6 +1,6 @@
 # Platform Administration and Operations
 
-**Status:** Partial WMS-local control-plane implementation; platform HTTP management routes now exist, but authentication/MFA orchestration, complete role policy, first-operator bootstrap and centralization remain incomplete. See the [Central Platform architecture](zirocraft-central-platform-integration-architecture.md) and [source audit](../audits/wms-central-platform-source-audit-2026-11-30.md).
+**Status:** Partial WMS-local control-plane implementation. The bounded platform management controller and one metadata-only support consumer are implemented; platform login/MFA orchestration, first-operator bootstrap, complete role policy and centralization remain incomplete. See the [Central Platform architecture](zirocraft-central-platform-integration-architecture.md) and [source audit](../audits/wms-central-platform-source-audit-2026-11-30.md).
 **Scope:** Global control-plane identity, platform authorization, tenant lifecycle administration, privileged support access, and platform audit.
 **Runtime baseline:** WMS Spring Boot runtime, MySQL 8.4, Spring Security, RS256 JWT, Flyway.
 **Database boundary:** Additive WMS migrations only. Do not modify the frozen schema reference or legacy database.
@@ -14,7 +14,7 @@ ZiroLogistics WMS must operate with two distinct security planes:
 
 A platform operator is not a tenant owner, and a tenant owner must never become a platform administrator by virtue of a tenant role. Neither plane may silently inherit the other's authority.
 
-The current repository has implemented meaningful control-plane foundations: V29 persists platform operators, platform roles, platform permissions, operator-role assignments, role-permission grants, MFA credentials, recovery codes, and authentication events; V30 adds time- and scope-limited support-grant governance. Source also contains platform credential-authentication and JWT token services, a platform JWT converter, a fail-closed persisted permission evaluator, operator-role administration, support-grant administration, and a platform tenant-lifecycle application service. However, these are not a complete operational control plane. There is no end-to-end platform MFA enrollment/verification/recovery flow, no composed platform login HTTP adapter or platform administration controllers, no controlled first Platform Administrator provisioning operation, and no confirmed support-grant consumer that applies the approved scopes to tenant data access. The bootstrap implementation creates a tenant owner only. Treat the remaining sections as target architecture unless a current source/test reference explicitly proves implementation.
+The current repository has meaningful but WMS-local control-plane foundations. V29 persists platform operators, roles, permissions, assignments, MFA/recovery data and authentication events; V30 adds support-grant governance. Credential-authentication and JWT services, a platform JWT converter, fail-closed permission evaluation, role governance, tenant lifecycle authorization and support-grant governance exist. `PlatformControlPlaneController` exposes bounded operator/tenant reads, role assignment/revocation, tenant lifecycle transitions and support-grant request/approve/reject/revoke plus scoped metadata reads. `PlatformSupportTenantMetadataReadService` is the only verified production support consumer. These capabilities do not form a complete operational control plane: end-to-end platform MFA enrollment/verification/recovery, composed platform login HTTP flow, concrete production throttling, controlled first Platform Owner provisioning, complete six-role permission policy and cross-product centralization remain incomplete. WMS bootstrap creates a tenant owner only. Treat every other proposed workflow as target architecture unless source and tests prove it.
 
 ## 2. Current implementation baseline
 
@@ -144,15 +144,11 @@ Platform MFA is mandatory for every privileged operator. Prefer phishing-resista
 
 Do not introduce long-lived refresh tokens without persistent rotation, replay detection, revocation, and session inventory. The current WMS token implementation does not provide platform sessions; platform implementation must define its own revocation behavior.
 
-### 6.2 Spring Security filter-chain arrangement
+### 6.2 Current Spring Security filter-chain arrangement
 
-The current WMS chain matches `/**`. When platform endpoints are introduced, replace the catch-all arrangement with explicit ordered chains:
+A dedicated platform chain is implemented in `PlatformSecurityConfiguration` with `@Order(0)` and matcher `/api/platform/v1/**`. It uses the platform JWT decoder/converter, stateless sessions, and requires authentication for every matched request. It is conditional on `wms.platform.security.jwt.enabled=true`, which remains disabled by default. The WMS tenant chain remains a separate catch-all chain behind the ordered platform matcher.
 
-1. Platform chain, first order: matcher `/api/platform/v1/**`, platform decoder/converter, platform audience and authorities, stateless sessions, platform CORS policy, deny by default.
-2. Tenant chain: matcher `/api/wms/v1/**`, existing WMS decoder/converter and membership resolution, unchanged tenant audience and tenant permissions.
-3. Fallback chain: all remaining requests denied unless a separately reviewed public health/operational endpoint is explicitly required.
-
-The platform chain must not reuse the WMS access-token decoder or accept the WMS tenant-selection token. Authentication endpoints are public only by explicit method-and-path allowlist. Disable form login, HTTP Basic, browser sessions, and implicit request caching unless a separately reviewed requirement changes the API security model.
+The implemented platform chain does not create a public login/MFA flow: no platform authentication route is made public in this slice. The platform chain must never accept tenant-selection or tenant access tokens, and the tenant chain must never accept platform tokens. Preserve explicit matcher ordering and deny-by-default behavior when changing either chain.
 
 ## 7. Tenant lifecycle and provisioning operations
 
@@ -219,33 +215,33 @@ The existing bootstrap command is a one-time first-install operation and must re
 
 ## 11. Database and migration strategy
 
-All platform-control-plane schema changes must be additive WMS migrations after the existing migration head. The current baseline contains migrations V1–V27; the next migration number must be confirmed against the actual branch head immediately before implementation.
+All platform-control-plane schema changes must be additive WMS migrations after the existing migration head. The runtime migration history now extends beyond the original V1–V27 baseline (platform foundations include V29–V34). Confirm the actual migration head from the checked-out branch immediately before adding any migration; never rely on this document for the next version number.
 
 Do not rewrite V1–V27, frozen schema reference exports, or legacy migrations. Use foreign keys, unique constraints, status checks, indexes for lookup paths, and explicit UTC timestamp semantics. Add migration tests against disposable MySQL 8.4 Testcontainers. Do not run migration tests against local developer databases or the frozen `zirowms_v1` reference database.
 
 Do not add platform columns to tenant roles or encode platform privileges in `roles`, `membership_roles`, or `role_permissions`. The platform identity and permission catalogue must be independently queryable and enforceable.
 
-## 12. API surface (target; not implemented)
+## 12. Current HTTP surface and remaining target API
 
-Candidate endpoints, subject to API contract review:
+The following bounded HTTP surface is implemented by `PlatformControlPlaneController` under `/api/platform/v1` (subject to the platform JWT feature flag and persisted service-level permission checks):
 
-- `POST /api/platform/v1/auth/credentials`
-- `POST /api/platform/v1/auth/mfa/challenges`
-- `POST /api/platform/v1/auth/mfa/verifications`
-- `POST /api/platform/v1/auth/sessions/revocations`
-- `GET /api/platform/v1/operators`
-- `POST /api/platform/v1/operators/invitations`
-- `POST /api/platform/v1/operators/{operatorPublicId}/suspensions`
-- `GET /api/platform/v1/tenants`
-- `POST /api/platform/v1/tenants/provisioning-requests`
-- `POST /api/platform/v1/tenants/{tenantPublicId}/suspensions`
-- `POST /api/platform/v1/tenants/{tenantPublicId}/reactivations`
-- `POST /api/platform/v1/tenants/{tenantPublicId}/closures`
-- `GET /api/platform/v1/audit-events`
-- `POST /api/platform/v1/support-grants`
-- `POST /api/platform/v1/support-grants/{grantPublicId}/revocations`
+- `GET /operators` and `GET /operators/{operatorPublicId}` — bounded operator inventory/detail reads.
+- `GET /tenants` and `GET /tenants/{tenantPublicId}` — bounded tenant inventory/detail reads.
+- `POST /operators/{operatorPublicId}/roles` and `DELETE /operators/{operatorPublicId}/roles/{roleCode}` — role assignment/revocation.
+- `POST /tenants/{tenantPublicId}/lifecycle-transitions` — action-specific tenant lifecycle transition.
+- `POST /support-grants` — request a support grant.
+- `POST /support-grants/{grantPublicId}/approve`, `/reject`, and `/revoke` — grant decisions and revocation.
+- `GET /tenants/{tenantPublicId}/support-grants/{grantPublicId}/metadata` — the only verified support data consumer; metadata-only projection.
 
-Do not expose these routes until their request/response schemas, permissions, rate limits, audit semantics, and negative authorization tests are implemented. Avoid generic PATCH endpoints for high-risk lifecycle actions.
+The following remain NOT IMPLEMENTED or incomplete and must not be inferred from the controller above:
+
+- platform credential login HTTP adapter and end-to-end MFA challenge/enrollment/verification/recovery/step-up endpoints;
+- first Platform Owner bootstrap/enrollment and operator invitation/activation lifecycle;
+- complete role-permission policy for all six roles;
+- general support-grant federation or consumers beyond tenant metadata;
+- product registry, product-owned management adapters, subscription/billing APIs and cross-product audit ingestion.
+
+Any additional route requires an explicit request/response contract, permission mapping, MFA/risk policy, audit semantics, rate limiting and positive/negative integration tests before exposure.
 
 ## 13. Implementation sequence and acceptance criteria
 
