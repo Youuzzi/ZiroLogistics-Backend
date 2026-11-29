@@ -13,10 +13,10 @@ The current WMS tenant sign-in path still uses password verification followed by
 - `POST /api/wms/v1/auth/tenant-selection` exchanges that token and a selected membership for a tenant-bound access token.
 - The tenant access token contains the subject, membership reference, credential version, token profile, and standard time/audience/issuer/JWT ID claims. It does not provide authoritative MFA assurance.
 - `WmsAuthenticatedPrincipal` resolves the user, tenant, membership, and current permissions; it is not an authoritative persisted step-up proof.
-- Tenant MFA persistence is now present: V31 stores factor lifecycle, recovery/step-up-related records, dedicated throttling and audit structures; V32 stores purpose-bound, digest-only password reauthentication grants.
+- Tenant MFA persistence is now present: V31 stores factor lifecycle, recovery/step-up-related records, dedicated throttling and audit structures; V32 stores purpose-bound, digest-only password reauthentication grants. PR #433 adds `WmsTenantMfaRecoveryCodeStoragePort` and a MySQL adapter that atomically replaces recovery-code sets and consumes a matching keyed digest at most once; its MySQL 8.4 integration test is merged.
 - PR #358 adds the adapter lifecycle for pending, active, and revoked TOTP factors, replay watermark seeding at activation, and encrypted-seed erasure on revocation.
 - The platform operator security plane has its own MFA claims and principal. Those claims are not proof of tenant-user MFA and must never be accepted by tenant APIs.
-- Enrollment start, provisioning-secret delivery, TOTP confirmation, recovery-code orchestration, step-up verification, transactional proof consumption, and tenant MFA HTTP integration remain incomplete.
+- Recovery-code persistence is implemented, but it is not yet connected to an end-to-end enrollment/recovery orchestrator. Enrollment start, provisioning-secret delivery, TOTP confirmation, recovery-code generation/display and recovery-use orchestration, step-up verification, transactional proof consumption, and tenant MFA HTTP integration remain incomplete.
 
 This is a source-state summary, not a production enablement claim. Tenant MFA remains disabled by default until the complete orchestration, key management, tests, and operational controls are ready.
 
@@ -163,7 +163,7 @@ Use foreign keys to existing user, tenant, and membership identities, with compo
 
 Do not store raw TOTP seeds, raw recovery codes, raw challenge nonces, raw proof handles, or raw password-reauthentication grants. Use UTC `DATETIME(6)` persistence conventions already established by WMS migrations. Add migration clean-install and upgrade verification against disposable MySQL 8.4 Testcontainers.
 
-**Implemented schema slices:** V31 now provides factor, recovery-code, step-up challenge/proof, dedicated MFA throttle, and tenant security-audit tables. V32 adds `wms_tenant_mfa_reauthentication_grants`: a digest-only, single-use, user/tenant/membership/credential-version/purpose-bound grant with a database-enforced maximum five-minute lifetime. It is intended to bridge successful password reauthentication to a specific sensitive MFA lifecycle operation; it is not an MFA proof and cannot satisfy step-up. The HTTP/application flow and durable throttle enforcement must be implemented before this table is used.
+**Implemented schema and persistence slices:** V31 provides factor, recovery-code, step-up challenge/proof, dedicated MFA throttle, and tenant security-audit tables. V32 adds `wms_tenant_mfa_reauthentication_grants`: a digest-only, single-use, user/tenant/membership/credential-version/purpose-bound grant with a database-enforced maximum five-minute lifetime. PR #433 adds the MySQL recovery-code storage adapter: replacement is transactional and consumption is a conditional one-time update bound to the active user and factor. These persistence capabilities do not provide an enrollment/recovery orchestrator or MFA proof. The HTTP/application flow and durable throttle enforcement must be implemented before tenant MFA is enabled.
 
 The exact table/column names and FK definitions are intentionally left for the schema implementation PR after a complete inspection of the existing identity and membership DDL.
 
