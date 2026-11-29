@@ -2,7 +2,7 @@
 
 **Repository:** `Youuzzi/ZiroLogistics-Backend`  
 **Checkpoint branch:** `main`  
-**Checkpoint commit:** `148177826c5eebd56b6134851e5d901809549448`  
+**Current main checkpoint:** `025342b619b7bbfbd23dc6a16dc9f99a8d8e591b` (latest documentation commit); latest merged WMS source baseline: `56f98bdf9e42a54e34561b4a418bcb51cdedee2a`.  
 **Status:** Documentation refresh (#367) and filename/content standardization (#368) are merged. This handoff is the current backend checkpoint and resume guide. Frontend foundation may proceed with synthetic data behind replaceable adapters; real-account and privileged integration remain gated by the security work below. This is not a declaration of security or production readiness.
 
 ## 1. What was completed immediately before the handoff
@@ -26,9 +26,9 @@ Earlier source reviews and implementation slices are recorded in the audit docum
 
 At the checkpoint commit:
 
-- Java production source files: 194.
-- Java test source files: 136.
-- WMS Flyway migration files: 32 (V1–V32).
+- Java production source files: 221.
+- Java test source files: 164.
+- WMS Flyway migration files: 35 (V1–V35).
 - Spring Boot: 3.5.16.
 - Java: 21.
 - MySQL target: 8.4.
@@ -53,9 +53,9 @@ Platform operator identity and a separate platform JWT security boundary exist. 
 The reviewed platform authentication converter requires fresh-enough MFA evidence and resolves current operator status and credential version. Platform principals do not receive authorities automatically; services must use persisted permission evaluation.
 
 **Important gaps:**
-- No complete platform HTTP controller surface was identified in the reviewed source slice.
-- No runtime support-grant consumer/access enforcement path was identified.
-- Support-grant governance records and request/approve/reject/revoke logic do not themselves grant tenant data access.
+- A bounded production `/api/platform/v1/**` controller surface now exists: operator/tenant inventory reads, role governance, tenant lifecycle, support-grant governance and scoped metadata read. It is not a complete Central Platform API or product adapter.
+- `PlatformSupportTenantMetadataReadService` is the only verified production support-grant consumer; no warehouse, inventory, customer identity, financial or mutation consumer exists.
+- End-to-end platform login/MFA/recovery HTTP orchestration, concrete login throttling, complete six-role permission policy and controlled first Platform Owner provisioning remain incomplete.
 - Actual deployed platform and tenant PEM values still require secure distinctness verification.
 
 ### Tenant MFA
@@ -72,7 +72,7 @@ Still incomplete:
 - TOTP verification and factor activation orchestration.
 - Step-up challenge creation and verification.
 - Atomic, purpose-bound proof consumption with protected governance mutations.
-- Recovery-code lifecycle and high-assurance recovery.
+- Recovery-code keyed-digest persistence and atomic one-time consumption adapter are implemented and MySQL-tested (#433); generation/display orchestration, recovery-use flow and high-assurance factor recovery remain incomplete.
 - Tenant MFA HTTP/application integration and end-to-end MySQL tests.
 
 MFA remains disabled by default. Do not enable it by setting a configuration flag until the complete orchestration and required key management are implemented and verified.
@@ -91,7 +91,7 @@ This is not a complete certification. Remaining evidence includes:
 
 ### Runtime and database safety
 
-The WMS runtime uses a dedicated database and migration path. The current migration set is V1–V32. All applied migrations must remain immutable; future schema changes must be additive (V33+).
+The WMS runtime uses a dedicated database and migration path. The current migration set is V1–V35. All applied migrations must remain immutable; future schema changes must be additive (V36+).
 
 Secure defaults in `application-wms.properties` include:
 - Tenant JWT disabled.
@@ -119,13 +119,9 @@ It performs the database changes transactionally and refuses to run when existin
 
 The first tenant bootstrap should be performed only after the target database is verified, platform-admin provisioning is designed, security configuration is ready, and the owner explicitly approves the one-time operation. Secrets must be injected ephemerally from a secure secret store and never committed or printed.
 
-## 5. Backend work intentionally paused
+## 5. Current backend continuation
 
-Do not open broad backend refactoring or new audit slices while frontend foundation work is underway. Resume only for:
-- A blocker to a frontend API contract or integration.
-- A confirmed security/integrity defect.
-- The specifically planned bootstrap and identity provisioning work.
-- A prioritized backlog item when the frontend integration plan requires it.
+Stage 16 P0 security hardening remains active; this handoff's earlier pause wording is superseded by the current Stage 16 master tracker. Continue focused source-to-test verification and close confirmed tenant-isolation, tenant MFA, support-grant and platform API gaps without broad refactoring. Keep frontend foundation work independent with synthetic data and replaceable adapters; do not open real-account or privileged frontend integration until the relevant backend contracts and security gates are verified.
 
 No production deployment, payment gateway, billing, or production account provisioning is included in this handoff.
 
