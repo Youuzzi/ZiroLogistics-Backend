@@ -81,7 +81,7 @@ Implement UI behavior from the actual endpoint contract and error code, not sole
 
 ## Pagination and list bounds
 
-Collection bounds vary by endpoint. Inventory balance and ledger endpoints use page/size bounds; selected transfer and role collections have bounded pagination; other workflow list reads use fixed limits where present. Do not assume every list shares the same query or response shape. Confirm the endpoint-specific contract before building infinite scroll, pagination controls, or filters.
+Collection bounds and pagination vary by endpoint. Inventory balance and ledger endpoints use page/size bounds; warehouse and nested location collections now have opt-in pagination (maximum size 100); item master listing also has opt-in pagination (maximum size 100); selected transfer and role collections have their own bounded pagination. Other workflow list reads use endpoint-specific fixed limits where present. Do not assume every list shares the same query or response shape. Confirm the endpoint-specific contract before building infinite scroll, pagination controls, or filters.
 
 ## Scheduling and time-zone limitation
 
