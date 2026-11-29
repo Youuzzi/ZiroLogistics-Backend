@@ -7,6 +7,7 @@ import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 
@@ -82,6 +83,29 @@ class PlatformPermissionEvaluatorTest {
         assertThat(evaluator.hasPermission(stale, "PLATFORM_TENANT_CLOSE")).isFalse();
         assertThat(evaluator.hasPermission(future, "PLATFORM_TENANT_CLOSE")).isFalse();
         assertThat(evaluator.hasPermission(missing, "PLATFORM_TENANT_CLOSE")).isFalse();
+    }
+
+    @Test
+    void acceptsHighRiskMfaAtExactFiveMinuteBoundaryAndRejectsImmediatelyOlderProof() {
+        when(jdbcTemplate.queryForObject(anyString(), eq(String.class),
+                eq("operator-public-id"), eq("PLATFORM_TENANT_CLOSE"))).thenReturn("HIGH");
+
+        var exactBoundary = new PlatformAuthenticatedPrincipal(
+                "operator-public-id", NOW.minus(Duration.ofMinutes(5)));
+        var justOutsideBoundary = new PlatformAuthenticatedPrincipal(
+                "operator-public-id", NOW.minus(Duration.ofMinutes(5)).minusNanos(1));
+
+        assertThat(evaluator.hasPermission(exactBoundary, "PLATFORM_TENANT_CLOSE")).isTrue();
+        assertThat(evaluator.hasPermission(justOutsideBoundary, "PLATFORM_TENANT_CLOSE")).isFalse();
+    }
+
+    @Test
+    void deniesUnknownPersistedRiskLevel() {
+        when(jdbcTemplate.queryForObject(anyString(), eq(String.class),
+                eq("operator-public-id"), eq("PLATFORM_TENANT_READ"))).thenReturn("UNKNOWN");
+
+        assertThat(evaluator.hasPermission(
+                new PlatformAuthenticatedPrincipal("operator-public-id"), "PLATFORM_TENANT_READ")).isFalse();
     }
 
     @Test
