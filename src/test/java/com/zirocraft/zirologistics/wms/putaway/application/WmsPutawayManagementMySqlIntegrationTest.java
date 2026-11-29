@@ -426,4 +426,37 @@ class WmsPutawayManagementMySqlIntegrationTest {
         assertEquals(0, count("SELECT COUNT(*) FROM putaway_tasks WHERE tenant_id = ? AND public_id = ?",
                 fixture.tenantId(), foreignTaskId));
     }
+
+    @Test
+    void putawayCreationRejectsForeignTenantSerialWithoutCreatingTaskOrAudit() {
+        Fixture own = fixture("SERIAL");
+        String ownSerialNumber = "PUT-OWN-" + UUID.randomUUID();
+        Receipt ownReceipt = receive(own, "SERIAL", "1.0000", List.of(ownSerialNumber));
+
+        Fixture foreign = fixture("SERIAL");
+        String foreignSerialNumber = "PUT-FOREIGN-" + UUID.randomUUID();
+        receive(foreign, "SERIAL", "1.0000", List.of(foreignSerialNumber));
+        String foreignSerialPublicId = jdbc.queryForObject("""
+                SELECT public_id FROM inventory_serials
+                WHERE tenant_id = ? AND serial_number = ?
+                """, String.class, foreign.tenantId(), foreignSerialNumber);
+
+        int tasksBefore = count("SELECT COUNT(*) FROM putaway_tasks WHERE tenant_id = ?", own.tenantId());
+        int linesBefore = count("SELECT COUNT(*) FROM putaway_task_lines WHERE tenant_id = ?", own.tenantId());
+        int auditBefore = count("SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id = ?", own.tenantId());
+        int ledgerBefore = count("SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id = ?", own.tenantId());
+
+        assertThrows(com.zirocraft.zirologistics.wms.application.WmsResourceNotFoundException.class,
+                () -> createTask(own, ownReceipt, "1.0000", List.of(foreignSerialPublicId)));
+
+        assertEquals(tasksBefore, count("SELECT COUNT(*) FROM putaway_tasks WHERE tenant_id = ?", own.tenantId()));
+        assertEquals(linesBefore, count("SELECT COUNT(*) FROM putaway_task_lines WHERE tenant_id = ?", own.tenantId()));
+        assertEquals(auditBefore, count("SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id = ?", own.tenantId()));
+        assertEquals(ledgerBefore, count("SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id = ?", own.tenantId()));
+        assertEquals(1, count("SELECT COUNT(*) FROM inventory_serials WHERE tenant_id = ? AND public_id = ?",
+                foreign.tenantId(), foreignSerialPublicId));
+        assertEquals(0, count("SELECT COUNT(*) FROM putaway_tasks WHERE tenant_id = ? AND task_number LIKE 'PA-%'",
+                own.tenantId()) - tasksBefore);
+    }
+
 }
