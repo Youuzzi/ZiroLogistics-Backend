@@ -53,7 +53,6 @@ Never mark a security priority complete from documentation alone. Record the exa
 | #411 | MERGED | Restrict support grants to the only implemented production read scope |
 | #412 | MERGED | Stage 16 parallel-lane audit evidence snapshot |
 | #413 | MERGED | Opt-in tenant MFA factor lifecycle and replay adapter runtime wiring |
-| #433 | MERGED | Keyed recovery-code persistence and atomic one-time consumption |
 | #418 | MERGED | Tenant MFA step-up proof persistence and MySQL binding/concurrency tests |
 | #419 | MERGED | Item master bounded pagination |
 | #420 | MERGED | Initial Platform control-plane command endpoints and scoped support metadata read |
@@ -83,6 +82,6 @@ Parallel changes must use isolated branches and must not edit the same migration
 - 2026-11-29: Initial tracker created. Recorded merged PRs #394–#396 and current P0/P1 partial states from source/audit evidence.
 - 2026-11-29: Recorded PR #398 merged for TOTP clock-skew boundaries. PR #397 adds support-grant expiry/start/tenant-binding checks; PR #400 adds tenant MFA reauthentication consume-binding checks. PR #399 itself remains under CI validation.
 \n- 2026-11-29: Refreshed tracker after #410, #411 and #412 merged. Open parallel work: #413 tenant MFA adapter runtime wiring, #414 inventory master-data route-to-query trace, and #415 Platform HTTP API v1 contract. All remain subject to required CI/security checks; no P0 priority is marked complete.\n
-- 2026-11-29: Verified merge refresh: #413, #417–#422 and #424–#426 are merged; #427, #428 and #429 are active CI work. Updated P0.1/P0.2/P0.5 evidence and remaining gaps. No P0 priority is marked complete.
+- 2026-11-29: Verified merge refresh: #413, #418–#422 and #424–#426 are merged; #427, #428 and #429 are active CI work. Updated P0.1/P0.2/P0.5 evidence and remaining gaps. No P0 priority is marked complete.
 
 - 2026-11-30: Mainline reconciliation after #433, #434 and #436 merged. Corrected recovery-code and platform inventory API merge references; recorded the POS–WMS architecture document as proposal-only. PR #435's failed test was traced to a test SQL column mismatch and corrected in commit `342f54e`; fresh CI is pending. PR #437 Backend CI remains in progress (CodeQL/DAST passed). No P0 priority is marked complete.
