@@ -199,7 +199,7 @@ This section supersedes inventory counts and implementation conclusions above wh
 Current repository inventory:
 - 194 production Java source files.
 - 136 Java test source files.
-- 32 WMS Flyway migrations (V1–V32).
+- At the original audit checkpoint: 32 WMS Flyway migrations (V1–V32). This is a historical count; the current mainline contains 35 migrations (V1–V35).
 - 92 Markdown documents under `docs/` on the final reconciliation branch, including the two preserved historical QA archives.
 
 Subsequent implementation changed several findings from the original audit:
