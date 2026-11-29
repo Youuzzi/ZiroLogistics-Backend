@@ -31,6 +31,7 @@ import java.util.regex.Pattern;
 @Profile("wms")
 public class WmsInventoryMasterDataService {
     private static final Pattern CODE = Pattern.compile("[A-Z0-9][A-Z0-9_-]{1,79}");
+    private static final int MAX_PAGE_SIZE = 100;
     private static final Set<String> CATEGORY_STATUSES = Set.of("ACTIVE", "INACTIVE");
     private static final Set<String> ITEM_STATUSES = Set.of("ACTIVE", "INACTIVE", "DISCONTINUED");
     private static final Set<String> TRACKING_METHODS = Set.of("NONE", "LOT", "SERIAL", "LOT_AND_SERIAL");
@@ -185,6 +186,30 @@ public class WmsInventoryMasterDataService {
                 WHERE i.tenant_id = ?
                 ORDER BY i.sku LIMIT 500
                 """, access.tenantId());
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> listItemsPage(WmsAuthenticatedPrincipal principal, int page, int size) {
+        Access access = access(principal, "WMS_ITEM_READ");
+        PageWindow window = pageWindow(page, size);
+        Long total = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM items WHERE tenant_id = ?", Long.class, access.tenantId());
+        List<Map<String, Object>> content = jdbc.queryForList("""
+                SELECT i.public_id, i.sku, i.item_name, i.description,
+                       c.public_id AS category_public_id, c.category_name,
+                       u.uom_code AS base_uom_code, u.uom_name AS base_uom_name,
+                       i.weight_per_base_uom, weight_uom.uom_code AS weight_uom_code,
+                       i.tracking_method, i.is_stock_item, i.is_purchasable, i.is_sellable,
+                       i.minimum_stock_level, i.status, i.version, i.created_at, i.updated_at
+                FROM items i
+                JOIN units_of_measure u ON u.id = i.base_uom_id
+                LEFT JOIN units_of_measure weight_uom ON weight_uom.id = i.weight_uom_id
+                LEFT JOIN item_categories c ON c.id = i.category_id AND c.tenant_id = i.tenant_id
+                WHERE i.tenant_id = ?
+                ORDER BY i.sku, i.id
+                LIMIT ? OFFSET ?
+                """, access.tenantId(), window.size(), window.offset());
+        return pageResult(content, page, window.size(), total == null ? 0 : total);
     }
 
     @Transactional(readOnly = true)
@@ -897,6 +922,33 @@ public class WmsInventoryMasterDataService {
         return normalized;
     }
 
+    private static PageWindow pageWindow(int page, int requestedSize) {
+        if (page < 0) throw new IllegalArgumentException("page must be zero or greater");
+        if (requestedSize < 1 || requestedSize > MAX_PAGE_SIZE) {
+            throw new IllegalArgumentException("size must be between 1 and " + MAX_PAGE_SIZE);
+        }
+        long offset;
+        try {
+            offset = Math.multiplyExact((long) page, requestedSize);
+        } catch (ArithmeticException overflow) {
+            throw new IllegalArgumentException("page offset is out of range", overflow);
+        }
+        return new PageWindow(requestedSize, offset);
+    }
+
+    private static Map<String, Object> pageResult(
+            List<Map<String, Object>> content, int page, int size, long totalElements) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("content", content);
+        result.put("page", page);
+        result.put("size", size);
+        result.put("totalElements", totalElements);
+        result.put("totalPages", totalElements == 0 ? 0 : (totalElements + size - 1) / size);
+        result.put("hasNext", ((long) page + 1) * size < totalElements);
+        result.put("hasPrevious", page > 0);
+        return result;
+    }
+
     private static long number(Map<String, Object> row, String key) {
         return ((Number) row.get(key)).longValue();
     }
@@ -923,6 +975,7 @@ public class WmsInventoryMasterDataService {
                     purchasable, sellable, minimumStock, null, null);
         }
     }
+    private record PageWindow(int size, long offset) { }
     private record Access(Long tenantId, Long membershipId, String userPublicId, Set<String> permissions) {}
     private record NormalizedItem(
             String sku, String name, String description, String baseUomCode, String trackingMethod,
