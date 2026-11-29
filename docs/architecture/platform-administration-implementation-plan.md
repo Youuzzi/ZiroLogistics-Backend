@@ -1,7 +1,7 @@
 # Platform Administration Implementation Plan
 
 **Status:** Partially implemented WMS-local foundation and management API. End-to-end platform MFA/login HTTP, first-operator provisioning, complete six-role permission matrix, Central Identity, Central Platform and product adapters remain open. See [Central Platform integration architecture](zirocraft-central-platform-integration-architecture.md) and [WMS source audit](../audits/wms-central-platform-source-audit-2026-11-30.md).
-**Baseline commit:** `2b72fb4b7870e8312b643a2b5fb71321eab0ab45`.
+**Source reconciliation baseline:** `main` at `56f98bdf9e42a54e34561b4a418bcb51cdedee2a` (2026-11-30). This is a documentation baseline, not a claim that all implementation slices are complete.
 **Primary architecture:** `docs/architecture/platform-administration-and-operations.md`.
 
 ## 1. Current implementation boundary
@@ -9,7 +9,7 @@
 V29 establishes platform operators, roles, permissions, assignments, MFA/recovery persistence, and authentication events. V30 establishes support-grant governance. Service-layer primitives include platform credential authentication, platform JWT issuance/conversion, persisted permission evaluation, role assignment, tenant lifecycle authorization, and support-grant administration. These slices do not yet form a complete platform administration API or a first-operator onboarding workflow.
 
 
-The repository has tenant-scoped authentication and authorization plus partial platform control-plane foundations. The platform bootstrap still creates a tenant owner, not a platform operator; no controlled first Platform Administrator provisioning operation is established.
+The repository has tenant-scoped authentication and authorization plus partial platform control-plane foundations. `PlatformControlPlaneController` now exposes bounded operator/tenant reads, role assignment/revocation, tenant lifecycle transitions and support-grant request/decision/revocation plus metadata-only support access. The platform bootstrap still creates a tenant owner, not a platform operator; no controlled first Platform Owner provisioning operation is established.
 
 Tenant lifecycle/provisioning code can record `actor_type = PLATFORM_OPERATOR` and an `operator_reference` string. That string is audit attribution only: the current lifecycle service validates its syntax but does not resolve it to an authenticated, persisted operator identity. It must not be exposed as an authenticated administrative API.
 
