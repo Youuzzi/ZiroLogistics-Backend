@@ -68,14 +68,39 @@ class PlatformSupportGrantServiceTest {
         String grantId = service.requestGrant(new PlatformSupportGrantRequest(
                 tenant, "Investigate customer integration health issue", UUID.randomUUID().toString(),
                 NOW.plusSeconds(60), NOW.plusSeconds(3600),
-                Set.of(PlatformSupportScope.INTEGRATION_DIAGNOSTICS_READ,
-                        PlatformSupportScope.TENANT_METADATA_READ)));
+                Set.of(PlatformSupportScope.TENANT_METADATA_READ)));
 
         assertThat(UUID.fromString(grantId)).isNotNull();
-        verify(jdbc, times(2)).update(contains("INSERT INTO platform_support_grant_scopes"), eq(33L), anyString());
+        verify(jdbc).update(contains("INSERT INTO platform_support_grant_scopes"), eq(33L),
+                eq("TENANT_METADATA_READ"));
         verify(jdbc).update(contains("INSERT INTO platform_audit_events"), any(), eq(11L),
                 any(), eq("SUPPORT_GRANT_REQUESTED"), eq(grantId),
                 eq("Investigate customer integration health issue"), anyString());
+    }
+
+    @Test
+    void rejectsAllowlistedScopesWithoutDedicatedProductionConsumers() {
+        when(permissions.hasPermission(any(), eq("PLATFORM_SUPPORT_GRANT_CREATE"))).thenReturn(true);
+
+        assertThatThrownBy(() -> service.requestGrant(new PlatformSupportGrantRequest(
+                tenant, "Investigate customer integration health issue", UUID.randomUUID().toString(),
+                NOW.plusSeconds(60), NOW.plusSeconds(3600),
+                Set.of(PlatformSupportScope.INTEGRATION_DIAGNOSTICS_READ))))
+                .isInstanceOf(PlatformSupportGrantRejectedException.class);
+
+        assertThatThrownBy(() -> service.requestGrant(new PlatformSupportGrantRequest(
+                tenant, "Investigate customer integration health issue", UUID.randomUUID().toString(),
+                NOW.plusSeconds(60), NOW.plusSeconds(3600),
+                Set.of(PlatformSupportScope.TENANT_CONFIGURATION_READ))))
+                .isInstanceOf(PlatformSupportGrantRejectedException.class);
+
+        assertThatThrownBy(() -> service.requestGrant(new PlatformSupportGrantRequest(
+                tenant, "Investigate customer integration health issue", UUID.randomUUID().toString(),
+                NOW.plusSeconds(60), NOW.plusSeconds(3600),
+                Set.of(PlatformSupportScope.TENANT_AUDIT_METADATA_READ))))
+                .isInstanceOf(PlatformSupportGrantRejectedException.class);
+
+        verifyNoInteractions(jdbc);
     }
 
     @Test
