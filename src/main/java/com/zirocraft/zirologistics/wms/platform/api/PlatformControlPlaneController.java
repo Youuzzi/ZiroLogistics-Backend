@@ -33,20 +33,49 @@ import java.util.Objects;
 @Profile("wms")
 @RequestMapping("/api/platform/v1")
 public class PlatformControlPlaneController {
+    private final PlatformControlPlaneReadService reads;
     private final PlatformOperatorRoleAdministrationService roleAdministration;
     private final PlatformTenantLifecycleApplicationService tenantLifecycle;
     private final PlatformSupportGrantService supportGrants;
     private final PlatformSupportTenantMetadataReadService supportMetadata;
 
     public PlatformControlPlaneController(
+            PlatformControlPlaneReadService reads,
             PlatformOperatorRoleAdministrationService roleAdministration,
             PlatformTenantLifecycleApplicationService tenantLifecycle,
             PlatformSupportGrantService supportGrants,
             PlatformSupportTenantMetadataReadService supportMetadata) {
+        this.reads = Objects.requireNonNull(reads);
         this.roleAdministration = Objects.requireNonNull(roleAdministration);
         this.tenantLifecycle = Objects.requireNonNull(tenantLifecycle);
         this.supportGrants = Objects.requireNonNull(supportGrants);
         this.supportMetadata = Objects.requireNonNull(supportMetadata);
+    }
+
+    @GetMapping("/operators")
+    public ResponseEntity<Object> listOperators(
+            @RequestParam(defaultValue = "0") Integer page,
+            @RequestParam(defaultValue = "25") Integer size,
+            @RequestParam(required = false) String status) {
+        return ResponseEntity.ok(reads.listOperators(page, size, status));
+    }
+
+    @GetMapping("/operators/{operatorPublicId}")
+    public ResponseEntity<Object> getOperator(@PathVariable String operatorPublicId) {
+        return ResponseEntity.ok(reads.getOperator(operatorPublicId));
+    }
+
+    @GetMapping("/tenants")
+    public ResponseEntity<Object> listTenants(
+            @RequestParam(defaultValue = "0") Integer page,
+            @RequestParam(defaultValue = "25") Integer size,
+            @RequestParam(required = false) String status) {
+        return ResponseEntity.ok(reads.listTenants(page, size, status));
+    }
+
+    @GetMapping("/tenants/{tenantPublicId}")
+    public ResponseEntity<Object> getTenant(@PathVariable String tenantPublicId) {
+        return ResponseEntity.ok(reads.getTenant(tenantPublicId));
     }
 
     @PostMapping("/operators/{operatorPublicId}/roles")
