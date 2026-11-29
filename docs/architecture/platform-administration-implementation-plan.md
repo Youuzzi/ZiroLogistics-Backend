@@ -1,6 +1,6 @@
 # Platform Administration Implementation Plan
 
-**Status:** Partially implemented plan. Platform identity/role persistence, JWT trust-domain primitives, persisted permission evaluation, operator-role governance, tenant lifecycle service authorization, and support-grant governance exist. End-to-end platform MFA/login HTTP, first-operator provisioning, administration controllers, and support-grant scope consumption remain open.
+**Status:** Partially implemented WMS-local foundation and management API. End-to-end platform MFA/login HTTP, first-operator provisioning, complete six-role permission matrix, Central Identity, Central Platform and product adapters remain open. See [Central Platform integration architecture](zirocraft-central-platform-integration-architecture.md) and [WMS source audit](../audits/wms-central-platform-source-audit-2026-11-30.md).
 **Baseline commit:** `2b72fb4b7870e8312b643a2b5fb71321eab0ab45`.
 **Primary architecture:** `docs/architecture/platform-administration-and-operations.md`.
 
@@ -33,13 +33,13 @@ V29 adds platform operators, platform roles, platform permissions, operator-role
 **Partially implemented.** `PlatformCredentialAuthenticationService`, `PlatformJwtTokenService`, `PlatformJwtAuthenticationConverter`, and a separate platform JWT/security configuration exist. The credential use case is not composed into an HTTP adapter and has no confirmed concrete throttle implementation. The token issuer requires a recent successful MFA timestamp, but TOTP enrollment/verification, recovery, challenge orchestration, and login controllers remain open. Keep existing tenant token claims and tenant auth flow unchanged.
 
 ### Slice 3 — Platform authorization boundary
-**Partially implemented.** A dedicated `/api/platform/v1/**` security chain, separate decoder, token-purpose validation, and cross-trust-domain rejection primitives exist. `PlatformPermissionEvaluator` reads current persisted grants and fails closed. No platform HTTP controllers were found, so endpoint-level authorization and HTTP integration coverage remain open.
+**Partially implemented.** A dedicated `/api/platform/v1/**` security chain, separate decoder, token-purpose validation, cross-trust-domain rejection primitives and fail-closed `PlatformPermissionEvaluator` exist. `PlatformControlPlaneController` now exposes a bounded management surface; see the versioned HTTP contract for current routes and test gates. This remains WMS-local and is not a Central Platform adapter.
 
 ### Slice 4 — Tenant lifecycle integration
-**Service layer implemented; HTTP boundary open.** `PlatformTenantLifecycleApplicationService` derives the actor from Spring Security and applies action-specific permissions before invoking tenant lifecycle transitions. The separate command-mode lifecycle runner still uses a validated operator reference as audit attribution, not authenticated identity. No platform lifecycle controller is present.
+**Service and HTTP route implemented in WMS; Central Platform adapter not implemented.** `PlatformTenantLifecycleApplicationService` derives the actor from Spring Security and applies action-specific permissions; `PlatformControlPlaneController` exposes the lifecycle route. The separate command-mode lifecycle runner still uses a validated operator reference as audit attribution, not authenticated identity.
 
 ### Slice 5 — Support access and break-glass
-**Governance implemented; scoped access consumer open.** V30 and `PlatformSupportGrantService` implement request, approval/rejection, revocation, audit, a four-hour maximum, and a fixed read-only scope allowlist. No tenant data-service consumer is established that turns an approved grant into scoped access; no warehouse transaction or impersonation access is granted by the schema/service alone.
+**Governance and one narrow consumer implemented.** V30 and `PlatformSupportGrantService` implement request, approval/rejection, revocation, audit, a four-hour maximum, and a fixed read-only scope allowlist. `PlatformSupportTenantMetadataReadService` consumes only `TENANT_METADATA_READ`; no warehouse transaction or impersonation access is granted.
 
 ### Slice 6 — Platform role and permission governance
 **Persistence and role-administration foundation implemented.** V29 seeds the six platform role definitions and permission catalogue; `PlatformOperatorRoleAdministrationService` enforces actor permission, delegation ceilings, no self-assignment, no routine `PLATFORM_OWNER` assignment, expiry, and audit. A complete platform HTTP administration surface and final role-to-permission product policy remain open. Billing role presence is not evidence that billing capabilities are implemented.
@@ -57,7 +57,7 @@ V29 seeds the following role codes, separate from tenant system-role templates. 
 These are platform control-plane roles, not warehouse job titles. The permission catalogue carries risk levels, but the complete operational role-to-permission matrix and externally reachable administration workflow remain subject to implementation and verification. Billing permissions remain dormant until subscription and invoice workflows are implemented.
 
 ### Slice 6a — Reserved Platform Owner permission matrix
-**V33 migration in review.** The initial `PLATFORM_OWNER` permission matrix is seeded explicitly from the reviewed V29/V30 permission catalogue. The migration does not create an operator or an assignment. Other platform roles remain ungranted until their least-privilege matrices are approved. The first operator must receive this reserved role only through a one-time, audited bootstrap path; routine role administration must continue to reject `PLATFORM_OWNER` assignment. This matrix is a prerequisite, not proof that a first operator or a usable platform administration API exists.
+**V33 migration implemented.** The initial `PLATFORM_OWNER` permission matrix is seeded explicitly from the reviewed V29/V30 permission catalogue. The migration does not create an operator or an assignment. Other platform roles remain ungranted until their least-privilege matrices are approved. The first operator must receive this reserved role only through a one-time, audited bootstrap path; routine role administration must continue to reject `PLATFORM_OWNER` assignment. This matrix is a prerequisite, not proof that a first operator or a usable platform administration API exists.
 
 ## 5. Verification gates
 
@@ -68,3 +68,8 @@ These are platform control-plane roles, not warehouse job titles. The permission
 - Platform route deny-by-default tests.
 - Tenant lifecycle audit attribution tied to persisted operator ID.
 - No change to legacy DB, frozen schema reference, existing tenant role grants, or tenant API v1 token semantics.
+
+
+## 6. 2026-11-30 Central Platform alignment
+
+This plan now describes WMS as the first transitional implementation host, not the permanent owner of global operator identity. The six role codes exist in WMS V29, but a globally shared canonical catalogue is DOCUMENTED ONLY and complete mappings for all six roles are not established. WMS platform routes are not a substitute for the future product management adapter. Central Identity, Central Platform console and product adapter federation remain NOT IMPLEMENTED.

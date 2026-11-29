@@ -1,6 +1,6 @@
 # Platform Authentication Contract
 
-**Status:** Target authentication contract with partial primitives implemented. Platform operator persistence, password-authentication use case, platform JWT token issuer/converter, and a dedicated security chain exist; end-to-end MFA orchestration, concrete throttle composition, login HTTP adapter, and platform controllers remain incomplete.
+**Status:** Target authentication contract with partial WMS-local primitives. Platform management controllers now exist, but no platform login HTTP adapter or end-to-end MFA orchestration is established. See [Central Platform architecture](zirocraft-central-platform-integration-architecture.md) and [source audit](../audits/wms-central-platform-source-audit-2026-11-30.md).
 
 ## Purpose and boundaries
 
@@ -9,7 +9,7 @@
 - V29 provides platform operator, role/permission, role assignment, MFA credential, recovery-code, and authentication-event persistence.
 - `PlatformCredentialAuthenticationService` verifies credentials against platform operators, but is a plain use case with no HTTP adapter or automatic Spring composition; its throttle port has no confirmed production adapter.
 - `PlatformJwtTokenService` issues a 10-minute platform token only when supplied a successful MFA timestamp no older than five minutes. `PlatformJwtAuthenticationConverter` revalidates operator status, email verification, credential version, and token MFA claims on each request.
-- The dedicated platform security chain and separate RSA/JWT configuration exist. No platform authentication controller or complete enrollment, TOTP verification, recovery, or challenge endpoint was found.
+- The dedicated platform security chain and separate RSA/JWT configuration exist. The platform management controller does not provide a platform login/MFA controller; complete enrollment, TOTP verification, recovery and challenge endpoints remain missing.
 
 
 The platform control plane authenticates SaaS operators independently of tenant users. A platform operator must never authenticate through tenant credential endpoints, tenant membership selection, or tenant permissions.
@@ -62,7 +62,7 @@ MFA secret material must be encrypted at rest using the approved key-management 
 - **Slice 2A:** platform operator persistence repository and safe credential lookup; migration V29 is the schema foundation.
 - **Slice 2B:** password authentication, throttling, generic error behavior, credential-version lifecycle.
 - **Slice 2C:** platform JWT profile/decoder/issuer and cross-audience rejection tests.
-- **Slice 3:** ordered platform security chain and deny-by-default routes are implemented; no platform login or administration controller is exposed.
+- **Slice 3:** ordered platform security chain and deny-by-default routes are implemented. A bounded platform management controller is now exposed; platform login and MFA controllers remain unimplemented.
 - **Slice 4:** authenticated platform identity replaces caller-supplied operator labels in tenant lifecycle actions.
 - **Slice 5:** scoped, time-limited support grants; separately designed and audited.
 - **Slice 6:** seed only role/permission grants for implemented endpoints, after permission review.
@@ -114,3 +114,8 @@ The platform request identity and route-boundary slices are implemented on the c
 - MockMvc coverage checks that platform routes require bearer authentication and that tenant/unmatched routes do not become public through the platform matcher.
 
 These slices do not yet add login/MFA endpoints, role grants, operator lifecycle endpoints, or bootstrap credentials.
+
+
+## Central Identity alignment (2026-11-30)
+
+The platform operator identity store, password use case and JWT primitives currently reside in the WMS repository/runtime/database. This is a transitional implementation. Central Identity is NOT IMPLEMENTED and no OIDC issuer exists. Future extraction must preserve WMS tenant identity and local authorization; do not migrate identities or replace authentication without explicit approval. The platform JWT property remains disabled by default and deployed signing-key separation must be verified operationally.

@@ -1,6 +1,6 @@
 # Stage 16 — Master Roadmap & Completion Tracker
 
-**Last updated:** 2026-11-29 (parallel lane refresh)
+**Last updated:** 2026-11-30 (mainline and CI reconciliation)
 **Purpose:** Single operational index for Stage 16 backend hardening. This tracker separates verified implementation evidence from planned work. A merged PR is not, by itself, proof that a priority is complete.
 
 ## Status rules
@@ -17,11 +17,11 @@ Never mark a security priority complete from documentation alone. Record the exa
 
 | Work package | Current status | Verified baseline / remaining work |
 |---|---|---|
-| P0.1 Tenant MFA end-to-end | IN PROGRESS | V31/V32 persistence, TOTP cryptographic primitives, replay protection, password reauthentication grant foundations and factor lifecycle adapter exist. PR #413 merged opt-in runtime wiring; #417 merged keyed recovery-code storage/atomic one-time consumption; #418 merged purpose-, tenant-, membership- and credential-version-bound step-up proof persistence with MySQL concurrency tests. Enrollment/confirmation/revocation orchestration, recovery-code user flow, step-up orchestration, authenticated HTTP endpoints and privileged-service enforcement remain incomplete. MFA remains disabled by default. |
-| P0.2 Tenant isolation verification | IN PROGRESS | PR #410 merged MySQL 8.4 A/B coverage for inventory master-data categories, items, identifiers, UOM conversions and lots; #414 records the inventory route-to-query trace; #421/#422 harden invitation acceptance identity/membership binding. #424 merged warehouse/location parent and cycle boundaries; #425 merged mixed-tenant manual-adjustment atomicity. PR #427 adds a foreign-tenant serial identity rejection test for putaway task creation and is under CI. Continue remaining route families, HTTP boundaries, child-ID/bulk/native SQL review, workers and concurrency. |
+| P0.1 Tenant MFA end-to-end | IN PROGRESS | V31/V32 persistence, TOTP cryptographic primitives, replay protection, password reauthentication grant foundations and factor lifecycle adapter exist. PR #413 merged opt-in runtime wiring; #433 merged keyed recovery-code storage/atomic one-time consumption (older PR #417 is a stale duplicate branch and is not the merge evidence); #418 merged purpose-, tenant-, membership- and credential-version-bound step-up proof persistence with MySQL concurrency tests. Enrollment/confirmation/revocation orchestration, recovery-code user flow, step-up orchestration, authenticated HTTP endpoints and privileged-service enforcement remain incomplete. MFA remains disabled by default. |
+| P0.2 Tenant isolation verification | IN PROGRESS | PR #410 merged MySQL 8.4 A/B coverage for inventory master-data categories, items, identifiers, UOM conversions and lots; #414 records the inventory route-to-query trace; #421/#422 harden invitation acceptance identity/membership binding. #424 merged warehouse/location parent and cycle boundaries; #425 merged mixed-tenant manual-adjustment atomicity. PR #427 adds foreign-tenant serial identity rejection coverage for putaway; #435 adds mixed-tenant picking serial rejection coverage but its first Backend CI run exposed an incorrect test-only SQL join (unknown `picking_task_id` column). The assertion was corrected in commit `342f54e103014f79769e0dd906e5621007bae27e`; fresh CI is pending. PR #437 adds foreign-membership assignment rejection coverage for picking and packing; Backend CI is still running while CodeQL and DAST have passed. Continue remaining route families, HTTP boundaries, child-ID/bulk/native SQL review, workers and concurrency. |
 | P0.3 Support grant enforcement | PARTIAL | Grant lifecycle, approval/revocation, evaluator, recent-MFA check, and one production tenant-metadata read consumer exist. PR #411 merged a restriction so only `TENANT_METADATA_READ` can be requested; other schema scopes remain unavailable without consumers. No general support proxy or impersonation. Continue consumer-level audit and failure-path coverage. |
 | P0.4 Platform Administrator provisioning | PARTIAL | Platform Owner bootstrap singleton schema invariants have MySQL 8.4/Testcontainers coverage. No real operator/account has been provisioned. Enrollment delivery, one-time setup, password setup, MFA activation, activation/audit flow, and operational bootstrap runbook remain open. |
-| P0.5 Platform HTTP API | IN PROGRESS / PARTIAL FOUNDATION | Dedicated platform security chain, token-purpose validation, permission evaluator and application services exist. #415 defines the v1 contract; #420 merged initial role-governance, tenant-lifecycle, support-grant command and scoped metadata-read endpoints; #426 merged safe conflict/malformed-request mapping and lifecycle idempotency MySQL coverage. PR #429 adds bounded operator/tenant inventory read endpoints with persisted permission checks, safe projections, MySQL/HTTP security tests; #428 adds remaining command-route controller coverage. Full endpoint-specific negative matrix, platform login/MFA/bootstrap and controlled first operator provisioning remain open. |
+| P0.5 Platform HTTP API | IN PROGRESS / PARTIAL FOUNDATION | Dedicated platform security chain, token-purpose validation, permission evaluator and application services exist. #415 defines the v1 contract; #420 merged initial role-governance, tenant-lifecycle, support-grant command and scoped metadata-read endpoints; #426 merged safe conflict/malformed-request mapping and lifecycle idempotency MySQL coverage. PR #434 merged bounded operator/tenant inventory read endpoints with persisted permission checks, safe projections, MySQL/HTTP security tests (older PR #429 is a stale duplicate branch and is not the merge evidence); #428 adds remaining command-route controller coverage. Full endpoint-specific negative matrix, platform login/MFA/bootstrap and controlled first operator provisioning remain open. |
 
 ### P0 acceptance gates
 
@@ -53,7 +53,6 @@ Never mark a security priority complete from documentation alone. Record the exa
 | #411 | MERGED | Restrict support grants to the only implemented production read scope |
 | #412 | MERGED | Stage 16 parallel-lane audit evidence snapshot |
 | #413 | MERGED | Opt-in tenant MFA factor lifecycle and replay adapter runtime wiring |
-| #417 | MERGED | Keyed recovery-code persistence and atomic one-time consumption |
 | #418 | MERGED | Tenant MFA step-up proof persistence and MySQL binding/concurrency tests |
 | #419 | MERGED | Item master bounded pagination |
 | #420 | MERGED | Initial Platform control-plane command endpoints and scoped support metadata read |
@@ -62,15 +61,18 @@ Never mark a security priority complete from documentation alone. Record the exa
 | #424 | MERGED | Warehouse-scoped location parent and hierarchy-cycle isolation tests |
 | #425 | MERGED | Mixed-tenant manual-adjustment allocation atomicity test |
 | #426 | MERGED | Platform API conflict/malformed-request mapping and lifecycle idempotency tests |
+| #433 | MERGED | Tenant MFA recovery-code persistence adapter and atomic one-time consumption |
+| #434 | MERGED | Bounded read-only platform operator and tenant inventory APIs |
+| #436 | MERGED | POS–WMS integration readiness architecture plan (documentation only) |
 
-These merges are scoped milestones only; they do not complete P0.2, P0.4, or the full Stage 16 audit.
+These merges are scoped milestones only; they do not complete P0.1–P0.5 or the full Stage 16 audit. PR #435's corrected head and PR #437 remain subject to exact-head Backend CI, CodeQL, OSV, and authenticated DAST verification.
 
 ## Parallel execution lanes
 
-1. **Lane A — Tenant MFA (P0.1):** #413 runtime wiring, #417 recovery-code storage/consume, and #418 step-up proof persistence are merged behind opt-in configuration. Next implement enrollment/confirmation/revocation and proof orchestration, recovery-code user flow, authenticated HTTP boundary and transactional privileged-service enforcement.
-2. **Lane B — Tenant isolation (P0.2):** #414 traces inventory master-data mappings; #424/#425 add warehouse hierarchy and mixed-tenant adjustment boundaries. #427 adds putaway serial identity isolation and is under CI. Continue route-to-query audit and uncovered nested/bulk/worker/concurrency tests.
+1. **Lane A — Tenant MFA (P0.1):** #413 runtime wiring, #433 recovery-code storage/consume, and #418 step-up proof persistence are merged behind opt-in configuration. Next implement enrollment/confirmation/revocation and proof orchestration, recovery-code user flow, authenticated HTTP boundary and transactional privileged-service enforcement.
+2. **Lane B — Tenant isolation (P0.2):** #414 traces inventory master-data mappings; #424/#425 add warehouse hierarchy and mixed-tenant adjustment boundaries. #427 adds putaway serial identity isolation; #435 corrected mixed-tenant picking serial assertions and awaits fresh CI; #437 adds foreign-membership picking/packing tests and awaits Backend CI. Continue route-to-query audit and uncovered nested/bulk/worker/concurrency tests.
 3. **Lane C — Support grants (P0.3):** only metadata read is requestable after #411; next add any additional scope only alongside its permission mapping, dedicated consumer and MySQL/negative tests.
-4. **Lane D — Platform administration (P0.4/P0.5):** #420 command endpoints and #426 error/idempotency handling are merged; #428 command-route coverage and #429 bounded operator/tenant inventory reads are under CI. Complete endpoint-specific negative HTTP tests, then platform login/MFA and guarded bootstrap. No real accounts or email are provisioned during development.
+4. **Lane D — Platform administration (P0.4/P0.5):** #420 command endpoints and #426 error/idempotency handling are merged; #428 command-route coverage is merged; #434 bounded operator/tenant inventory reads are merged. #429 is a stale duplicate branch. Complete endpoint-specific negative HTTP tests, then platform login/MFA and guarded bootstrap. No real accounts or email are provisioned during development.
 5. **Lane E — API maturity (P1):** compatible pagination rollout, response/error contract, OpenAPI, timezone/scheduling follow-through.
 
 Parallel changes must use isolated branches and must not edit the same migration/version or shared security configuration concurrently. Integrate in dependency order and rerun the full Backend CI, CodeQL, dependency scan, and authenticated DAST at the appropriate gates.
@@ -80,4 +82,6 @@ Parallel changes must use isolated branches and must not edit the same migration
 - 2026-11-29: Initial tracker created. Recorded merged PRs #394–#396 and current P0/P1 partial states from source/audit evidence.
 - 2026-11-29: Recorded PR #398 merged for TOTP clock-skew boundaries. PR #397 adds support-grant expiry/start/tenant-binding checks; PR #400 adds tenant MFA reauthentication consume-binding checks. PR #399 itself remains under CI validation.
 \n- 2026-11-29: Refreshed tracker after #410, #411 and #412 merged. Open parallel work: #413 tenant MFA adapter runtime wiring, #414 inventory master-data route-to-query trace, and #415 Platform HTTP API v1 contract. All remain subject to required CI/security checks; no P0 priority is marked complete.\n
-- 2026-11-29: Verified merge refresh: #413, #417–#422 and #424–#426 are merged; #427, #428 and #429 are active CI work. Updated P0.1/P0.2/P0.5 evidence and remaining gaps. No P0 priority is marked complete.
+- 2026-11-29: Verified merge refresh: #413, #418–#422 and #424–#426 are merged; #427, #428 and #429 are active CI work. Updated P0.1/P0.2/P0.5 evidence and remaining gaps. No P0 priority is marked complete.
+
+- 2026-11-30: Mainline reconciliation after #433, #434 and #436 merged. Corrected recovery-code and platform inventory API merge references; recorded the POS–WMS architecture document as proposal-only. PR #435's failed test was traced to a test SQL column mismatch and corrected in commit `342f54e`; fresh CI is pending. PR #437 Backend CI remains in progress (CodeQL/DAST passed). No P0 priority is marked complete.
