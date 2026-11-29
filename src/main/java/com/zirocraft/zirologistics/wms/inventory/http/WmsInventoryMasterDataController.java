@@ -6,6 +6,8 @@ import com.zirocraft.zirologistics.wms.inventory.application.WmsInventoryMasterD
 import com.zirocraft.zirologistics.wms.security.application.WmsAuthenticatedPrincipal;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
@@ -17,12 +19,14 @@ import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Profile;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.validation.annotation.Validated;
 
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
 @RestController
+@Validated
 @Profile("wms")
 @RequestMapping("/api/wms/v1/tenants/current")
 @Conditional(WmsHttpApiEnabledCondition.class)
@@ -68,8 +72,14 @@ public class WmsInventoryMasterDataController {
     }
 
     @GetMapping("/items")
-    public List<Map<String, Object>> listItems(Authentication authentication) {
-        return service.listItems(principal(authentication));
+    public Object listItems(Authentication authentication,
+            @RequestParam(required = false) @Min(0) Integer page,
+            @RequestParam(required = false) @Min(1) @Max(100) Integer size) {
+        WmsAuthenticatedPrincipal principal = principal(authentication);
+        if (page == null && size == null) {
+            return service.listItems(principal);
+        }
+        return service.listItemsPage(principal, page == null ? 0 : page, size == null ? 50 : size);
     }
 
     @PostMapping("/items")
