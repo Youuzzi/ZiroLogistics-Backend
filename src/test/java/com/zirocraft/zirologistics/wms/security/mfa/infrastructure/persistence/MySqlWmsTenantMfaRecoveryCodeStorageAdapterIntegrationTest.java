@@ -57,6 +57,7 @@ class MySqlWmsTenantMfaRecoveryCodeStorageAdapterIntegrationTest {
                         user_id BIGINT NOT NULL,
                         factor_type VARCHAR(20) NOT NULL,
                         status VARCHAR(20) NOT NULL,
+                        UNIQUE KEY uk_test_factor_identity (id, user_id),
                         CONSTRAINT fk_recovery_factor_user
                             FOREIGN KEY (user_id) REFERENCES users(id)
                     ) ENGINE=InnoDB
