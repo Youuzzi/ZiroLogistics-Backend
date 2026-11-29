@@ -51,6 +51,7 @@ class WmsInventoryMasterDataTenantIsolationMySqlIntegrationTest {
         Fixture tenantB = fixture("IMB");
 
         String categoryB = category(tenantB, "FOREIGN");
+        String categoryA = category(tenantA, "OWN");
         String itemA = item(tenantA, "ITEM-A", null);
         String itemB = item(tenantB, "ITEM-B", categoryB);
         String identifierB = (String) service.addIdentifier(tenantB.principal(), itemB,
@@ -70,6 +71,15 @@ class WmsInventoryMasterDataTenantIsolationMySqlIntegrationTest {
                 tenantA.principal(),
                 new WmsInventoryMasterDataService.CategoryCommand(
                         "CHILD-A", "Child A", null, categoryB)));
+        assertThrows(WmsResourceNotFoundException.class, () -> service.updateCategory(
+                tenantA.principal(), categoryA,
+                new WmsInventoryMasterDataService.CategoryCommand(
+                        "OWN-UPDATED", "Updated Own Category", null, categoryB), 0));
+        assertThrows(WmsResourceNotFoundException.class, () -> service.updateItem(
+                tenantA.principal(), itemA,
+                new WmsInventoryMasterDataService.ItemCommand(
+                        "ITEM-A-UPDATED-" + UUID.randomUUID().toString().substring(0, 8),
+                        "Updated Item A", null, categoryB, "EA", "LOT", true, true, true, BigDecimal.ZERO), 0));
         assertThrows(WmsResourceNotFoundException.class, () -> item(tenantA, "ITEM-FOREIGN-CATEGORY", categoryB));
         assertThrows(WmsResourceNotFoundException.class, () -> service.getItem(tenantA.principal(), itemB));
         assertThrows(WmsResourceNotFoundException.class, () -> service.listIdentifiers(tenantA.principal(), itemB));
