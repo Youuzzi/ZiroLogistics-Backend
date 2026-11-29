@@ -1,7 +1,7 @@
 # Security and QA Verification Status
 
-**Snapshot date:** 2026-11-30  
-**Main checkpoint:** `5b8e9a293e25a0480779a3629d46f58c2782f234`  
+**Snapshot date:** 2026-11-30
+**Main checkpoint:** `5b8e9a293e25a0480779a3629d46f58c2782f234`
 **Disposition:** Documentation refresh PR #367 and filename/content standardization PR #368 are merged. This document records the remaining backend security/QA backlog; frontend foundation can proceed with synthetic data behind replaceable adapters after the handoff is accepted. Security and QA are not certified complete and production readiness is not asserted.
 
 ## Latest completed security PRs
@@ -13,7 +13,7 @@ Mainline additions since the previous snapshot: PR #433 merged tenant recovery-c
 | #358 | Tenant MFA factor lifecycle persistence | Backend CI, CodeQL, DAST, OSV passed; merged |
 | #366 | JWT cross-signature boundary tests | Backend CI, CodeQL, DAST, OSV passed; merged |
 
-PR #358 merge commit: `6b1432a768385e5cc745ace642051de56e7dd8da`.  
+PR #358 merge commit: `6b1432a768385e5cc745ace642051de56e7dd8da`.
 PR #366 merge commit and current main checkpoint: `148177826c5eebd56b6134851e5d901809549448`.
 
 Other recent merged slices include #354, #355, #357, #362, #364, and #365. See the backend maintenance handoff for scope and evidence boundaries.
