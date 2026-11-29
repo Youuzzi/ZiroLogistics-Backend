@@ -1,7 +1,7 @@
 # WMS Central Platform Source Audit
 
 **Audit date:** 2026-11-30
-**Source baseline:** `main` at `5b8e9a293e25a0480779a3629d46f58c2782f234`
+**Source baseline:** `main` at `56f98bdf9e42a54e34561b4a418bcb51cdedee2a`
 **Repository:** `Youuzzi/ZiroLogistics-Backend`
 **Scope:** WMS repository source, migrations, properties, current architecture/security contracts and known tests. This is not a runtime deployment attestation. POS and CMS are not audited.
 
@@ -123,13 +123,13 @@ Do not connect Central Platform to WMS MySQL. Extraction must preserve WMS tenan
 
 The following existing documents contain statements that are stale relative to the current source baseline:
 
-1. `docs/architecture/platform-administration-and-operations.md` states no platform HTTP controllers exist. The current source contains `PlatformControlPlaneController`.
-2. `docs/architecture/platform-authorization-contract.md` states no platform controllers and no support-grant consumer exist. Both statements are stale: a versioned controller and one metadata consumer are present.
-3. `docs/architecture/platform-administration-implementation-plan.md` contains earlier claims that no platform HTTP surface exists; it needs reconciliation to the current routes while preserving incomplete authentication/MFA/bootstrap gaps.
-4. `docs/audits/platform-control-plane-review-2026-11-27.md` predates the controller/read API work; it must be treated as a historical snapshot, not current status.
-5. Some older lane audits predate PRs #433 and #434; they must not be used as the latest recovery-code/platform read API evidence.
+1. `docs/architecture/platform-administration-and-operations.md` contained a stale executive paragraph claiming no platform administration controller or support consumer existed, despite its own implementation bullets documenting both. This contradiction is corrected in the current reconciliation branch: the bounded controller and metadata-only support consumer are implemented; login/MFA orchestration and broader support consumers remain incomplete.
+2. `docs/architecture/platform-authorization-contract.md` already describes the current controller and metadata consumer; its examples remain proposals, not a final cross-product permission catalogue.
+3. `docs/architecture/platform-administration-implementation-plan.md` describes a partial WMS-local management surface and distinguishes it from the future product adapter; treat it as WMS implementation planning, not the canonical cross-product contract.
+4. `docs/audits/platform-control-plane-review-2026-11-27.md` is a historical snapshot predating later controller/read API work.
+5. Older lane audits predate PRs #433, #434, #437 and #438; they are historical evidence and must not override this current source audit.
 
-This source audit and the main Central Platform integration architecture are the current consolidated documents. Reconcile older files in a separate documentation pass; do not silently delete historical audit snapshots.
+Document ownership is now explicit: the Central Platform integration architecture owns cross-product principles and readiness boundaries; this source audit owns WMS source-backed implementation facts; WMS administration/authorization documents own WMS-local implementation detail. Historical audit snapshots are retained and labeled, not silently deleted.
 
 ## 6. Test and CI evidence boundary
 
@@ -143,7 +143,7 @@ Repository evidence includes:
 - support-grant evaluator unit tests and `PlatformSupportTenantMetadataReadMySqlIntegrationTest`;
 - bounded operator/tenant read tests from PR #434.
 
-These prove only the tested code paths. They do not prove production secrets are distinct, Central Identity exists, all six role policies are complete, the first owner is provisioned, all authentication/MFA flows work end-to-end, or every product adapter is secure. CI must be checked on the exact PR head before merging documentation or implementation changes; this document itself is not test evidence.
+These prove only the tested code paths. PR #437 adds merged MySQL 8.4 coverage that rejects foreign-tenant membership assignment to picking and packing work without state/audit side effects. PR #438 merged the Central Platform architecture/source-audit reconciliation. They do not prove production secrets are distinct, Central Identity exists, all six role policies are complete, the first owner is provisioned, all authentication/MFA flows work end-to-end, or every product adapter is secure. CI must be checked on the exact PR head before merging documentation or implementation changes; this document itself is not test evidence.
 
 ## 7. Required next steps
 
