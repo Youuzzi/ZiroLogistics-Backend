@@ -6,7 +6,7 @@
 
 ## 1. Inventory result
 
-The current WMS source tree contains **20 HTTP controller classes and 131 mapping annotations**. The prior security baseline refers to 19 controllers; that count is stale. The additional separately inventoried surface includes the password-change controller. The 131 count is the number of mapping annotations found in controller source, not a claim that every mapping has been tested or that all runtime routes have been enumerated from Spring's effective mapping registry.
+The current WMS source tree contains **20 HTTP controller classes and 132 mapping annotations**. The prior security baseline's 19-controller count is stale; the additional separately inventoried surface includes the password-change controller. The inventory-master-data controller contributes 21 mappings. The 132 count is the sum of source mapping annotations in the table, not a claim that every mapping has been tested or that all runtime routes have been enumerated from Spring's effective mapping registry.
 
 The WMS servlet security chain is catch-all (`/**`). When JWT is enabled, requests require authentication except the explicitly configured authentication/acceptance routes. When JWT is disabled or missing, the fallback chain denies all requests. This is a useful perimeter control, but it does not replace operation-level permission checks or tenant-scoped data access.
 
@@ -45,6 +45,7 @@ Mapping counts above are derived from the `@GetMapping`, `@PostMapping`, `@PutMa
 - Each controller's mapping annotation count was recorded.
 - The WMS catch-all security-chain behavior was inspected.
 - Existing cross-tenant evidence was cross-checked against the current audit documents.
+- PR #437 is merged and adds MySQL 8.4 coverage rejecting tenant-B membership assignment to tenant-A picking tasks and packing sessions, with no status, assignee or audit side effects. This closes those two specific assignment cases only.
 
 ### Not yet verified
 - Every route's exact method signature, request DTO identifiers, and principal propagation.
@@ -61,7 +62,7 @@ Mapping counts above are derived from the `@GetMapping`, `@PostMapping`, `@PutMa
 | Priority | Slice | Why it is next | Required evidence |
 |---|---|---|---|
 | P0 | Identity and invitation | Auth selectors, token-purpose boundaries and account/membership lifecycle can cross tenant boundaries before a tenant principal exists. | HTTP negative tests for foreign user's membership selector, invalid/inactive membership, token reuse/purpose mismatch, and no side effects. |
-| P0 | Inventory master data nested resources | 20 mappings include item/category/identifier/UOM/lot parent-child relationships. | Trace each service method to SQL; MySQL tests for foreign parent+child combinations and atomic bulk operations. |
+| P0 | Inventory master data nested resources | 21 mappings include item/category/identifier/UOM/lot parent-child relationships. | Continue route-to-query and HTTP-boundary verification; MySQL tests cover selected foreign parent/child references, but not every mapping or concurrency path. |
 | P0 | Adjustment and stock count integration | Approval/posting can affect ledger and inventory state. | Foreign count/adjustment IDs, actor separation, tenant-bound state transition and rollback/audit assertions. |
 | P1 | Putaway and replenishment | Task transitions use multiple warehouse/location/item/lot references. | MySQL negative tests for mixed tenant references on create/confirm/reverse. |
 | P1 | Warehouse/location | Parent-child location tree and status changes. | MySQL tests for foreign parent, child, cycle validation and update/status operations. |
