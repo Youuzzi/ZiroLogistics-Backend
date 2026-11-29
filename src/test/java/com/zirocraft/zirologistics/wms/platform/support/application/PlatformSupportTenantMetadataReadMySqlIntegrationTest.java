@@ -29,6 +29,11 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.*;
 
@@ -46,7 +51,7 @@ class PlatformSupportTenantMetadataReadMySqlIntegrationTest {
     }
 
     @Test
-    void grantLockAuditAndTenantMetadataReadShareOneTransactionAndFailClosed() {
+    void grantLockAuditAndTenantMetadataReadShareOneTransactionAndFailClosed() throws Exception {
         Flyway.configure()
                 .dataSource(MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword())
                 .locations("classpath:db/wms-migration")
@@ -162,6 +167,59 @@ class PlatformSupportTenantMetadataReadMySqlIntegrationTest {
                     .isInstanceOf(PlatformSupportGrantRejectedException.class);
             assertThat(count(jdbc, "SELECT COUNT(*) FROM platform_audit_events WHERE operation_ref = ?",
                     duplicateOperationRef)).isEqualTo(1);
+
+            // A concurrent revoke must wait for an in-flight authorized read transaction.
+            String concurrentGrantPublicId = UUID.randomUUID().toString();
+            insertApprovedGrant(jdbc, concurrentGrantPublicId, tenantId, operatorId,
+                    approverId, UUID.randomUUID().toString());
+            long concurrentGrantId = jdbc.queryForObject(
+                    "SELECT id FROM platform_support_grants WHERE public_id = ?",
+                    Long.class, concurrentGrantPublicId);
+            CountDownLatch readAuthorized = new CountDownLatch(1);
+            CountDownLatch finishRead = new CountDownLatch(1);
+            var executor = Executors.newFixedThreadPool(2);
+            try {
+                var inFlightRead = executor.submit(() -> {
+                    authenticate(operatorPublicId);
+                    return new TransactionTemplate(context.getBean(PlatformTransactionManager.class))
+                            .execute(status -> {
+                                evaluator.authorizeRead(tenantPublicId, concurrentGrantPublicId,
+                                        PlatformSupportScope.TENANT_METADATA_READ, UUID.randomUUID().toString());
+                                readAuthorized.countDown();
+                                try {
+                                    if (!finishRead.await(5, TimeUnit.SECONDS)) {
+                                        throw new IllegalStateException("Timed out waiting to release support read");
+                                    }
+                                } catch (InterruptedException interrupted) {
+                                    Thread.currentThread().interrupt();
+                                    throw new IllegalStateException("Support read was interrupted", interrupted);
+                                }
+                                return null;
+                            });
+                });
+
+                assertThat(readAuthorized.await(5, TimeUnit.SECONDS)).isTrue();
+                var revoke = executor.submit(() -> jdbc.update("""
+                        UPDATE platform_support_grants
+                           SET status = 'REVOKED', revoked_by_operator_id = ?,
+                               revoked_at = UTC_TIMESTAMP(6)
+                         WHERE id = ? AND status = 'APPROVED'
+                        """, approverId, concurrentGrantId));
+
+                assertThatThrownBy(() -> revoke.get(300, TimeUnit.MILLISECONDS))
+                        .isInstanceOf(TimeoutException.class);
+                finishRead.countDown();
+                inFlightRead.get(5, TimeUnit.SECONDS);
+                assertThat(revoke.get(5, TimeUnit.SECONDS)).isEqualTo(1);
+
+                assertThatThrownBy(() -> service.read(tenantPublicId, concurrentGrantPublicId,
+                        UUID.randomUUID().toString()))
+                        .isInstanceOf(PlatformSupportGrantRejectedException.class);
+            } finally {
+                finishRead.countDown();
+                executor.shutdownNow();
+                assertThat(executor.awaitTermination(5, TimeUnit.SECONDS)).isTrue();
+            }
         }
     }
 
