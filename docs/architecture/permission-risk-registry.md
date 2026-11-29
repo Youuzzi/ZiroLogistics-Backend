@@ -74,7 +74,7 @@ A SoD group is a review/enforcement key, not a blanket prohibition on assigning 
 4. **Implemented policy boundary:** keep catalogue visibility, custom-role delegation, system-role templates, and risk metadata as separate policy dimensions.
 5. **Remaining:** expand negative tests proving high-risk permissions cannot be obtained through custom-role creation, role replacement, self-assignment, or platform/tenant principal confusion.
 6. **Remaining:** add action-level tests for fresh MFA and persisted actor separation; do not treat registry unit/MySQL catalogue tests as proof of endpoint enforcement.
-7. Preserve existing migrations V1–V32. The metadata registry is code-owned and does not justify rewriting historical migrations or mutating a user database.
+7. Preserve existing migrations V1–V35. The metadata registry is code-owned and does not justify rewriting historical migrations or mutating a user database; future schema changes must be additive from V36.
 
 ## 7. Out of scope
 
