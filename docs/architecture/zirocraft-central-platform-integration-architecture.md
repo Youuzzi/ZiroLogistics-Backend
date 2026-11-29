@@ -1,8 +1,8 @@
 # ZiroCraft Central Platform Integration Architecture
 
-**Status:** Architecture target and WMS source-backed compatibility assessment  
-**Document date:** 2026-11-30  
-**WMS source baseline:** `main` at `5b8e9a293e25a0480779a3629d46f58c2782f234`  
+**Status:** Architecture target and WMS source-backed compatibility assessment
+**Document date:** 2026-11-30
+**WMS source baseline:** `main` at `5b8e9a293e25a0480779a3629d46f58c2782f234`
 **Scope:** WMS repository only. POS, CMS, official website and other product repositories have not been audited by this document.
 
 ## 1. Executive architecture decision
