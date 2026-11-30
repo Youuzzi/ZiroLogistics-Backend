@@ -124,3 +124,32 @@ These additions do not certify all identity lifecycle state transitions, all 21 
 - The MockMvc tests prove the static `GET /items/lookup` route is selected instead of the item-detail route, and that authenticated principal plus parent item public ID are forwarded to the lookup/lot service methods.
 - Evidence classification: **HTTP boundary verified** for these two route paths only. Application services are mocked in this focused test; it is not MySQL A/B evidence and does not certify all 21 inventory master-data mappings.
 - P0.2 remains IN PROGRESS. Remaining work includes the effective Spring mapping registry, other inventory mappings and nested/bulk parent-child cases, seven-workflow reporting MySQL A/B coverage, and async worker/command-runner tenant identity.
+
+
+## 14. Stock-count same-tenant parent/child substitution — 2026-11-30
+
+A new MySQL 8.4/Testcontainers scenario is being added for a case that is distinct from foreign-tenant ID rejection: tenant A owns two active stock counts on separate locations, and a line belonging to count B is submitted together with count A's parent public ID. The service must reject the mismatched parent-child pair and persist no count result or audit event. This verifies that tenant equality alone is not sufficient; the child must also belong to the exact parent supplied by the command.
+
+Do not count this evidence until the test PR passes Backend CI, CodeQL, dependency scanning and authenticated DAST and is merged. P0.2 remains IN PROGRESS; other bulk and parent-child references remain open.
+
+
+## 15. Outbound same-tenant shipment/line substitution — 2026-11-30
+
+A focused MySQL 8.4/Testcontainers test is also being added for two outbound shipments owned by the same tenant. A line belonging to shipment B is submitted to the allocation command for shipment A. The service must reject the parent/child mismatch before reservation, allocation-row creation, shipment transition, or audit mutation.
+
+This complements (but does not replace) the existing foreign-tenant nested-line and mixed-tenant serial-allocation tests. Do not count this as completed evidence until its PR passes required checks and merges. P0.2 remains IN PROGRESS.
+
+
+## 16. Reporting and runtime route evidence merged — 2026-11-30
+
+- **#467 — seven-workflow reporting A/B:** MySQL 8.4/Testcontainers test seeds tenant-specific statuses for inbound receipts, putaway tasks, outbound shipments, transfers, replenishment, stock counts and inventory adjustments. Each tenant's operational summary must return only its own status/count for all seven keys. This is query-result A/B evidence for the seven status aggregates, not a certification of every report filter.
+- **#469 — effective Spring MVC registry:** runtime test asserts all 21 inventory master-data mappings are registered and confirms the static item lookup mapping is present. This verifies route registration, not every route's service/query tenant predicate.
+- **#470 — stock-count same-tenant parent/child substitution:** pending MySQL CI; count B's line is submitted under count A's parent and must be rejected without result/audit writes.
+- **#472 — outbound same-tenant parent/child substitution:** pending MySQL CI; shipment B's line is submitted under shipment A's parent and must be rejected before reservation/allocation/audit writes.
+
+
+## 17. Transfer same-tenant allocation substitution — 2026-11-30
+
+A focused MySQL 8.4/Testcontainers test is being added for two stock transfers owned by the same tenant. An allocation belonging to transfer B is submitted to the dispatch command for transfer A. The service must reject the mismatched parent/child pair without changing transfer state, inventory balances, or ledger rows; the valid allocation for transfer A is then dispatched to prove the fixture's normal path remains usable.
+
+This supplements the existing foreign-tenant allocation dispatch test. Do not count it as completed evidence until its PR passes required checks and merges. P0.2 remains IN PROGRESS.
