@@ -1,15 +1,15 @@
 # Central Platform Product Adapter Contract
 
-**Status:** DOCUMENTED ONLY — target contract, not implemented
+**Status:** PROPOSED CROSS-PRODUCT CONTRACT — not approved as a final standard and not implemented
 **Date:** 2026-11-30
 
 ## 1. Purpose
 
-Define the narrow boundary between ZiroCraft Central Platform and independently deployable product data planes (POS, WMS, CMS and future products). This contract does not authorize endpoint implementation or production deployment.
+Propose a narrow boundary between ZiroCraft Central Platform and independently deployable product data planes (POS, WMS, CMS and future products). This document is a discussion baseline only; it is not an approved final standard, endpoint implementation authorization or production deployment authorization. WMS, POS and CMS must validate the proposal against their own source and operational requirements before adoption.
 
 ## 2. Ownership
 
-Central Platform owns global internal operators, the six canonical platform roles, platform permission governance, product registry, platform support-grant policy, subscription governance and global operator audit.
+Target ownership: Central Platform is expected to govern global internal operators, the six agreed platform role codes, product registry, platform-wide authorization policy, support-grant policy, subscription governance and global operator audit. The precise permission catalogue, role-to-permission matrix, operator identity lifecycle and support-grant federation remain open architecture decisions; do not treat this sentence as a finalized service contract.
 
 Each product owns customer users, tenants, memberships, product roles/permissions, product data, business workflows, product security enforcement and product audit.
 
@@ -17,7 +17,7 @@ Central Platform MUST NOT query or mutate product databases directly. Each produ
 
 ## 3. Authentication profile
 
-Interactive internal operator authentication uses Central Identity (target OIDC). Product adapter calls use service-to-service OAuth2 client credentials or an equivalently strong workload identity. The access token must be:
+Proposed authentication direction (pending joint security review): interactive internal operator authentication may use a Central Identity OIDC issuer; product adapter calls may use service-to-service OAuth2 client credentials or an equivalently strong workload identity. The exact grant type, token profile, issuer topology, claims, client registration, key ownership and revocation semantics are not yet approved. Any future access token is expected to be:
 - signed by a trusted Central Identity key;
 - issued by the configured trusted issuer;
 - audience-bound to exactly one product adapter;
@@ -56,9 +56,9 @@ No generic CRUD, SQL, arbitrary query, customer identity dump, inventory data, P
 
 ## 6. Support grant contract
 
-A support grant must be issued/approved by Central Platform and bound to one product, one tenant, one purpose, one or more explicit allowlisted scopes, a start time, expiry and revocation state. Require independent approval where policy mandates it and fresh MFA for sensitive access.
+Proposed support-grant principles (federation protocol not finalized): any future grant should be bound to one product, one tenant, one purpose, explicit allowlisted scopes, a start time, expiry and revocation state. Central issuance/approval, product-side verification, grant propagation, offline behavior, revocation latency, independent approval and MFA assurance still require joint architecture and threat-model review.
 
-The grant is authorization context, not an access token and not a substitute for product-local permission checks. The product adapter must verify the grant state/signature or call an authenticated grant-verification API under a bounded, revalidated policy. Every access is audited locally and correlated centrally.
+Working design principle: a grant is authorization context, not a substitute for product-local permission checks. Whether products verify a signed grant, call a grant-verification API, or use another protocol remains undecided. Each product must retain local enforcement and local audit regardless of the eventual federation mechanism.
 
 Default scopes are read-only. Mutation, customer identity, financial, inventory and operational data scopes require separate threat modelling, explicit approval, a dedicated local consumer and negative/positive integration tests. A support grant never authorizes direct database access.
 
@@ -99,4 +99,4 @@ Use transactional product-local audit and an outbox for central audit delivery. 
 
 ## 10. Current implementation status
 
-DOCUMENTED ONLY. This contract does not claim that Central Identity, Central Platform, OIDC issuer, service-to-service clients, adapter endpoints, support-grant federation, central audit ingestion or conformance suites exist.
+PROPOSED / NOT APPROVED / NOT IMPLEMENTED. Central Identity, Central Platform, OIDC issuer, service-to-service clients, adapter endpoints, support-grant federation, central audit ingestion and conformance suites do not exist as shared production capabilities in this repository. The permission catalogue, operator lifecycle and support-grant federation require explicit cross-product architecture decisions before this document can become normative.
