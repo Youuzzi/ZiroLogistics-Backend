@@ -166,9 +166,9 @@ class WmsInvitationAcceptanceMySqlIntegrationTest {
         new TransactionTemplate(transactionManager).execute(status -> tokenStorage.insert(
                 generated.digest(),
                 WmsIdentityActionTokenPurpose.EMAIL_VERIFICATION,
-                null,
-                tenant.getId(),
                 inviter.getId(),
+                null,
+                null,
                 email,
                 now.plusSeconds(86_400),
                 now));
@@ -195,9 +195,9 @@ class WmsInvitationAcceptanceMySqlIntegrationTest {
         new TransactionTemplate(transactionManager).execute(status -> tokenStorage.insert(
                 generated.digest(),
                 WmsIdentityActionTokenPurpose.PASSWORD_RESET,
-                null,
-                tenant.getId(),
                 inviter.getId(),
+                null,
+                null,
                 email,
                 now.plusSeconds(86_400),
                 now));
