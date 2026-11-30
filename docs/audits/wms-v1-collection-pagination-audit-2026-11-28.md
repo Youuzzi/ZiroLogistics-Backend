@@ -1,5 +1,7 @@
 # WMS v1 Collection Bounds and Pagination Audit
 
+> **Historical snapshot (2026-11-28).** Subsequent merged changes #395 and #401 add opt-in bounded pagination for warehouse/location collections and item master listing. The table below preserves the pre-change audit findings; current endpoint guidance is in the [WMS API v1 Reference](../api/wms-api-v1-reference.md) and [Stage 16 master tracker](../roadmap/stage16-master-roadmap-tracker.md).
+
 **Audit date:** 2026-11-28
 **Scope:** Source inspection of WMS HTTP collection routes and their application-service SQL. This is an implementation inventory, not a proposal to break the v1 response contract.
 

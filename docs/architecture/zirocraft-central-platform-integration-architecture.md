@@ -2,7 +2,7 @@
 
 **Status:** Architecture target and WMS source-backed compatibility assessment
 **Document date:** 2026-11-30
-**WMS source baseline:** `main` at `5b8e9a293e25a0480779a3629d46f58c2782f234`
+**WMS source baseline:** `main` at `56f98bdf9e42a54e34561b4a418bcb51cdedee2a` (latest merged WMS source change in the audited mainline; subsequent #439 is documentation-only)
 **Scope:** WMS repository only. POS, CMS, official website and other product repositories have not been audited by this document.
 
 ## 1. Executive architecture decision
@@ -28,7 +28,7 @@ Central Platform does not become a monolith and does not directly connect to pro
 Owns internal ZiroCraft operator authentication and global governance:
 
 - shared operator identity and authentication;
-- the canonical six-role catalogue and centrally governed permission policy;
+- the agreed six-role vocabulary and centrally governed permission policy;
 - product registration and product/tenant lifecycle coordination;
 - subscription, plan, invoice and payment governance;
 - support grant approvals/revocation;
@@ -55,9 +55,9 @@ The following distinctions are absolute:
 - CMS SaaS site/customer administration is not official website publishing administration.
 - Support grants never imply standing database access, unrestricted impersonation, or unrestricted customer-data access.
 
-## 3. Canonical internal Platform Roles
+## 3. Agreed internal Platform Role Vocabulary
 
-The following six codes are the shared internal catalogue. Products must not define independent meanings or product-specific variants of these codes.
+The following six codes and their intended internal governance boundaries are the agreed ZiroCraft Platform Role Vocabulary. This is an architecture/governance decision, not evidence that a shared canonical role-catalogue service is deployed. WMS currently contains transitional local role records; Central Identity and Central Platform services are not implemented. Products must not define independent meanings or product-specific variants of these codes.
 
 | Role | Governance responsibility | Explicit boundary |
 |---|---|---|
@@ -68,7 +68,7 @@ The following six codes are the shared internal catalogue. Products must not def
 | `PLATFORM_SECURITY_ADMIN` | Security policy, security operations and incident response | No default business-data access |
 | `PLATFORM_AUDITOR` | Read-only audit and compliance evidence | No mutation or support access by virtue of auditor role |
 
-A role code is not a permission. The canonical platform service owns role-to-permission mappings and delegation rules. Products must validate the issuer, audience, scope, token purpose and product-side resource policy; they must not interpret an untrusted role string as authorization.
+A role code is not a permission. In the target architecture, the canonical platform service will own role-to-permission mappings and delegation rules; that shared service and the complete six-role permission matrix are not implemented yet. Products must validate the issuer, audience, scope, token purpose and product-side resource policy; they must not interpret an untrusted role string as authorization.
 
 ## 4. Current WMS implementation assessment
 
@@ -188,7 +188,7 @@ Use durable outbox/retry for cross-service audit delivery; do not make a normal 
 
 1. **Inventory and freeze contracts:** finish Stage 16 WMS security hardening; inventory WMS platform tables, services, API routes, permissions, audit and tests. No identity migration yet.
 2. **Central Identity design:** define canonical operator identity, OIDC issuer, MFA/recovery, key management, lifecycle, revocation and audit contracts. Do not deploy until approved.
-3. **Central governance design:** define six canonical roles, permission catalogue, delegation, dual control, product registry and support-grant contracts. Review complete role-to-permission policy.
+3. **Central governance design:** operationalize the agreed six-role vocabulary with a reviewed permission catalogue, delegation rules, dual control, product registry and support-grant contracts. Review the complete role-to-permission policy.
 4. **Adapter-first compatibility:** build a WMS product management adapter while WMS retains its local database and business authorization. No direct database sharing.
 5. **Shadow/compatibility phase:** validate identity mapping and signed audience-specific tokens in non-production. Existing WMS platform auth remains authoritative until a cutover plan is approved.
 6. **Controlled operator migration:** reconcile operators, role assignments, credential/MFA enrollment, recovery, audit references and revocation. Require explicit approval, rollback and incident plan. Never auto-convert tenant users/owners to platform operators.
@@ -217,7 +217,7 @@ CI must run unit, integration (real supported DB), HTTP/security, contract, DAST
 
 ## 13. Documentation/source drift
 
-Known drift in existing WMS documents is tracked in the [source audit](../audits/wms-central-platform-source-audit-2026-11-30.md). In particular, older platform administration and authorization documents claim no production platform controllers and no support consumer. Those claims are stale after the controller and scoped metadata consumer were merged. This new architecture and source audit are the current consolidated baseline; legacy documents must be reconciled before they are used as implementation instructions.
+Known drift in existing WMS documents is tracked in the [source audit](../audits/wms-central-platform-source-audit-2026-11-30.md). The canonical platform administration, authentication and authorization references now describe the bounded production controller and the single metadata-only support consumer. Dated reviews that recorded the earlier absence of controllers/consumers are explicitly marked historical. This architecture and the source audit are the current consolidated baseline; remaining historical snapshots must retain their original evidence scope and must not be used as current implementation instructions.
 
 ## 14. Explicit non-goals for current WMS Stage 16
 

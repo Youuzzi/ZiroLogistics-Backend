@@ -1,7 +1,7 @@
 # Backend Improvement Roadmap
 
-**Status:** Prioritized backend security and operational backlog. Documentation PRs #367 and #368 are merged; frontend foundation may proceed with synthetic data behind replaceable adapters, while real-account and privileged integration remain gated by the acceptance criteria below.
-**Baseline:** `main` at `148177826c5eebd56b6134851e5d901809549448`.
+**Status:** Prioritized backend security and operational backlog. Stage 16 P0 security hardening remains active; frontend foundation may proceed independently with synthetic data behind replaceable adapters, while real-account and privileged integration remain gated by the acceptance criteria below.
+**Current source baseline:** `main` at `56f98bdf9e42a54e34561b4a418bcb51cdedee2a` (latest merged WMS source change); current main docs head: `025342b619b7bbfbd23dc6a16dc9f99a8d8e591b`.
 **Rule:** Resume backend work based on security risk and frontend integration dependency, not to complete a checklist for its own sake.
 
 ## Priority 0 — Required before real account provisioning or privileged integration
@@ -15,7 +15,7 @@
 - TOTP verification and transactional factor activation.
 - Purpose-bound step-up challenge and proof lifecycle.
 - Atomic one-time proof consumption in the same transaction as privileged mutations.
-- Recovery-code generation, digest storage, single-use consumption, and high-assurance recovery.
+- Recovery-code keyed-digest persistence and atomic single-use consumption are implemented and MySQL-tested (#433); recovery-code generation/display orchestration, recovery-use flow and high-assurance factor recovery remain open.
 - Tenant MFA HTTP/application contracts and MySQL concurrency/replay tests.
 
 **Acceptance:** No plaintext factor/recovery secrets persisted or logged; proofs are user/tenant/membership/credential-version/purpose-bound, short-lived, single-use, and transactionally consumed; platform MFA cannot satisfy tenant MFA.

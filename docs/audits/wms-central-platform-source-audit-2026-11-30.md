@@ -1,7 +1,7 @@
 # WMS Central Platform Source Audit
 
 **Audit date:** 2026-11-30
-**Source baseline:** `main` at `5b8e9a293e25a0480779a3629d46f58c2782f234`
+**Source baseline:** `main` at `56f98bdf9e42a54e34561b4a418bcb51cdedee2a` (latest merged WMS source change; #439 is documentation-only)
 **Repository:** `Youuzzi/ZiroLogistics-Backend`
 **Scope:** WMS repository source, migrations, properties, current architecture/security contracts and known tests. This is not a runtime deployment attestation. POS and CMS are not audited.
 
@@ -19,9 +19,9 @@ Important gaps: no Central Identity issuer/service; platform authentication orch
 |---|---|---|
 | Platform operator table/repository | IMPLEMENTED | V29 `platform_operators`; `PlatformOperatorRepository`; MySQL persistence integration test |
 | Separate platform roles/permissions/assignments | IMPLEMENTED | V29 `platform_roles`, `platform_permissions`, `platform_operator_roles`, `platform_role_permissions` |
-| Six canonical role codes present in WMS | IMPLEMENTED | V29 seeds all six codes; global cross-product canonical ownership remains DOCUMENTED ONLY |
+| Six agreed internal platform role codes present in WMS | IMPLEMENTED | V29 seeds all six codes; global cross-product canonical ownership remains DOCUMENTED ONLY |
 | Complete permission policy for six roles | PARTIAL | V29 permission catalogue and V33 initial PLATFORM_OWNER mapping; other five role mappings not established by reviewed seed |
-| Platform MFA/recovery schema | IMPLEMENTED | V29 has MFA credential, recovery-code and authentication-event tables |
+| Platform MFA/recovery schema | IMPLEMENTED | V29 has MFA credential, recovery-code and authentication-event tables; V35 adds the persisted TOTP replay watermark on platform operator credentials |
 | Platform MFA authentication lifecycle | PARTIAL | Credentials/token primitives exist; enrollment, TOTP confirmation, recovery, challenge, step-up and HTTP composition are incomplete |
 | Platform credential authentication | PARTIAL | `PlatformCredentialAuthenticationService` exists as use case; no confirmed production HTTP adapter or concrete login-throttle adapter |
 | Platform JWT issuance | PARTIAL | `PlatformJwtTokenService` issues short-lived access token when given recent MFA timestamp; service is conditional on platform JWT property |
@@ -58,7 +58,7 @@ V29 `V29__create_platform_control_plane_identity.sql` creates platform-specific 
 
 This is a WMS-local copy/instance today. It is not yet a shared central role catalogue across products. V33 seeds the reviewed initial permission mapping for `PLATFORM_OWNER`; do not infer equivalent complete permission mappings for the other five roles. Role names alone do not confer permission.
 
-V34 creates `platform_owner_bootstrap_state` and initializes it as `NOT_STARTED`. The migration explicitly does not create an operator, assign a role, expose an endpoint or store plaintext enrollment credentials. No bootstrap is performed by this audit.
+V34 creates `platform_owner_bootstrap_state` and initializes it as `NOT_STARTED`. The migration explicitly does not create an operator, assign a role, expose an endpoint or store plaintext enrollment credentials. V35 adds `last_accepted_time_step` to `platform_operator_mfa_credentials` with an enrollment consistency check; it is schema support for monotonic replay protection, not proof that a complete operator MFA enrollment/verification HTTP lifecycle exists. No bootstrap is performed by this audit.
 
 ### 3.2 Authentication and security
 
@@ -112,7 +112,7 @@ WMS has `platform_audit_events` and `platform_authentication_events` persistence
 | Warehouse data and workflows | WMS database / WMS services | WMS |
 | WMS product audit | WMS audit | WMS, with controlled central evidence export |
 | Global internal operator identity | WMS-local platform schema/use cases (transitional) | Central Identity |
-| Canonical six role catalogue and global role policy | WMS-local V29/V33 foundations (transitional) | Central Platform |
+| Agreed six-role vocabulary and global role policy | WMS-local V29/V33 foundations (transitional) | Central Platform |
 | Platform-wide tenant/product governance | Partial WMS platform services | Central Platform via product adapters |
 | Scoped WMS support data read | WMS metadata consumer | Central grant policy + WMS local adapter enforcement |
 | Global audit/incident oversight | Not implemented centrally | Central Platform, fed by product evidence |
@@ -123,11 +123,10 @@ Do not connect Central Platform to WMS MySQL. Extraction must preserve WMS tenan
 
 The following existing documents contain statements that are stale relative to the current source baseline:
 
-1. `docs/architecture/platform-administration-and-operations.md` states no platform HTTP controllers exist. The current source contains `PlatformControlPlaneController`.
-2. `docs/architecture/platform-authorization-contract.md` states no platform controllers and no support-grant consumer exist. Both statements are stale: a versioned controller and one metadata consumer are present.
-3. `docs/architecture/platform-administration-implementation-plan.md` contains earlier claims that no platform HTTP surface exists; it needs reconciliation to the current routes while preserving incomplete authentication/MFA/bootstrap gaps.
-4. `docs/audits/platform-control-plane-review-2026-11-27.md` predates the controller/read API work; it must be treated as a historical snapshot, not current status.
-5. Some older lane audits predate PRs #433 and #434; they must not be used as the latest recovery-code/platform read API evidence.
+1. `docs/architecture/platform-administration-and-operations.md` has been partially reconciled: it now identifies the production controller, bounded read routes and metadata-only support consumer, while remaining authentication/MFA/bootstrap gaps stay explicit.
+2. `docs/architecture/platform-authorization-contract.md` and `docs/architecture/platform-administration-implementation-plan.md` describe the bounded controller/read API and single metadata-only support consumer; keep them aligned as new routes or consumers merge, and do not infer broader support access.
+3. `docs/audits/platform-http-api-readiness-2026-11-28.md` and `docs/audits/platform-control-plane-review-2026-11-27.md` predate the controller/read API work and are explicitly marked historical snapshots, not current status.
+4. Older lane and security audits predate PRs #433 and #434; they are marked historical and must not be used as the latest recovery-code/platform read API evidence.
 
 This source audit and the main Central Platform integration architecture are the current consolidated documents. Reconcile older files in a separate documentation pass; do not silently delete historical audit snapshots.
 
@@ -148,7 +147,7 @@ These prove only the tested code paths. They do not prove production secrets are
 ## 7. Required next steps
 
 1. Keep WMS Stage 16 P0 security work as the active implementation priority.
-2. Reconcile stale platform architecture docs against this audit.
+2. Keep canonical platform architecture, authorization and implementation-plan documents synchronized with this audit; retain explicit historical labels on superseded snapshots.
 3. Review and approve the complete six-role permission matrix; no implicit permission inheritance.
 4. Complete platform authentication/MFA/recovery orchestration and login throttling before any bootstrap.
 5. Verify deployed platform and tenant signing keys are distinct without exposing secrets.

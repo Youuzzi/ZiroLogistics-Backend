@@ -1,5 +1,7 @@
 # Cross-Tenant Verification Evidence
 
+> **Historical evidence snapshot (2026-11-26).** This matrix predates later tenant-isolation tests and route audits. Treat the listed PR references and counts as historical evidence only; use the [Stage 16 master tracker](../roadmap/stage16-master-roadmap-tracker.md) and [current tenant-isolation baseline](../security/tenant-isolation-and-authorization.md) for current merged status.
+
 **Status: IN PROGRESS — evidence inventory, not a security certification.**  
 **Review date:** 2026-11-26  
 **Base commit at review:** `be1722e74b537c9ef02c4d192974d258754f4bd7`  

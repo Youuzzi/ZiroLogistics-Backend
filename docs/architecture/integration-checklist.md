@@ -5,7 +5,7 @@
 **Status:** Historical integration checklist; the original integration delivery and recorded Main CI gate completed.
 **Baseline:** `f1ae5a05b14bf77f90ee92b4390113f8c29f6187`
 **Runtime verification:** Java 21, Maven, disposable MySQL 8.4 Testcontainers.
-**Original schema baseline:** V1–V25 unchanged; additive V26 was applied and validated through fresh and upgrade Testcontainers paths. Current runtime migration history is V1–V32.
+**Original schema baseline:** V1–V25 unchanged; additive V26 was applied and validated through fresh and upgrade Testcontainers paths. Current runtime migration history is V1–V35.
 
 ## 1. Integration sequence
 

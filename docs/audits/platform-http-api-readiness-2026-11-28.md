@@ -1,5 +1,7 @@
 # Platform Control-Plane HTTP API Readiness
 
+> **Historical snapshot (2026-11-28).** At this review checkpoint no production platform controller existed. That finding was superseded by merged PRs #420 and #434, which introduced governance command routes and bounded operator/tenant read APIs. Use the [WMS Central Platform Source Audit](wms-central-platform-source-audit-2026-11-30.md) and [Platform HTTP API v1 Contract](../security/platform-http-api-v1-contract.md) for current implementation status.
+
 **Baseline:** `main` at `cd4026d7add5573c56faac89f9aa1059d9ba0e9c` (2026-11-28)
 **Status:** Source inventory; no platform HTTP API is declared complete by this review.
 

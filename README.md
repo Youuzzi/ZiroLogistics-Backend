@@ -2,9 +2,9 @@
 
 Tenant-aware Warehouse Management System (WMS) backend for the ZiroLogistics SaaS platform.
 
-The repository contains the Java/Spring Boot runtime, persistence and schema migrations, security and authorization foundations, automated tests, local Docker Compose environment, and engineering documentation.
+The repository contains the Java/Spring Boot runtime, persistence and schema migrations (V1–V35), security and authorization foundations, automated tests, local Docker Compose environment, and engineering documentation.
 
-> **Development status:** Active development. Recent mainline work includes tenant recovery-code persistence (#433), bounded platform inventory read APIs (#434), and a POS–WMS integration readiness architecture plan (#436, documentation only). The frontend foundation may proceed independently using synthetic data behind replaceable adapters while prioritized backend security and operational follow-up remains open. This repository is **not production-ready**. Several security orchestration, authorization-enforcement, tenant-isolation verification, operational, and release-readiness items remain open. A module or endpoint being present does not mean its complete business workflow or production controls are finished.
+> **Development status:** Active development. Recent mainline work includes tenant recovery-code persistence (#433), bounded platform operator/tenant inventory read APIs (#434), the POS–WMS integration readiness architecture plan (#436, documentation only), picking/packing tenant-assignee isolation tests (#437), Central Platform source/documentation reconciliation (#438), and Stage 16 tracker reconciliation (#439). The frontend foundation may proceed independently using synthetic data behind replaceable adapters while prioritized backend security and operational follow-up remains open. This repository is **not production-ready**. Several security orchestration, authorization-enforcement, tenant-isolation verification, operational, and release-readiness items remain open. A module or endpoint being present does not mean its complete business workflow or production controls are finished.
 
 ## Contents
 
@@ -28,13 +28,15 @@ ZiroLogistics WMS is being developed as a multi-tenant warehouse management back
 
 The backend also contains tenant identity and access-management capabilities, plus early platform control-plane foundations intended to support SaaS-level operator and tenant governance.
 
-The backend exposes a versioned HTTP API under:
+The tenant-facing WMS API is versioned under:
 
 ```text
 /api/wms/v1
 ```
 
-The API reference is maintained separately and describes its documented contract and known limitations: [WMS API v1 Reference](docs/api/wms-api-v1-reference.md).
+The WMS runtime also contains a separate, transitional internal Platform management API under `/api/platform/v1`. It is protected by a dedicated stateless Platform security chain and remains disabled by default through the platform JWT configuration. It is not a customer-facing WMS business API and is not a complete Central Platform service.
+
+The WMS tenant API reference is maintained separately and describes its documented contract and known limitations: [WMS API v1 Reference](docs/api/wms-api-v1-reference.md). Platform routes and implementation gaps are documented in the [Platform HTTP API v1 Contract](docs/security/platform-http-api-v1-contract.md) and [WMS Central Platform Source Audit](docs/audits/wms-central-platform-source-audit-2026-11-30.md).
 
 ## Implemented backend areas
 
@@ -58,7 +60,7 @@ The following areas have source-code modules in the current runtime:
 | Tenant identity and lifecycle | `identity`, `tenancy` | Users, memberships, invitations, identity actions, tenant profile and lifecycle services |
 | Tenant authorization | `authorization`, `governance` | Membership access, role management, permission policy, and governance policy resolution |
 | Authentication and security | `security` | Tenant JWT authentication, password encoding, throttling, CORS, and MFA foundations |
-| Platform control plane | `platform` | Platform operator identity, platform JWT/security, permission evaluation, tenant lifecycle access, and support-grant governance foundations |
+| Platform control plane | `platform` | Platform operator identity, separate JWT/security, persisted permission evaluation, bounded `/api/platform/v1` management/read routes, tenant lifecycle access, and scoped support-grant governance foundations |
 | Bootstrap | `bootstrap` | Controlled initial tenant and tenant-owner bootstrap |
 
 These are implementation areas, not a claim that every end-to-end workflow is complete. Check the relevant API and architecture documents before integrating a specific operation.
