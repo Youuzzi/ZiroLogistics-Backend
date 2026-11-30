@@ -2,7 +2,7 @@
 
 **Status:** Active verification plan; tenant isolation remains partially verified.
 **Original plan baseline:** `2b72fb4b7870e8312b643a2b5fb71321eab0ab45`.
-**Current source checkpoint reconciled:** `main` at `148177826c5eebd56b6134851e5d901809549448`.
+**Current source checkpoint reconciled:** `main` at `56f98bdf9e42a54e34561b4a418bcb51cdedee2a` (latest merged WMS source baseline as of 2026-11-30).
 **Related baseline:** `docs/security/tenant-isolation-and-authorization.md`.
 
 ## 1. Existing positive evidence
