@@ -124,3 +124,10 @@ These additions do not certify all identity lifecycle state transitions, all 21 
 - The MockMvc tests prove the static `GET /items/lookup` route is selected instead of the item-detail route, and that authenticated principal plus parent item public ID are forwarded to the lookup/lot service methods.
 - Evidence classification: **HTTP boundary verified** for these two route paths only. Application services are mocked in this focused test; it is not MySQL A/B evidence and does not certify all 21 inventory master-data mappings.
 - P0.2 remains IN PROGRESS. Remaining work includes the effective Spring mapping registry, other inventory mappings and nested/bulk parent-child cases, seven-workflow reporting MySQL A/B coverage, and async worker/command-runner tenant identity.
+
+
+## 14. Stock-count same-tenant parent/child substitution — 2026-11-30
+
+A new MySQL 8.4/Testcontainers scenario is being added for a case that is distinct from foreign-tenant ID rejection: tenant A owns two active stock counts on separate locations, and a line belonging to count B is submitted together with count A's parent public ID. The service must reject the mismatched parent-child pair and persist no count result or audit event. This verifies that tenant equality alone is not sufficient; the child must also belong to the exact parent supplied by the command.
+
+Do not count this evidence until the test PR passes Backend CI, CodeQL, dependency scanning and authenticated DAST and is merged. P0.2 remains IN PROGRESS; other bulk and parent-child references remain open.
