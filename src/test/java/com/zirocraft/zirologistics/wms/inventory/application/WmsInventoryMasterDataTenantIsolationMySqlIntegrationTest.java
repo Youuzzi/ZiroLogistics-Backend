@@ -155,6 +155,43 @@ class WmsInventoryMasterDataTenantIsolationMySqlIntegrationTest {
                 .allMatch(row -> ((String) row.get("sku")).startsWith("B-ITEM-")));
     }
 
+
+    @Test
+    void foreignTenantItemIdentifierLookupAndNestedCollectionsAreNotDisclosed() {
+        Fixture tenantA = fixture("LOOKA");
+        Fixture tenantB = fixture("LOOKB");
+
+        String itemB = item(tenantB, "FOREIGN-LOOKUP", null);
+        String barcodeB = "FOREIGN-BAR-" + UUID.randomUUID();
+        String identifierB = (String) service.addIdentifier(tenantB.principal(), itemB,
+                new WmsInventoryMasterDataService.IdentifierCommand("BARCODE", barcodeB, true))
+                .get("public_id");
+        String lotB = (String) service.createLot(tenantB.principal(), itemB,
+                new WmsInventoryMasterDataService.LotCommand(
+                        "FOREIGN-LOT-" + UUID.randomUUID(), null, null, null, null, null))
+                .get("public_id");
+        service.addUomConversion(tenantB.principal(), itemB,
+                new WmsInventoryMasterDataService.UomConversionCommand(
+                        "EA", "CASE", new BigDecimal("12.00000000")));
+
+        assertThrows(WmsResourceNotFoundException.class, () -> service.lookupItemByIdentifier(
+                tenantA.principal(), "BARCODE", barcodeB));
+        assertThrows(WmsResourceNotFoundException.class,
+                () -> service.listLots(tenantA.principal(), itemB, null));
+        assertThrows(WmsResourceNotFoundException.class,
+                () -> service.listUomConversions(tenantA.principal(), itemB));
+
+        assertEquals(1, count("""
+                SELECT COUNT(*) FROM items WHERE tenant_id = ? AND public_id = ?
+                """, tenantB.tenantId(), itemB));
+        assertEquals(1, count("""
+                SELECT COUNT(*) FROM item_identifiers WHERE tenant_id = ? AND public_id = ?
+                """, tenantB.tenantId(), identifierB));
+        assertEquals(1, count("""
+                SELECT COUNT(*) FROM inventory_lots WHERE tenant_id = ? AND public_id = ?
+                """, tenantB.tenantId(), lotB));
+    }
+
     private String category(Fixture fixture, String code) {
         return (String) service.createCategory(fixture.principal(),
                 new WmsInventoryMasterDataService.CategoryCommand(
