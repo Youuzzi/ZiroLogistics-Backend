@@ -407,6 +407,102 @@ class WmsOutboundShipmentMySqlIntegrationTest {
     }
 
     @Test
+    void packingRejectsForeignTenantSerialInPickedLineWithoutCreatingPackageEvidence() {
+        Fixture ownTenant = fixture("SERIAL");
+        String ownSerialNumber = "PACK-OWN-" + UUID.randomUUID();
+        receive(ownTenant, "1.0000", List.of(ownSerialNumber));
+        String ownSerialId = jdbc.queryForObject("""
+                SELECT public_id FROM inventory_serials
+                WHERE tenant_id = ? AND serial_number = ?
+                """, String.class, ownTenant.tenantId(), ownSerialNumber);
+
+        Fixture foreignTenant = fixture("SERIAL");
+        String foreignSerialNumber = "PACK-FOREIGN-" + UUID.randomUUID();
+        receive(foreignTenant, "1.0000", List.of(foreignSerialNumber));
+        String foreignSerialId = jdbc.queryForObject("""
+                SELECT public_id FROM inventory_serials
+                WHERE tenant_id = ? AND serial_number = ?
+                """, String.class, foreignTenant.tenantId(), foreignSerialNumber);
+
+        String shipmentId = createShipment(ownTenant);
+        String shipmentLineId = addLine(ownTenant, shipmentId, "1.0000");
+        shipmentService.allocate(ownTenant.principal(), shipmentId, shipmentLineId,
+                new WmsOutboundShipmentService.AllocationCommand(List.of(
+                        new WmsOutboundShipmentService.AllocationLine(
+                                ownTenant.receivingLocationPublicId(), null, BigDecimal.ONE, List.of(ownSerialId)))));
+        shipmentService.release(ownTenant.principal(), shipmentId);
+
+        String taskId = (String) pickingService.create(ownTenant.principal(),
+                new WmsPickingManagementService.CreatePickingCommand(shipmentId,
+                        "PICK-PACK-FOREIGN-" + UUID.randomUUID().toString().substring(0, 8), "NORMAL", null))
+                .get("public_id");
+        pickingService.assign(ownTenant.principal(), taskId,
+                new WmsPickingManagementService.AssignPickingCommand(ownTenant.membershipPublicId()));
+        pickingService.start(ownTenant.principal(), taskId);
+
+        String staging = UUID.randomUUID().toString();
+        long warehouseId = jdbc.queryForObject(
+                "SELECT id FROM warehouses WHERE tenant_id = ? AND public_id = ?",
+                Long.class, ownTenant.tenantId(), ownTenant.warehousePublicId());
+        jdbc.update("""
+                INSERT INTO warehouse_locations(public_id, tenant_id, warehouse_id, location_code,
+                  location_name, location_type, status)
+                VALUES (?, ?, ?, ?, 'Packing Test Staging', 'STAGING', 'ACTIVE')
+                """, staging, ownTenant.tenantId(), warehouseId,
+                "STG-" + UUID.randomUUID().toString().substring(0, 8));
+        pickingService.confirm(ownTenant.principal(), taskId, 1,
+                new WmsPickingManagementService.ConfirmPickingCommand(
+                        UUID.randomUUID(), BigDecimal.ONE, staging, List.of(ownSerialId), null));
+
+        String sessionId = (String) packingService.create(ownTenant.principal(),
+                new WmsPackingManagementService.CreateSessionCommand(shipmentId,
+                        "PACK-FOREIGN-" + UUID.randomUUID().toString().substring(0, 8), null))
+                .get("public_id");
+        packingService.ready(ownTenant.principal(), sessionId);
+        packingService.assign(ownTenant.principal(), sessionId,
+                new WmsPackingManagementService.AssignSessionCommand(ownTenant.membershipPublicId()));
+        packingService.start(ownTenant.principal(), sessionId);
+        String packageId = (String) packingService.createPackage(ownTenant.principal(), sessionId,
+                new WmsPackingManagementService.CreatePackageCommand(
+                        "BOX-FOREIGN-" + UUID.randomUUID().toString().substring(0, 8),
+                        "CARTON", null, null, null, null, null)).get("public_id");
+
+        int packageLinesBefore = count("SELECT COUNT(*) FROM packing_package_lines WHERE tenant_id = ?",
+                ownTenant.tenantId());
+        int packageSerialsBefore = count("SELECT COUNT(*) FROM packing_package_serials WHERE tenant_id = ?",
+                ownTenant.tenantId());
+        int confirmationsBefore = count("SELECT COUNT(*) FROM packing_confirmations WHERE tenant_id = ?",
+                ownTenant.tenantId());
+        int auditBefore = count("SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id = ?",
+                ownTenant.tenantId());
+
+        assertThrows(IllegalArgumentException.class, () -> packingService.addLine(
+                ownTenant.principal(), sessionId, packageId,
+                new WmsPackingManagementService.AddPackageLineCommand(
+                        UUID.randomUUID(), 1, BigDecimal.ONE, List.of(foreignSerialId),
+                        "Foreign tenant serial probe")));
+
+        assertEquals(packageLinesBefore, count(
+                "SELECT COUNT(*) FROM packing_package_lines WHERE tenant_id = ?", ownTenant.tenantId()));
+        assertEquals(packageSerialsBefore, count(
+                "SELECT COUNT(*) FROM packing_package_serials WHERE tenant_id = ?", ownTenant.tenantId()));
+        assertEquals(confirmationsBefore, count(
+                "SELECT COUNT(*) FROM packing_confirmations WHERE tenant_id = ?", ownTenant.tenantId()));
+        assertEquals(auditBefore, count(
+                "SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id = ?", ownTenant.tenantId()));
+        assertEquals(1, count("SELECT COUNT(*) FROM inventory_serials WHERE tenant_id = ? AND public_id = ?",
+                foreignTenant.tenantId(), foreignSerialId));
+
+        packingService.addLine(ownTenant.principal(), sessionId, packageId,
+                new WmsPackingManagementService.AddPackageLineCommand(
+                        UUID.randomUUID(), 1, BigDecimal.ONE, List.of(ownSerialId), null));
+        assertEquals(packageLinesBefore + 1, count(
+                "SELECT COUNT(*) FROM packing_package_lines WHERE tenant_id = ?", ownTenant.tenantId()));
+        assertEquals(packageSerialsBefore + 1, count(
+                "SELECT COUNT(*) FROM packing_package_serials WHERE tenant_id = ?", ownTenant.tenantId()));
+    }
+
+    @Test
     void packingSessionDetailIsTenantScopedInMySql() {
         String shipmentId = createShipment(fixture);
         String lineId = addLine(fixture, shipmentId, "5.0000");
