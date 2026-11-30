@@ -90,7 +90,7 @@ Avoid self-service elevation. An operator must not grant themselves a higher-ris
 
 ## 5. Platform roles and permission model
 
-Platform authorization is a separate least-privilege catalogue. Role names below are proposed starting roles; the permission catalogue and exact grants must be reviewed before implementation.
+The six role codes below are the agreed internal Platform Role Vocabulary. The permission catalogue, complete role-to-permission matrix, delegation policy and custom-role policy remain open decisions; role names do not imply grants.
 
 | Role | Intended responsibility | Explicit exclusions |
 |---|---|---|
