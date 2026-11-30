@@ -46,9 +46,9 @@ PR #410 adds MySQL 8.4/Testcontainers A/B coverage for inventory master data aft
 
 This closes a previously missing MySQL A/B test slice; it does not prove every mapping, query, or concurrent race is covered.
 
-## 4. HTTP evidence update (PR #463 — pending Backend CI rerun)
+## 4. HTTP evidence update (PR #463 — merged)
 
-The focused MockMvc addition exercises authenticated `GET /items/lookup` and nested `GET /items/{itemPublicId}/lots`. It asserts static lookup route resolution, authenticated principal forwarding, and parent item public ID forwarding to the service. It does not cover the remaining 19 declared mappings or prove MySQL tenant A/B behavior. Treat this as pending until all required checks, including Backend CI, pass and the PR merges.
+The focused MockMvc addition exercises authenticated `GET /items/lookup` and nested `GET /items/{itemPublicId}/lots`. It asserts static lookup route resolution, authenticated principal forwarding, and parent item public ID forwarding to the service. It does not cover the remaining 19 declared mappings or prove MySQL tenant A/B behavior. Backend CI (including full regression and runtime packaging), CodeQL and authenticated WMS API DAST passed after the cancelled CI job was rerun; the PR then merged. This is focused HTTP/security-chain evidence only.
 
 ## 5. Remaining verification gates
 
