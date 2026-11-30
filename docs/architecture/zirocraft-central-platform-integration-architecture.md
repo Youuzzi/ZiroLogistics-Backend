@@ -55,9 +55,9 @@ The following distinctions are absolute:
 - CMS SaaS site/customer administration is not official website publishing administration.
 - Support grants never imply standing database access, unrestricted impersonation, or unrestricted customer-data access.
 
-## 3. Canonical internal Platform Roles
+## 3. Agreed internal Platform Role Vocabulary
 
-The following six codes are the shared internal catalogue. Products must not define independent meanings or product-specific variants of these codes.
+The following six codes and their intended internal governance boundaries are the agreed ZiroCraft Platform Role Vocabulary. This is an architecture/governance decision, not evidence that a shared canonical role-catalogue service is deployed. WMS currently contains transitional local role records; Central Identity and Central Platform services are not implemented. Products must not define independent meanings or product-specific variants of these codes.
 
 | Role | Governance responsibility | Explicit boundary |
 |---|---|---|
@@ -68,7 +68,7 @@ The following six codes are the shared internal catalogue. Products must not def
 | `PLATFORM_SECURITY_ADMIN` | Security policy, security operations and incident response | No default business-data access |
 | `PLATFORM_AUDITOR` | Read-only audit and compliance evidence | No mutation or support access by virtue of auditor role |
 
-A role code is not a permission. The canonical platform service owns role-to-permission mappings and delegation rules. Products must validate the issuer, audience, scope, token purpose and product-side resource policy; they must not interpret an untrusted role string as authorization.
+A role code is not a permission. In the target architecture, the canonical platform service will own role-to-permission mappings and delegation rules; that shared service and the complete six-role permission matrix are not implemented yet. Products must validate the issuer, audience, scope, token purpose and product-side resource policy; they must not interpret an untrusted role string as authorization.
 
 ## 4. Current WMS implementation assessment
 
