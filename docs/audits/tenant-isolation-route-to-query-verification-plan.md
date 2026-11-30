@@ -108,3 +108,11 @@ Existing shipment allocation evidence in `WmsOutboundShipmentMySqlIntegrationTes
 7. Async worker and command-runner tenant identity and failure behavior.
 
 Do not mark P0.2 complete until the full route-to-query, runtime HTTP, nested/bulk, worker and evidence exit criteria are met.
+
+## 12. Identity and inventory HTTP evidence — 2026-11-30
+
+- **#464 — invitation acceptance HTTP boundary:** MockMvc exercises public new-user acceptance through the configured WMS security chain, existing-account acceptance with an authenticated principal, and blank-token HTTP validation. The existing-account service receives the authenticated user's public ID rather than a caller-supplied identity. This is HTTP/security-chain evidence with a mocked application service; token purpose and persistence semantics remain covered by separate MySQL tests.
+- **#465 — inactive identity lifecycle:** MySQL 8.4/Testcontainers tests reject existing-account acceptance when the target tenant membership is SUSPENDED or REMOVED, and reject acceptance by a SUSPENDED global user. Rejected invitation tokens remain unconsumed and membership state is unchanged / not created. This supplements existing suspended-tenant and token-purpose tests.
+- **#463 — inventory HTTP routing:** Adds authenticated MockMvc checks for static `/items/lookup` route resolution and nested item-lot forwarding of the authenticated principal and parent item public ID. Do not count it as merged evidence until Backend CI completes successfully; CodeQL and authenticated DAST alone are insufficient.
+
+These additions do not certify all identity lifecycle state transitions, all 21 inventory mappings, or the full runtime Spring mapping registry.
