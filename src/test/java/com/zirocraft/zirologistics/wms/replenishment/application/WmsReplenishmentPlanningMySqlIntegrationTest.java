@@ -367,6 +367,76 @@ class WmsReplenishmentPlanningMySqlIntegrationTest {
 
 
     @Test
+    void serialConfirmationRejectsForeignTenantSerialWithoutAnySideEffect() {
+        Fixture own = fixture("SERIAL");
+        Fixture foreign = fixture("SERIAL");
+        String ownSerialNumber = "RPL-OWN-" + UUID.randomUUID();
+        String foreignSerialNumber = "RPL-FOREIGN-" + UUID.randomUUID();
+
+        for (Fixture target : List.of(own, foreign)) {
+            String serialNumber = target == own ? ownSerialNumber : foreignSerialNumber;
+            postingService.post(target.principal(), new WmsInventoryPostingService.PostingCommand(
+                    UUID.randomUUID(), "RECEIPT",
+                    List.of(new WmsInventoryPostingService.PostingLeg(
+                            target.warehousePublicId(), target.sourceLocationPublicId(),
+                            target.itemPublicId(), null, null, serialNumber,
+                            "AVAILABLE", BigDecimal.ONE)),
+                    "Tenant isolation replenishment serial fixture"));
+        }
+        String ownSerialId = jdbc.queryForObject("""
+                SELECT public_id FROM inventory_serials WHERE tenant_id=? AND serial_number=?
+                """, String.class, own.tenantId(), ownSerialNumber);
+        String foreignSerialId = jdbc.queryForObject("""
+                SELECT public_id FROM inventory_serials WHERE tenant_id=? AND serial_number=?
+                """, String.class, foreign.tenantId(), foreignSerialNumber);
+
+        String ruleId = createRule(own, "MIN_MAX", "0.0000", "1.0000", null);
+        Map<String, Object> task = service.plan(own.principal(), ruleId, null);
+        String taskId = (String) task.get("public_id");
+        taskService.release(own.principal(), taskId, 0L);
+        taskService.assign(own.principal(), taskId, 1L, own.principal().membershipPublicId());
+        taskService.start(own.principal(), taskId, 2L);
+
+        int ledgerBefore = count("SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id=?", own.tenantId());
+        int confirmationsBefore = count(
+                "SELECT COUNT(*) FROM replenishment_confirmations WHERE tenant_id=?", own.tenantId());
+        int confirmationSerialsBefore = count(
+                "SELECT COUNT(*) FROM replenishment_confirmation_serials WHERE tenant_id=?", own.tenantId());
+        int auditBefore = count("SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id=?", own.tenantId());
+
+        assertThrows(com.zirocraft.zirologistics.wms.application.WmsResourceNotFoundException.class,
+                () -> taskService.confirm(own.principal(), taskId,
+                        new WmsReplenishmentTaskService.ConfirmCommand(
+                                UUID.randomUUID(), 1, BigDecimal.ONE, List.of(foreignSerialId),
+                                "Reject foreign tenant serial")));
+
+        assertEquals(ledgerBefore,
+                count("SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id=?", own.tenantId()));
+        assertEquals(confirmationsBefore,
+                count("SELECT COUNT(*) FROM replenishment_confirmations WHERE tenant_id=?", own.tenantId()));
+        assertEquals(confirmationSerialsBefore,
+                count("SELECT COUNT(*) FROM replenishment_confirmation_serials WHERE tenant_id=?", own.tenantId()));
+        assertEquals(auditBefore,
+                count("SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id=?", own.tenantId()));
+        assertEquals("IN_PROGRESS", taskService.get(own.principal(), taskId).get("status"));
+        assertEquals(own.sourceLocationId(), jdbc.queryForObject("""
+                SELECT current_location_id FROM inventory_serials WHERE tenant_id=? AND public_id=?
+                """, Long.class, own.tenantId(), ownSerialId));
+        assertEquals(foreign.sourceLocationId(), jdbc.queryForObject("""
+                SELECT current_location_id FROM inventory_serials WHERE tenant_id=? AND public_id=?
+                """, Long.class, foreign.tenantId(), foreignSerialId));
+
+        task = taskService.confirm(own.principal(), taskId,
+                new WmsReplenishmentTaskService.ConfirmCommand(
+                        UUID.randomUUID(), 1, BigDecimal.ONE, List.of(ownSerialId),
+                        "Move owned serial after rejected foreign identity"));
+        assertEquals("COMPLETED", task.get("status"));
+        assertEquals(own.destinationLocationId(), jdbc.queryForObject("""
+                SELECT current_location_id FROM inventory_serials WHERE tenant_id=? AND public_id=?
+                """, Long.class, own.tenantId(), ownSerialId));
+    }
+
+    @Test
     void genericTransferCannotCrossWarehouseBoundary() {
         receive(fixture, fixture.sourceLocationPublicId(), "2.0000");
         String otherWarehousePublicId = uuid();
