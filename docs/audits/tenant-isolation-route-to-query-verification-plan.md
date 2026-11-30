@@ -138,3 +138,11 @@ Do not count this evidence until the test PR passes Backend CI, CodeQL, dependen
 A focused MySQL 8.4/Testcontainers test is also being added for two outbound shipments owned by the same tenant. A line belonging to shipment B is submitted to the allocation command for shipment A. The service must reject the parent/child mismatch before reservation, allocation-row creation, shipment transition, or audit mutation.
 
 This complements (but does not replace) the existing foreign-tenant nested-line and mixed-tenant serial-allocation tests. Do not count this as completed evidence until its PR passes required checks and merges. P0.2 remains IN PROGRESS.
+
+
+## 16. Reporting and runtime route evidence merged — 2026-11-30
+
+- **#467 — seven-workflow reporting A/B:** MySQL 8.4/Testcontainers test seeds tenant-specific statuses for inbound receipts, putaway tasks, outbound shipments, transfers, replenishment, stock counts and inventory adjustments. Each tenant's operational summary must return only its own status/count for all seven keys. This is query-result A/B evidence for the seven status aggregates, not a certification of every report filter.
+- **#469 — effective Spring MVC registry:** runtime test asserts all 21 inventory master-data mappings are registered and confirms the static item lookup mapping is present. This verifies route registration, not every route's service/query tenant predicate.
+- **#470 — stock-count same-tenant parent/child substitution:** pending MySQL CI; count B's line is submitted under count A's parent and must be rejected without result/audit writes.
+- **#472 — outbound same-tenant parent/child substitution:** pending MySQL CI; shipment B's line is submitted under shipment A's parent and must be rejected before reservation/allocation/audit writes.
