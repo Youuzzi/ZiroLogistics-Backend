@@ -1,8 +1,8 @@
 # Backend Maintenance Handoff — 2026-11-27
 
-**Repository:** `Youuzzi/ZiroLogistics-Backend`  
-**Checkpoint branch:** `main`  
-**Current main checkpoint:** `025342b619b7bbfbd23dc6a16dc9f99a8d8e591b` (latest documentation commit); latest merged WMS source baseline: `56f98bdf9e42a54e34561b4a418bcb51cdedee2a`.  
+**Repository:** `Youuzzi/ZiroLogistics-Backend`
+**Checkpoint branch:** `main`
+**Current main checkpoint:** `025342b619b7bbfbd23dc6a16dc9f99a8d8e591b` (latest documentation commit); latest merged WMS source baseline: `56f98bdf9e42a54e34561b4a418bcb51cdedee2a`.
 **Status:** Documentation refresh (#367) and filename/content standardization (#368) are merged. This handoff is the current backend checkpoint and resume guide. Frontend foundation may proceed with synthetic data behind replaceable adapters; real-account and privileged integration remain gated by the security work below. This is not a declaration of security or production readiness.
 
 ## 1. What was completed immediately before the handoff
