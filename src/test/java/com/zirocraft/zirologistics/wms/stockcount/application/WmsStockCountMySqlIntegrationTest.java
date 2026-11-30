@@ -1681,6 +1681,70 @@ class WmsStockCountMySqlIntegrationTest {
     }
 
     @Test
+    void inventoryAdjustmentAllocationCannotBeReparentedToAnotherSameTenantAdjustmentLine() {
+        receive(fixture, "5.0000");
+        Map<String, Object> first = adjustmentService.createManual(fixture.principal(),
+                new WmsInventoryAdjustmentService.CreateManualCommand(
+                        "ADJ-PARENT-A-" + UUID.randomUUID().toString().substring(0, 8),
+                        "CORRECTION", "RECONCILE", "First parent integrity fixture", null,
+                        List.of(new WmsInventoryAdjustmentService.ManualAllocationCommand(
+                                fixture.warehousePublicId(), fixture.locationPublicId(), fixture.itemPublicId(),
+                                null, "AVAILABLE", new BigDecimal("6.0000")))));
+        Map<String, Object> second = adjustmentService.createManual(fixture.principal(),
+                new WmsInventoryAdjustmentService.CreateManualCommand(
+                        "ADJ-PARENT-B-" + UUID.randomUUID().toString().substring(0, 8),
+                        "CORRECTION", "RECONCILE", "Second parent integrity fixture", null,
+                        List.of(new WmsInventoryAdjustmentService.ManualAllocationCommand(
+                                fixture.warehousePublicId(), fixture.locationPublicId(), fixture.itemPublicId(),
+                                null, "AVAILABLE", new BigDecimal("7.0000")))));
+        String firstId = (String) first.get("publicId");
+        String secondId = (String) second.get("publicId");
+
+        long firstLineId = jdbc.queryForObject("""
+                SELECT l.id FROM inventory_adjustment_lines l
+                JOIN inventory_adjustments a ON a.id=l.inventory_adjustment_id AND a.tenant_id=l.tenant_id
+                WHERE a.tenant_id=? AND a.public_id=?
+                """, Long.class, fixture.tenantId(), firstId);
+        long secondLineId = jdbc.queryForObject("""
+                SELECT l.id FROM inventory_adjustment_lines l
+                JOIN inventory_adjustments a ON a.id=l.inventory_adjustment_id AND a.tenant_id=l.tenant_id
+                WHERE a.tenant_id=? AND a.public_id=?
+                """, Long.class, fixture.tenantId(), secondId);
+        long allocationId = jdbc.queryForObject("""
+                SELECT al.id FROM inventory_adjustment_allocations al
+                JOIN inventory_adjustment_lines l
+                  ON l.id=al.inventory_adjustment_line_id AND l.tenant_id=al.tenant_id
+                WHERE al.tenant_id=? AND l.id=?
+                """, Long.class, fixture.tenantId(), firstLineId);
+        assertNotEquals(firstLineId, secondLineId);
+
+        BigDecimal onHandBefore = onHand(fixture);
+        long ledgerBefore = count("SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id=?", fixture.tenantId());
+        long auditBefore = count("SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id=?", fixture.tenantId());
+
+        assertThrows(org.springframework.dao.DataIntegrityViolationException.class,
+                () -> jdbc.update("""
+                        UPDATE inventory_adjustment_allocations
+                        SET inventory_adjustment_line_id=?
+                        WHERE tenant_id=? AND id=?
+                        """, secondLineId, fixture.tenantId(), allocationId));
+
+        assertEquals(firstLineId, jdbc.queryForObject("""
+                SELECT inventory_adjustment_line_id FROM inventory_adjustment_allocations
+                WHERE tenant_id=? AND id=?
+                """, Long.class, fixture.tenantId(), allocationId));
+        assertEquals("DRAFT", jdbc.queryForObject("""
+                SELECT status FROM inventory_adjustments WHERE tenant_id=? AND public_id=?
+                """, String.class, fixture.tenantId(), firstId));
+        assertEquals("DRAFT", jdbc.queryForObject("""
+                SELECT status FROM inventory_adjustments WHERE tenant_id=? AND public_id=?
+                """, String.class, fixture.tenantId(), secondId));
+        assertEquals(onHandBefore, onHand(fixture));
+        assertEquals(ledgerBefore, count("SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id=?", fixture.tenantId()));
+        assertEquals(auditBefore, count("SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id=?", fixture.tenantId()));
+    }
+
+    @Test
     void tenantCannotRecordAResultAgainstAnotherTenantsCountLine() {
         receive(fixture, "1.0000");
         String ownCountId = createAndPlan(fixture);
