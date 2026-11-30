@@ -7,6 +7,10 @@ import com.zirocraft.zirologistics.wms.platform.tenancy.application.PlatformTena
 import com.zirocraft.zirologistics.wms.tenancy.application.WmsTenantLifecycleRejectedException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import jakarta.validation.ConstraintViolationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.context.annotation.Profile;
@@ -25,7 +29,7 @@ import java.util.UUID;
 public class PlatformControlPlaneExceptionHandler {
 
     @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<ApiError> invalidRequest(IllegalArgumentException failure) {
+    public ResponseEntity<ApiError> invalidRequest(Exception failure) {
         return response(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "The request is invalid.");
     }
 
@@ -42,10 +46,24 @@ public class PlatformControlPlaneExceptionHandler {
     @ExceptionHandler({
             HttpMessageNotReadableException.class,
             MethodArgumentNotValidException.class,
+            ConstraintViolationException.class,
+            MethodArgumentTypeMismatchException.class,
             MissingServletRequestParameterException.class
     })
     public ResponseEntity<ApiError> malformedHttpRequest(Exception failure) {
         return response(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "The request is invalid.");
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ApiError> unsupportedMediaType(HttpMediaTypeNotSupportedException failure) {
+        return response(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "UNSUPPORTED_MEDIA_TYPE",
+                "The request content type is not supported.");
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ApiError> methodNotAllowed(HttpRequestMethodNotSupportedException failure) {
+        return response(HttpStatus.METHOD_NOT_ALLOWED, "METHOD_NOT_ALLOWED",
+                "The request method is not supported for this resource.");
     }
 
     @ExceptionHandler({
@@ -65,6 +83,12 @@ public class PlatformControlPlaneExceptionHandler {
     @ExceptionHandler(DataAccessException.class)
     public ResponseEntity<ApiError> persistenceFailure(DataAccessException failure) {
         return response(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "The request could not be completed.");
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ApiError> internalError(Exception ignored) {
+        return response(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR",
+                "The request could not be completed.");
     }
 
     private static ResponseEntity<ApiError> response(HttpStatus status, String code, String message) {
