@@ -1110,6 +1110,43 @@ class WmsOutboundShipmentMySqlIntegrationTest {
     }
 
     @Test
+    void transferDispatchRejectsForeignTenantAllocationWithoutStockOrLedgerSideEffects() {
+        Destination ownDestination = destination(fixture);
+        String ownTransfer = createTransfer(fixture, ownDestination, "5.0000", List.of());
+        Fixture foreign = fixture("NONE");
+        Destination foreignDestination = destination(foreign);
+        String foreignTransfer = createTransfer(foreign, foreignDestination, "5.0000", List.of());
+
+        transferService.release(fixture.principal(), ownTransfer, UUID.randomUUID());
+        String foreignAllocation = allocationPublicId(foreign, foreignTransfer);
+        int ledgerBefore = count("SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id=?", fixture.tenantId());
+        BigDecimal onHandBefore = onHand(fixture);
+
+        assertThrows(com.zirocraft.zirologistics.wms.application.WmsResourceNotFoundException.class,
+                () -> transferService.dispatch(fixture.principal(), ownTransfer,
+                        new WmsInterWarehouseTransferService.DispatchCommand(
+                                UUID.randomUUID(),
+                                List.of(new WmsInterWarehouseTransferService.DispatchAllocation(
+                                        foreignAllocation, BigDecimal.ONE, List.of())),
+                                null)));
+
+        assertEquals("RELEASED", transferStatus(fixture, ownTransfer));
+        assertEquals(onHandBefore, onHand(fixture));
+        assertEquals(ledgerBefore,
+                count("SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id=?", fixture.tenantId()));
+        assertEquals("DRAFT", transferStatus(foreign, foreignTransfer));
+
+        transferService.dispatch(fixture.principal(), ownTransfer,
+                new WmsInterWarehouseTransferService.DispatchCommand(
+                        UUID.randomUUID(),
+                        List.of(new WmsInterWarehouseTransferService.DispatchAllocation(
+                                allocationPublicId(fixture, ownTransfer), BigDecimal.ONE, List.of())),
+                        null));
+        assertEquals("IN_TRANSIT", transferStatus(fixture, ownTransfer));
+        assertEquals(onHandBefore.subtract(BigDecimal.ONE), onHand(fixture));
+    }
+
+    @Test
     void interWarehouseTransfersAreIsolatedAcrossTenantsForReadAndCreation() {
         Destination destination = destination(fixture);
         String transferId = createTransfer(fixture, destination, "5.0000", List.of());
