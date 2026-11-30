@@ -51,6 +51,7 @@ The documentation branch updates the following groups:
 |---|---|
 | Tenant MFA | Persistence foundations including recovery-code storage exist; end-to-end enrollment, recovery orchestration, step-up orchestration, HTTP integration and privileged-service proof consumption remain incomplete. MFA stays disabled by default. |
 | Tenant isolation | Selected MySQL A/B and HTTP/service tests exist, including #437; complete route-to-query, nested/bulk, worker, concurrency and all-route negative coverage remain open. **PARTIALLY VERIFIED.** |
+| Platform role vocabulary | The six internal role codes and intended boundaries are agreed; the global canonical catalogue service and complete six-role permission matrix are not implemented. |
 | Platform management API | Bounded read and governance routes exist; this is not a complete Central Platform API or product adapter. |
 | Platform authentication/MFA | Credential/JWT primitives and replay-watermark schema exist; login HTTP, complete MFA/recovery lifecycle, concrete throttle adapter and bootstrap remain incomplete. |
 | Support grants | Governance and one production tenant-metadata read consumer exist. Other scopes have no production consumers and remain unavailable. |
