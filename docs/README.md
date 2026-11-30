@@ -3,14 +3,17 @@
 Documentation is organized by purpose: current reference, architecture/design, audits/evidence, runtime/deployment, security, testing, and historical material.
 
 ## Current entry points
-- [Backend maintenance handoff](project/backend-maintenance-handoff-2026-11-27.md) — current pause checkpoint and resume order.
+- [Backend maintenance handoff](project/backend-maintenance-handoff-2026-11-27.md) — current Stage 16 continuation checkpoint and operational guardrails.
 - [Backend improvement roadmap](roadmap/backend-improvement-roadmap.md) — prioritized backend security and operational follow-up; frontend foundation may proceed with synthetic data while real-account integration remains gated.
 - [Documentation content audit](audits/documentation-content-audit-2026-11-27.md) — repository-wide naming, title, content, and verification findings.
 - [Runtime boundary](runtime/wms-runtime-boundary.md) — application runtime, database target, migration safety, configuration.
 - [Local Docker deployment](deployment/wms-local-docker-deployment.md) — isolated local compose workflow.
 - [Controlled platform bootstrap](architecture/wms-controlled-platform-bootstrap.md) — bootstrap constraints and behavior.
 - [Tenant MFA contract](security/tenant-mfa-and-step-up-authentication-contract.md) — persistence foundations and incomplete orchestration.
-- [Tenant isolation and authorization](security/tenant-isolation-and-authorization.md) — data access and authorization principles.
+- [Tenant isolation and authorization](security/tenant-isolation-and-authorization.md) — current partial-verification baseline and authorization principles.
+- [WMS Central Platform source audit](audits/wms-central-platform-source-audit-2026-11-30.md) — current source-backed Platform implementation and gap register.
+- [Stage 16 master tracker](roadmap/stage16-master-roadmap-tracker.md) — current merged evidence, priority status and acceptance gates.
+- [Tenant route/controller inventory](audits/tenant-route-controller-inventory-2026-11-29.md) — current WMS route inventory and traceability limits.
 
 ## API references
 - [WMS API v1 reference](api/wms-api-v1-reference.md)
@@ -53,7 +56,7 @@ Use these documents as the primary reference for each subject. Supporting audits
 | Tenant authentication HTTP contract | [Authentication HTTP API Contract](architecture/wms-authentication-http-api-contract.md) | [Authentication and Token Architecture](architecture/wms-authentication-and-token-architecture.md) is historical architecture context |
 | Tenant identity and lifecycle | [Tenant Identity Foundation](architecture/wms-tenant-identity-foundation.md) | [Tenant Organization Management](architecture/wms-tenant-organization-management.md), [Controlled Bootstrap](architecture/wms-controlled-platform-bootstrap.md) |
 | Tenant roles and permissions | [Tenant Role Templates and Permission Governance](architecture/tenant-role-templates-and-permission-governance-policy.md) | [Role-Based Access Control](architecture/role-based-access-control.md), [Role Management Design](architecture/wms-role-permission-management-design.md), dated RBAC audits |
-| Platform administration | [Platform Administration and Operations](architecture/platform-administration-and-operations.md) | [Platform Authentication Contract](architecture/platform-authentication-contract.md), [Platform Authorization Contract](architecture/platform-authorization-contract.md), [Platform Control-Plane Review](audits/platform-control-plane-review-2026-11-27.md) |
+| Platform administration | [Platform Administration and Operations](architecture/platform-administration-and-operations.md) | [WMS Central Platform Source Audit](audits/wms-central-platform-source-audit-2026-11-30.md), [Platform Authentication Contract](architecture/platform-authentication-contract.md), [Platform Authorization Contract](architecture/platform-authorization-contract.md); the dated Platform Control-Plane Review is historical |
 | Tenant isolation | [Tenant Isolation and Authorization](security/tenant-isolation-and-authorization.md) | [Route-to-Query Verification Plan](audits/tenant-isolation-route-to-query-verification-plan.md), dated source-review slices |
 | Tenant MFA | [Tenant MFA and Step-Up Authentication Contract](security/tenant-mfa-and-step-up-authentication-contract.md) | MFA persistence and test evidence referenced by that contract |
 | Warehouse and inventory | [Warehouse Operations Architecture](architecture/wms-warehouse-operations-architecture.md) | [Warehouse Master Data](architecture/wms-warehouse-master-data-design.md), [Inventory Core](architecture/wms-inventory-core-architecture.md), [Inventory Posting](architecture/wms-inventory-posting-core-design.md), [Inventory Control](architecture/inventory-control-architecture.md) |
