@@ -157,6 +157,37 @@ class WmsInvitationAcceptanceMySqlIntegrationTest {
     }
 
     @Test
+    void rejectsNonInvitationActionTokenPurposeWithoutCreatingIdentityOrConsumingToken() {
+        TenantEntity tenant = createTenant(TenantStatus.ACTIVE);
+        UserEntity inviter = createUser("wrong-purpose-inviter", "Inviter Name", "InviterPassword123");
+        String email = uniqueEmail("wrong-purpose");
+        WmsGeneratedIdentityActionToken generated = tokenGenerator.generate();
+        Instant now = Instant.now();
+        new TransactionTemplate(transactionManager).execute(status -> tokenStorage.insert(
+                generated.digest(),
+                WmsIdentityActionTokenPurpose.EMAIL_VERIFICATION,
+                null,
+                tenant.getId(),
+                inviter.getId(),
+                email,
+                now.plusSeconds(86_400),
+                now));
+
+        assertThrows(WmsIdentityActionTokenRejectedException.class,
+                () -> acceptanceService.acceptForNewUser(
+                        generated.rawToken(), "Wrong Purpose User", "StrongPassword123"));
+
+        assertTrue(userRepository.findByEmail(email).isEmpty(),
+                "a non-invitation token must not create a global user");
+        assertTrue(membershipRepository.findByTenantIdAndUserId(tenant.getId(), inviter.getId()).isEmpty(),
+                "a non-invitation token must not create a tenant membership");
+        var token = tokenStorage.findByDigest(
+                generated.digest(), WmsIdentityActionTokenPurpose.EMAIL_VERIFICATION).orElseThrow();
+        assertNull(token.consumedAt(),
+                "rejected token-purpose confusion must leave the original action token unconsumed");
+    }
+
+    @Test
     void suspendedTenantCannotAcceptInvitationOrCreateUser() {
         TenantEntity tenant = createTenant(TenantStatus.SUSPENDED);
         UserEntity inviter = createUser("suspended-inviter", "Inviter Name", "InviterPassword123");
