@@ -1,7 +1,7 @@
 # WMS Tenant Route-to-Service Inventory — 2026-11-29
 
 **Status:** Controller inventory completed; service-to-query trace is still in progress. A focused recount on 2026-11-29 found the inventory master-data controller has 21 mapping annotations, not 20 as recorded in the initial table; the initial aggregate of 131 must therefore be treated as at least 132 pending a complete recount. This is not a tenant-isolation certification.
-**Source:** `main` tree inspected on 2026-11-29.
+**Source:** `main` at `56f98bdf9e42a54e34561b4a418bcb51cdedee2a` (latest merged WMS source baseline at the current reconciliation).
 **Purpose:** Establish a current, reproducible route inventory before deeper SQL and worker verification.
 
 ## 1. Inventory result
