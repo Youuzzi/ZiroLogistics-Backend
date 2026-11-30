@@ -97,7 +97,7 @@ The platform JWT issuer and decoder are implemented as a separate, disabled-by-d
 - Issued access tokens are short-lived (10 minutes), carry the operator public ID and credential version, and contain no tenant membership, tenant ID, role, or permission claims.
 - The issuer refuses to sign unless a successful MFA timestamp is present, not in the future, and no older than five minutes.
 - Cross-profile tests prove a tenant access token is rejected by the platform decoder; missing MFA, wrong key ID, and invalid credential-version claims are rejected.
-- Platform JWT remains disabled unless explicitly enabled with distinct deployment secrets. The dedicated platform security chain and authentication converter are implemented and re-check the operator's current status and credential version against persistence. No platform login HTTP adapter, platform administration controllers, or operator/bootstrap credential is created by these primitives.
+- Platform JWT remains disabled unless explicitly enabled with distinct deployment secrets. The dedicated platform security chain and authentication converter are implemented and re-check the operator's current status and credential version against persistence. No platform login HTTP adapter or operator/bootstrap credential is created by these primitives. The separate management controller exposes bounded governance/read routes but does not implement login or MFA enrollment/verification.
 
 
 ## Implementation status — request identity and route isolation
