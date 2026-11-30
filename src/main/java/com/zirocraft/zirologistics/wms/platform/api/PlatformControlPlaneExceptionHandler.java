@@ -29,7 +29,7 @@ import java.util.UUID;
 public class PlatformControlPlaneExceptionHandler {
 
     @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<ApiError> invalidRequest(IllegalArgumentException failure) {
+    public ResponseEntity<ApiError> invalidRequest(Exception failure) {
         return response(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "The request is invalid.");
     }
 
