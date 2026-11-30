@@ -1,5 +1,7 @@
 # Platform Control-Plane Source Review
 
+> **Historical snapshot (2026-11-27).** This review predates the production `PlatformControlPlaneController` and bounded read APIs. Its no-controller finding is not current. Use the [WMS Central Platform Source Audit](wms-central-platform-source-audit-2026-11-30.md) for current source-backed status.
+
 **Baseline:** `e88a3b9fbbdd5aeef31c02a542c46241a648f22f`
 **Scope:** Platform JWT authentication, current persisted permission evaluation, tenant lifecycle application boundary, and support-grant governance.
 **Status:** Source review with referenced tests; not a certification or complete route-to-query audit. No platform HTTP controllers were found in the reviewed source tree; the review covers service/security primitives, not a complete externally reachable platform API.
