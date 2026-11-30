@@ -1,6 +1,6 @@
 # Inventory Master Data Route-to-Query Trace — 2026-11-29
 
-**Status:** Focused source trace completed for the 20-mapping inventory master-data controller. This is not a whole-WMS tenant-isolation certification.
+**Status:** Focused source trace completed for the 21-mapping inventory master-data controller. This is not a whole-WMS tenant-isolation certification.
 **Baseline:** `main` after PR #410 merged (inventory master-data MySQL A/B tests).
 **Scope:** `WmsInventoryMasterDataController` → `WmsInventoryMasterDataService` → tenant-owned SQL predicates and parent/child lookups.
 
@@ -38,7 +38,7 @@
 | POST `/items/{id}/lots` | `createLot` | `WMS_LOT_MANAGE` | Resolves tenant-owned item; insert binds tenant + item. |
 | POST `/items/{id}/lots/{lotId}/status` | `changeLotStatus` | `WMS_LOT_MANAGE` | Resolves tenant-owned item and lot by tenant + item + lot public ID; versioned update. |
 
-*The table includes the 21 declared controller mappings; list and detail operations are shown separately where one mapping selects paged vs unpaged service behavior.*
+*The table enumerates all 21 declared controller mappings; list and detail behaviors are shown separately where one mapping selects paged vs unpaged service behavior. This is a source annotation inventory, not proof of the effective Spring runtime mapping registry.*
 
 ## 3. Evidence added by PR #410
 
