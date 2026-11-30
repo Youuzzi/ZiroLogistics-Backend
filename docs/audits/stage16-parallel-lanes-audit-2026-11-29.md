@@ -1,5 +1,7 @@
 # Stage 16 — Parallel Workstream Audit (2026-11-29)
 
+> **Historical snapshot — not current mainline status.** This audit reflects baseline `a9bf3a40c4b64d849784518a2130756818541cac` and predates merged PRs #433, #434, #437, #438 and #439. Its statements that tenant recovery-code storage had no adapter and that no production platform controller existed describe that earlier source checkpoint only. For current status, use the [Stage 16 master tracker](../roadmap/stage16-master-roadmap-tracker.md), [Tenant MFA contract](../security/tenant-mfa-and-step-up-authentication-contract.md), and [WMS Central Platform source audit](wms-central-platform-source-audit-2026-11-30.md).
+
 **Baseline:** `a9bf3a40c4b64d849784518a2130756818541cac`
 **Status:** Audit snapshot only; not a security certification.
 **Workstreams:** A — Tenant MFA, B — Tenant isolation, C — Support grants, D — Platform HTTP API.
