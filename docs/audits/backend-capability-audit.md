@@ -122,7 +122,64 @@ The first domain review has started from current source and existing audit docum
 5. Verify tenant provisioning and invitation acceptance end-to-end, including encrypted outbox delivery, retries, expiry, resend, existing-user acceptance and post-acceptance role assignment.
 6. Add MySQL evidence for RBAC mutation rollback/audit atomicity, concurrent last-owner protection and concurrent version conflicts where not already present.
 
-## 5. Confirmed product-scope gaps versus verification gaps
+## 5. Initial detailed findings — warehouse and master data
+
+CAP-003 has started from the current controllers, application services, migrations and existing MySQL integration tests. This is a source review and focused test-evidence review, not a full end-to-end operational certification.
+
+### 5.1 Warehouse and location capabilities present
+
+The current `WmsWarehouseController` exposes warehouse list/create/detail/update/status and nested location list/create/detail/update/status operations.
+
+The application service implements:
+- Tenant-scoped reads and mutation authorization with separate warehouse/location permissions.
+- Tenant-row locking for mutations, optimistic version checks for warehouse and location updates, and transactional tenant audit writes.
+- Warehouse lifecycle states ACTIVE, INACTIVE, MAINTENANCE and CLOSED, with constrained transitions.
+- Warehouse closure rejection while any on-hand or reserved stock remains.
+- Hierarchical locations with parent constrained to the same tenant and warehouse; parent must be active and hierarchy cycles are rejected.
+- Location type, capacity, mass/volume UOM validation, pickable/receivable flags, mixed-SKU/lot policy, and picking/putaway sequence fields.
+- Location status transitions; a location with on-hand or reserved stock cannot be made unavailable.
+
+No hard-delete operation is exposed for warehouse or location; lifecycle is status-based. This may be intentional, but retention/archive requirements and the user-facing lifecycle need confirmation.
+
+### 5.2 Item and master-data capabilities present
+
+The current `WmsInventoryMasterDataController` and service expose:
+- Read-only global UOM catalogue, optionally filtered by dimension.
+- Tenant item-category list/create/update/status with parent hierarchy and cycle checks; active categories with active children/items cannot be deactivated.
+- Tenant item list/detail/create/update/status and optional bounded pagination.
+- Item tracking modes NONE, LOT, SERIAL and LOT_AND_SERIAL; non-stock items cannot use lot/serial tracking.
+- Base UOM and weight UOM validation; item stock-defining attributes become immutable once inventory history exists.
+- Item identifier list/create/update/delete and lookup by identifier type/value; primary-identifier replacement is audited.
+- Item-specific UOM conversion list/create/deactivate with positive DECIMAL(19,8)-compatible factors and same-dimension validation against the item's base UOM.
+- Item lot list/create/status; tracking mode must support lots, lot date relationships are validated, and lots with on-hand/reserved stock cannot be blocked/closed.
+
+No item/category/lot hard-delete operation is exposed; status-based lifecycle is used. The global UOM catalogue is read-only through this API. These may be deliberate controls, not defects, but lifecycle, import, and maintenance requirements should be explicitly confirmed.
+
+### 5.3 Current collection/API limitations to resolve
+
+- Warehouse list has a legacy fixed limit of 200; nested locations and item/category/lot lists use fixed limits (up to 500 in the inspected paths).
+- Warehouse, location and item listing have opt-in bounded pagination (maximum page size 100) with legacy response compatibility. Categories, lots, UOM conversions and identifiers do not expose equivalent pagination in the inspected API.
+- Item lookup exists by identifier; a general SKU/name/category/status search/filter contract was not found in the inspected controller.
+- Category, lot and nested identifier/conversion collection query/filter requirements need explicit review for larger tenants.
+- The current controller surface does not expose bulk import/export or batch master-data mutation. Whether these are required for the initial WMS product scope remains a product decision, not an assumed defect.
+
+### 5.4 Verification evidence already present
+
+- `WmsWarehouseTenantIsolationMySqlIntegrationTest` covers foreign-tenant parent rejection and location hierarchy cycle rejection.
+- `WmsInventoryMasterDataTenantIsolationMySqlIntegrationTest` covers cross-tenant category/item/identifier/lot/UOM conversion rejection, lookup isolation, nested collection isolation, and tenant-scoped item pagination/counts.
+- PR #469's merged runtime registry test confirms 21 inventory master-data mappings are registered and the static item lookup mapping is present. This is route-registration evidence, not proof that every mapping has a complete HTTP-to-query contract.
+- These tests are useful focused evidence; they do not establish full master-data functional completeness, complete CRUD semantics, bulk behavior, search/filter contract or integration with every downstream workflow.
+
+### 5.5 Next CAP-003 tasks
+
+1. Enumerate every warehouse, location, category, item, UOM, identifier and lot route with DTO constraints and response shape.
+2. Trace every route through service methods to SQL and verify permission code, tenant predicates, parent constraints and audit behavior.
+3. Review lifecycle semantics (status vs archive/delete), uniqueness scope, item category hierarchy behavior and warehouse/location operational restrictions with the product workflow.
+4. Define minimum search/filter/sort/pagination and bulk import needs for SME warehouse scale.
+5. Verify master-data changes are safely consumed by receiving, putaway, inventory, picking, packing and reporting, including historical immutability rules.
+6. Add HTTP-level positive/negative tests where service-level MySQL evidence currently exists without a corresponding route contract.
+
+## 6. Confirmed product-scope gaps versus verification gaps
 
 ### Feature gaps confirmed by current source audits
 
@@ -185,7 +242,7 @@ Audit each domain using the same checklist and record source references, endpoin
 - Identify missing test cases without treating them as missing features.
 - Verify deployment, observability, retry, backup/restore and recovery requirements.
 
-## 6. Recommended audit order
+## 7. Recommended audit order
 
 1. Identity, tenant lifecycle, RBAC and provisioning — these define who can use every other capability.
 2. Warehouse, location, item, category, UOM and inventory — master data and stock invariants.
@@ -199,13 +256,13 @@ Audit each domain using the same checklist and record source references, endpoin
 
 Security P0 work and active PRs continue in parallel. Audit sequencing does not authorize risky production changes, bootstrap credentials, or payment integration.
 
-## 7. Initial work queue
+## 8. Initial work queue
 
 | ID | Work item | Type | Priority | Status |
 |---|---|---|---|---|
 | CAP-001 | Establish capability register and status vocabulary | Audit/governance | P0 | IN PROGRESS |
 | CAP-002 | Identity, membership, invitation and RBAC workflow audit | Feature + security | P0 | IN PROGRESS |
-| CAP-003 | Warehouse and master-data functional audit | Feature | P0 | NOT STARTED |
+| CAP-003 | Warehouse and master-data functional audit | Feature | P0 | IN PROGRESS |
 | CAP-004 | Inventory ledger, reservation and posting audit | Feature + integrity | P0 | NOT STARTED |
 | CAP-005 | Inbound and putaway workflow audit | Feature | P0 | NOT STARTED |
 | CAP-006 | Outbound, picking, packing and shipping workflow audit | Feature | P0 | NOT STARTED |
@@ -216,7 +273,7 @@ Security P0 work and active PRs continue in parallel. Audit sequencing does not 
 | CAP-011 | Worker, observability and operations audit | Operations | P1 | NOT STARTED |
 | CAP-012 | SaaS entitlement/subscription/billing architecture | Architecture | P2 | NOT STARTED |
 
-## 8. Source documents and evidence boundaries
+## 9. Source documents and evidence boundaries
 
 - `docs/roadmap/stage16-master-roadmap-tracker.md` — security work package and merged evidence tracker.
 - `docs/roadmap/backend-improvement-roadmap.md` — security, API and operations backlog.
