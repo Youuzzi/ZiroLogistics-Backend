@@ -2,7 +2,7 @@
 
 **Status:** Active verification plan; tenant isolation remains partially verified.
 **Original plan baseline:** `2b72fb4b7870e8312b643a2b5fb71321eab0ab45`.
-**Current source checkpoint reconciled:** `main` at `56f98bdf9e42a54e34561b4a418bcb51cdedee2a` (latest merged WMS source baseline as of 2026-11-30).
+**Current source checkpoint reconciled:** `main` at `34d5f88cc9e4474ba1a5bb04e8519d4011a74172` (latest merged WMS source baseline as of 2026-11-30).
 **Related baseline:** `docs/security/tenant-isolation-and-authorization.md`.
 
 ## 1. Existing positive evidence
@@ -10,7 +10,7 @@
 - `WmsMembershipAccessService` resolves the authenticated user and selected membership together through persisted access rows.
 - The access repository constrains user, membership, tenant, active membership state, tenant role ownership, and permission joins.
 - Tenant-scoped services are expected to compare resolved principal identity and use the resolved internal tenant ID in SQL.
-- Existing MySQL/Testcontainers and focused boundary tests cover selected identity, warehouse, inbound, outbound, inventory, putaway, picking, packing, shipping, transfer, stock count, adjustment, replenishment, reporting, and role-management paths.
+- Existing MySQL/Testcontainers and focused boundary tests cover selected identity, warehouse, inbound, outbound, inventory, putaway, picking, packing, shipping, transfer, stock count, adjustment, replenishment, reporting, and role-management paths. The mainline mixed-tenant picking serial regression added in PR #442 verifies rejection before picking, ledger, audit, reservation, or on-hand side effects.
 - The existing security audit explicitly remains **PARTIALLY VERIFIED**, not a universal certification.
 
 ## 2. Verification method
@@ -39,7 +39,11 @@ Trace detail, list, search, count, export, create, update, delete, confirm, post
 - Background workers and command runners that do not receive an HTTP tenant principal.
 - Platform lifecycle commands and audit actor attribution.
 
-## 4. Security boundary findings to preserve
+## 4. Latest focused evidence — mixed-tenant picking serial confirmation (2026-11-30)
+
+A new MySQL 8.4 integration scenario exercises a picking confirmation that combines one serial allocated to tenant A with a serial owned by tenant B. The service must reject the mixed serial list. The test snapshots and rechecks picking confirmation count, inventory ledger count, tenant audit count, allocated picking serial count, picking task status, shipment status, reserved quantity, and on-hand quantity. This is **MySQL integration evidence for this specific confirmation path only**; it does not close other picking routes, bulk identifier paths, or tenant isolation as a whole.
+
+## 5. Security boundary findings to preserve
 
 - A selected membership public ID is a selector, not a credential.
 - Tenant ID must originate from persisted membership resolution, never from an arbitrary request parameter or body.
@@ -47,7 +51,7 @@ Trace detail, list, search, count, export, create, update, delete, confirm, post
 - A platform operator audit label is not an authenticated platform identity.
 - Platform control-plane authority must not imply access to warehouse transaction data.
 
-## 5. Evidence classification
+## 6. Evidence classification
 
 Every result must be labelled as one of:
 - **MySQL integration verified** — the actual MySQL query and schema were exercised.
@@ -58,7 +62,7 @@ Every result must be labelled as one of:
 
 Do not infer broad coverage from test class names or the total number of tests.
 
-## 6. Exit criteria
+## 7. Exit criteria
 
 1. Every WMS controller mapping is represented in the matrix.
 2. Every tenant-owned query path has an explicit tenant/parent scope review.

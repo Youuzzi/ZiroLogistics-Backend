@@ -1485,6 +1485,92 @@ class WmsOutboundShipmentMySqlIntegrationTest {
                 """, fixture.tenantId(), shipmentId));
     }
 
+
+    @Test
+    void pickingRejectsMixedTenantSerialIdsWithoutChangingPickingOrInventoryState() {
+        Fixture ownTenant = fixture("SERIAL");
+        receive(ownTenant, "2.0000", List.of("PICK-OWN-" + UUID.randomUUID(), "PICK-OWN-" + UUID.randomUUID()));
+        Fixture foreignTenant = fixture("SERIAL");
+        receive(foreignTenant, "1.0000", List.of("PICK-FOREIGN-" + UUID.randomUUID()));
+
+        List<String> ownSerialIds = jdbc.queryForList("""
+                SELECT public_id FROM inventory_serials
+                WHERE tenant_id = ? ORDER BY id
+                """, String.class, ownTenant.tenantId());
+        String foreignSerialId = jdbc.queryForObject("""
+                SELECT public_id FROM inventory_serials
+                WHERE tenant_id = ? ORDER BY id DESC LIMIT 1
+                """, String.class, foreignTenant.tenantId());
+
+        String shipmentId = createShipment(ownTenant);
+        String lineId = addLine(ownTenant, shipmentId, "2.0000");
+        shipmentService.allocate(ownTenant.principal(), shipmentId, lineId,
+                new WmsOutboundShipmentService.AllocationCommand(List.of(
+                        new WmsOutboundShipmentService.AllocationLine(
+                                ownTenant.receivingLocationPublicId(), null, new BigDecimal("2.0000"), ownSerialIds))));
+        shipmentService.release(ownTenant.principal(), shipmentId);
+
+        String taskId = (String) pickingService.create(ownTenant.principal(),
+                new WmsPickingManagementService.CreatePickingCommand(shipmentId,
+                        "PICK-MIXED-" + UUID.randomUUID().toString().substring(0, 8), "NORMAL", null))
+                .get("public_id");
+        pickingService.assign(ownTenant.principal(), taskId,
+                new WmsPickingManagementService.AssignPickingCommand(ownTenant.membershipPublicId()));
+        pickingService.start(ownTenant.principal(), taskId);
+
+        String staging = UUID.randomUUID().toString();
+        long warehouseId = jdbc.queryForObject(
+                "SELECT id FROM warehouses WHERE tenant_id=? AND public_id=?",
+                Long.class, ownTenant.tenantId(), ownTenant.warehousePublicId());
+        jdbc.update("""
+                INSERT INTO warehouse_locations(public_id,tenant_id,warehouse_id,location_code,
+                  location_name,location_type,status)
+                VALUES(?,?,?,?,'Picking Staging','STAGING','ACTIVE')
+                """, staging, ownTenant.tenantId(), warehouseId,
+                "STG_" + UUID.randomUUID().toString().substring(0, 8));
+
+        int ledgerBefore = count("SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id=?", ownTenant.tenantId());
+        int confirmationsBefore = count(
+                "SELECT COUNT(*) FROM picking_confirmations WHERE tenant_id=?", ownTenant.tenantId());
+        int auditBefore = count("SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id=?", ownTenant.tenantId());
+        int allocatedBefore = count("""
+                SELECT COUNT(*) FROM picking_task_line_serials ps
+                JOIN picking_task_lines pl
+                  ON pl.id = ps.picking_task_line_id AND pl.tenant_id = ps.tenant_id
+                WHERE ps.tenant_id=? AND pl.picking_task_id=(
+                  SELECT id FROM picking_tasks WHERE tenant_id=? AND public_id=?
+                ) AND ps.status='ALLOCATED'
+                """, ownTenant.tenantId(), ownTenant.tenantId(), taskId);
+
+        assertThrows(IllegalArgumentException.class, () -> pickingService.confirm(
+                ownTenant.principal(), taskId, 1,
+                new WmsPickingManagementService.ConfirmPickingCommand(UUID.randomUUID(),
+                        new BigDecimal("2.0000"), staging,
+                        List.of(ownSerialIds.getFirst(), foreignSerialId), null)));
+
+        assertEquals(ledgerBefore, count(
+                "SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id=?", ownTenant.tenantId()));
+        assertEquals(confirmationsBefore, count(
+                "SELECT COUNT(*) FROM picking_confirmations WHERE tenant_id=?", ownTenant.tenantId()));
+        assertEquals(auditBefore, count(
+                "SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id=?", ownTenant.tenantId()));
+        assertEquals(allocatedBefore, count("""
+                SELECT COUNT(*) FROM picking_task_line_serials ps
+                JOIN picking_task_lines pl
+                  ON pl.id = ps.picking_task_line_id AND pl.tenant_id = ps.tenant_id
+                WHERE ps.tenant_id=? AND pl.picking_task_id=(
+                  SELECT id FROM picking_tasks WHERE tenant_id=? AND public_id=?
+                ) AND ps.status='ALLOCATED'
+                """, ownTenant.tenantId(), ownTenant.tenantId(), taskId));
+        assertEquals("IN_PROGRESS", pickingService.get(ownTenant.principal(), taskId).get("status"));
+        assertEquals("PICKING", shipmentStatus(ownTenant, shipmentId));
+        assertEquals(new BigDecimal("2.0000"), reserved(ownTenant));
+        assertEquals(new BigDecimal("2.0000"), onHand(ownTenant));
+        assertEquals(1, count("""
+                SELECT COUNT(*) FROM inventory_serials WHERE tenant_id = ? AND public_id = ?
+                """, foreignTenant.tenantId(), foreignSerialId));
+    }
+
     private WmsAuthenticatedPrincipal independentShippingPrincipal(Fixture fixture) {
         String userPublicId = UUID.randomUUID().toString();
         jdbc.update("""

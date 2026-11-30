@@ -1,7 +1,7 @@
 # WMS Tenant Route-to-Service Inventory — 2026-11-29
 
 **Status:** Controller inventory completed; service-to-query trace is still in progress. A focused recount on 2026-11-29 found the inventory master-data controller has 21 mapping annotations, not 20 as recorded in the initial table; the initial aggregate of 131 must therefore be treated as at least 132 pending a complete recount. This is not a tenant-isolation certification.
-**Source:** `main` at `56f98bdf9e42a54e34561b4a418bcb51cdedee2a` (latest merged WMS source baseline at the current reconciliation).
+**Source:** `main` at `34d5f88cc9e4474ba1a5bb04e8519d4011a74172` (latest merged WMS source baseline at the current reconciliation).
 **Purpose:** Establish a current, reproducible route inventory before deeper SQL and worker verification.
 
 ## 1. Inventory result
@@ -45,7 +45,7 @@ Mapping counts above are derived from the `@GetMapping`, `@PostMapping`, `@PutMa
 - Each controller's mapping annotation count was recorded.
 - The WMS catch-all security-chain behavior was inspected.
 - Existing cross-tenant evidence was cross-checked against the current audit documents.
-- PR #437 is merged and adds MySQL 8.4 coverage rejecting tenant-B membership assignment to tenant-A picking tasks and packing sessions, with no status, assignee or audit side effects. This closes those two specific assignment cases only.
+- PR #437 is merged and adds MySQL 8.4 coverage rejecting tenant-B membership assignment to tenant-A picking tasks and packing sessions, with no status, assignee or audit side effects. PR #442 adds a separate MySQL 8.4 regression proving a mixed tenant-A/tenant-B serial list is rejected during picking confirmation without confirmation, ledger, audit, serial-allocation, task/shipment-state, reservation, or on-hand side effects. These close only the named cases.
 
 ### Not yet verified
 - Every route's exact method signature, request DTO identifiers, and principal propagation.
