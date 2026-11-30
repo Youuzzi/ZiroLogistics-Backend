@@ -150,6 +150,11 @@ This complements (but does not replace) the existing foreign-tenant nested-line 
 
 ## 17. Transfer same-tenant allocation substitution — 2026-11-30
 
-A focused MySQL 8.4/Testcontainers test is being added for two stock transfers owned by the same tenant. An allocation belonging to transfer B is submitted to the dispatch command for transfer A. The service must reject the mismatched parent/child pair without changing transfer state, inventory balances, or ledger rows; the valid allocation for transfer A is then dispatched to prove the fixture's normal path remains usable.
+- **#474 — transfer allocation parent scope (merged):** MySQL 8.4/Testcontainers test submits an allocation belonging to transfer B to transfer A's dispatch command. The service rejects the mismatched parent/child pair without changing transfer state, inventory balances, or ledger rows; the valid allocation for transfer A then dispatches successfully.
+- This supplements the existing foreign-tenant allocation dispatch test. It is service-level MySQL evidence for this exact dispatch operation, not HTTP-boundary or route-wide certification.
 
-This supplements the existing foreign-tenant allocation dispatch test. Do not count it as completed evidence until its PR passes required checks and merges. P0.2 remains IN PROGRESS.
+## 18. Replenishment and adjustment allocation parent integrity — 2026-11-30
+
+- **#475 — replenishment task-line parent scope (merged):** MySQL 8.4/Testcontainers test creates two replenishment tasks in the same tenant. A line number that exists only under task B is submitted for confirmation under task A. The operation is rejected; no confirmation, ledger, audit, stock-balance or task-state side effects are permitted. This demonstrates exact task-parent scoping for the line-number command contract; it does not claim the API accepts a child public ID.
+- **#476 — inventory-adjustment allocation relationship (merged):** MySQL 8.4/Testcontainers test attempts to reparent an allocation from adjustment A to a line belonging to adjustment B within the same tenant. The composite foreign key rejects the update; the original relationship, DRAFT document states, on-hand quantity, ledger and audit remain unchanged. This is database referential-integrity evidence, not a substitute for service/API route tests.
+- Both PRs passed Backend CI, CodeQL Security Analysis, and authenticated WMS API DAST before merge. P0.2 remains IN PROGRESS: these results close only the named parent/child and referential-integrity cases.
