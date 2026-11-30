@@ -1,9 +1,9 @@
 # Backend Capability Audit — Initial Baseline
 
-**Audit checkpoint:** 2026-12-01  
-**Repository:** `Youuzzi/ZiroLogistics-Backend`  
-**Branch:** `main` at audit start  
-**Scope:** WMS backend source, migrations, tests and current architecture documents.  
+**Audit checkpoint:** 2026-12-01
+**Repository:** `Youuzzi/ZiroLogistics-Backend`
+**Branch:** `main` at audit start
+**Scope:** WMS backend source, migrations, tests and current architecture documents.
 **Status:** Initial inventory complete; business-workflow and endpoint-by-endpoint audit is IN PROGRESS.
 
 ## 1. Purpose and rules
