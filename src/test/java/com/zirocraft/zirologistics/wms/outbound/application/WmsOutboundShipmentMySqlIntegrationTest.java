@@ -1566,6 +1566,9 @@ class WmsOutboundShipmentMySqlIntegrationTest {
         assertEquals("PICKING", shipmentStatus(ownTenant, shipmentId));
         assertEquals(new BigDecimal("2.0000"), reserved(ownTenant));
         assertEquals(new BigDecimal("2.0000"), onHand(ownTenant));
+        assertEquals(1, count("""
+                SELECT COUNT(*) FROM inventory_serials WHERE tenant_id = ? AND public_id = ?
+                """, foreignTenant.tenantId(), foreignSerialId));
     }
 
     private WmsAuthenticatedPrincipal independentShippingPrincipal(Fixture fixture) {
