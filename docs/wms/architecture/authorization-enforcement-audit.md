@@ -1,5 +1,7 @@
 # WMS Authorization Enforcement Audit
 
+> **Historical source-audit snapshot.** This first pass recorded 19 tenant HTTP controllers and predated the production platform management controller. The current tenant route inventory contains 20 controllers / 132 source mappings; the platform management API now exists in bounded form. Use [Tenant Route-to-Service Inventory](../../audits/tenant-route-controller-inventory-2026-11-29.md), [Tenant Isolation and Authorization](../../security/tenant-isolation-and-authorization.md), and [WMS Central Platform Source Audit](../../audits/wms-central-platform-source-audit-2026-11-30.md) for current status.
+
 ## Scope and status
 
 This is an evidence-backed first pass of the Stage 16 authorization enforcement audit against the current `main` source tree after the Stock Count SoD and permission-risk registry merges. It is not a repository-wide security certification. The inventory below records the 19 WMS HTTP controller classes found under the WMS package, representative application-service permission gates, and the one production worker class found by the current source-tree scan. Repository-wide SQL and every service entry point remain subject to deeper review.
