@@ -19,11 +19,16 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
+import org.springframework.web.method.HandlerMethod;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.http.MediaType;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -40,12 +45,29 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 @TestPropertySource(properties = {"wms.security.jwt.enabled=true","wms.security.http.auth-endpoints-enabled=false"})
 class WmsInventoryHttpAuthBoundaryTest {
     @Autowired MockMvc mockMvc;
+    @Autowired RequestMappingHandlerMapping handlerMapping;
     @MockBean(name="wmsAccessJwtDecoder") JwtDecoder accessJwtDecoder;
     @MockBean(name="wmsTenantSelectionJwtDecoder") JwtDecoder tenantSelectionDecoder;
     @MockBean WmsJwtAuthenticationConverter authenticationConverter;
     @MockBean WmsInventoryPostingService postingService;
     @MockBean WmsInventoryQueryService queryService;
     @MockBean WmsInventoryMasterDataService masterDataService;
+
+    @Test
+    void runtimeRegistryExposesAllTwentyOneInventoryMasterDataMappings() {
+        List<Map.Entry<RequestMappingInfo, HandlerMethod>> mappings = handlerMapping.getHandlerMethods()
+                .entrySet().stream()
+                .filter(entry -> entry.getValue().getBeanType().equals(WmsInventoryMasterDataController.class))
+                .toList();
+
+        assertEquals(21, mappings.size(), "Every declared inventory master-data mapping must be registered");
+
+        assertTrue(mappings.stream().anyMatch(entry ->
+                entry.getValue().getMethod().getName().equals("lookupItem")
+                        && entry.getKey().getPatternValues().contains(
+                                "/api/wms/v1/tenants/current/items/lookup")),
+                "The static item lookup mapping must exist in the effective Spring registry");
+    }
 
     @Test void inventoryBalancesRequiresAuthentication() throws Exception {
         mockMvc.perform(get("/api/wms/v1/tenants/current/inventory/balances"))
