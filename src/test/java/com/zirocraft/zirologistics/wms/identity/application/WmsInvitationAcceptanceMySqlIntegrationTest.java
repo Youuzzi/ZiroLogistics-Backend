@@ -13,6 +13,8 @@ import com.zirocraft.zirologistics.wms.tenancy.domain.TenantStatus;
 import com.zirocraft.zirologistics.wms.tenancy.infrastructure.persistence.TenantEntity;
 import com.zirocraft.zirologistics.wms.tenancy.infrastructure.persistence.TenantRepository;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -228,6 +230,51 @@ class WmsInvitationAcceptanceMySqlIntegrationTest {
         var token = tokenStorage.findByDigest(
                 generated.digest(), WmsIdentityActionTokenPurpose.INVITATION).orElseThrow();
         assertNull(token.consumedAt());
+    }
+
+
+    @ParameterizedTest
+    @EnumSource(value = MembershipStatus.class, names = {"SUSPENDED", "REMOVED"})
+    void existingUserInvitationCannotReactivateNonInvitedMembership(MembershipStatus existingStatus) {
+        TenantEntity tenant = createTenant(TenantStatus.ACTIVE);
+        UserEntity inviter = createUser("inactive-membership-inviter", "Inviter Name", "InviterPassword123");
+        UserEntity existing = createUser("inactive-membership-user", "Existing User", "ExistingPassword123");
+        TenantMembershipEntity membership = new TenantMembershipEntity();
+        membership.setTenantId(tenant.getId());
+        membership.setUserId(existing.getId());
+        membership.setStatus(existingStatus);
+        membershipRepository.saveAndFlush(membership);
+        WmsGeneratedIdentityActionToken generated =
+                issueInvitation(existing.getId(), tenant, inviter, existing.getEmail());
+
+        assertThrows(WmsIdentityActionTokenRejectedException.class,
+                () -> acceptanceService.acceptForExistingUser(generated.rawToken(), existing.getPublicId()));
+
+        TenantMembershipEntity after = membershipRepository
+                .findByTenantIdAndUserId(tenant.getId(), existing.getId()).orElseThrow();
+        assertEquals(existingStatus, after.getStatus());
+        var token = tokenStorage.findByDigest(
+                generated.digest(), WmsIdentityActionTokenPurpose.INVITATION).orElseThrow();
+        assertNull(token.consumedAt(), "rejected membership state must not consume the invitation");
+    }
+
+    @Test
+    void suspendedGlobalUserCannotAcceptExistingAccountInvitation() {
+        TenantEntity tenant = createTenant(TenantStatus.ACTIVE);
+        UserEntity inviter = createUser("suspended-user-inviter", "Inviter Name", "InviterPassword123");
+        UserEntity existing = createUser("suspended-global-user", "Suspended User", "ExistingPassword123");
+        existing.setStatus(UserStatus.SUSPENDED);
+        userRepository.saveAndFlush(existing);
+        WmsGeneratedIdentityActionToken generated =
+                issueInvitation(existing.getId(), tenant, inviter, existing.getEmail());
+
+        assertThrows(WmsIdentityActionTokenRejectedException.class,
+                () -> acceptanceService.acceptForExistingUser(generated.rawToken(), existing.getPublicId()));
+
+        assertTrue(membershipRepository.findByTenantIdAndUserId(tenant.getId(), existing.getId()).isEmpty());
+        var token = tokenStorage.findByDigest(
+                generated.digest(), WmsIdentityActionTokenPurpose.INVITATION).orElseThrow();
+        assertNull(token.consumedAt(), "suspended global user must not consume the invitation");
     }
 
     private TenantEntity createTenant(TenantStatus status) {
