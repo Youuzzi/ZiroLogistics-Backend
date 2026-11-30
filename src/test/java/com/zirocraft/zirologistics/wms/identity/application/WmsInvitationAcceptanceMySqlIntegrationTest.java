@@ -186,6 +186,34 @@ class WmsInvitationAcceptanceMySqlIntegrationTest {
     }
 
     @Test
+    void rejectsPasswordResetActionTokenWhenAcceptingInvitation() {
+        TenantEntity tenant = createTenant(TenantStatus.ACTIVE);
+        UserEntity inviter = createUser("password-reset-purpose-inviter", "Inviter Name", "InviterPassword123");
+        String email = uniqueEmail("password-reset-purpose");
+        WmsGeneratedIdentityActionToken generated = tokenGenerator.generate();
+        Instant now = Instant.now();
+        new TransactionTemplate(transactionManager).execute(status -> tokenStorage.insert(
+                generated.digest(),
+                WmsIdentityActionTokenPurpose.PASSWORD_RESET,
+                null,
+                tenant.getId(),
+                inviter.getId(),
+                email,
+                now.plusSeconds(86_400),
+                now));
+
+        assertThrows(WmsIdentityActionTokenRejectedException.class,
+                () -> acceptanceService.acceptForNewUser(
+                        generated.rawToken(), "Wrong Purpose User", "StrongPassword123"));
+
+        assertTrue(userRepository.findByEmail(email).isEmpty());
+        var token = tokenStorage.findByDigest(
+                generated.digest(), WmsIdentityActionTokenPurpose.PASSWORD_RESET).orElseThrow();
+        assertNull(token.consumedAt(),
+                "invitation rejection must not consume a password-reset token");
+    }
+
+    @Test
     void suspendedTenantCannotAcceptInvitationOrCreateUser() {
         TenantEntity tenant = createTenant(TenantStatus.SUSPENDED);
         UserEntity inviter = createUser("suspended-inviter", "Inviter Name", "InviterPassword123");
