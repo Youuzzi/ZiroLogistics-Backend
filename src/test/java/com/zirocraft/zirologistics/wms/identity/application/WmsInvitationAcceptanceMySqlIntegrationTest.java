@@ -264,7 +264,7 @@ class WmsInvitationAcceptanceMySqlIntegrationTest {
         UserEntity inviter = createUser("suspended-user-inviter", "Inviter Name", "InviterPassword123");
         UserEntity existing = createUser("suspended-global-user", "Suspended User", "ExistingPassword123");
         existing.setStatus(UserStatus.SUSPENDED);
-        existing = userRepository.saveAndFlush(existing);
+        userRepository.saveAndFlush(existing);
         WmsGeneratedIdentityActionToken generated =
                 issueInvitation(existing.getId(), tenant, inviter, existing.getEmail());
 
