@@ -126,7 +126,7 @@ The following existing documents contain statements that are stale relative to t
 1. `docs/architecture/platform-administration-and-operations.md` identifies the production controller, bounded management routes and metadata-only support consumer; the API inventory must remain aligned with controller source as routes change.
 2. `docs/architecture/platform-authorization-contract.md` and `docs/architecture/platform-administration-implementation-plan.md` describe WMS-local authorization and management behavior, not a final cross-product policy or Central Platform adapter contract.
 3. `docs/audits/platform-http-api-readiness-2026-11-28.md` and `docs/audits/platform-control-plane-review-2026-11-27.md` predate the controller/read API work and are explicitly marked historical snapshots, not current status.
-4. Older lane and security audits predate PRs #433 and #434; they are marked historical and must not be used as the latest recovery-code/platform read API evidence.
+4. Older lane and security audits predate PRs #433/#434 (recovery-code and platform read API), #437 (foreign-tenant membership assignment rejection for picking/packing), #445 (inventory master-data barcode and nested lot/UOM read isolation), #446 (platform API safe error fallback), and #448 (mixed-tenant picking serial confirmation rejection). They are historical evidence and must not override these narrowly scoped mainline results.
 
 Document ownership is explicit: the Central Platform integration architecture owns cross-product principles and product readiness; this source audit owns WMS source-backed implementation facts; WMS administration/authorization documents own WMS-local implementation detail. Historical audit snapshots are retained and labeled, not silently deleted.
 
