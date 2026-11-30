@@ -113,6 +113,14 @@ Do not mark P0.2 complete until the full route-to-query, runtime HTTP, nested/bu
 
 - **#464 — invitation acceptance HTTP boundary:** MockMvc exercises public new-user acceptance through the configured WMS security chain, existing-account acceptance with an authenticated principal, and blank-token HTTP validation. The existing-account service receives the authenticated user's public ID rather than a caller-supplied identity. This is HTTP/security-chain evidence with a mocked application service; token purpose and persistence semantics remain covered by separate MySQL tests.
 - **#465 — inactive identity lifecycle:** MySQL 8.4/Testcontainers tests reject existing-account acceptance when the target tenant membership is SUSPENDED or REMOVED, and reject acceptance by a SUSPENDED global user. Rejected invitation tokens remain unconsumed and membership state is unchanged / not created. This supplements existing suspended-tenant and token-purpose tests.
-- **#463 — inventory HTTP routing:** Adds authenticated MockMvc checks for static `/items/lookup` route resolution and nested item-lot forwarding of the authenticated principal and parent item public ID. Do not count it as merged evidence until Backend CI completes successfully; CodeQL and authenticated DAST alone are insufficient.
+- **#463 — inventory HTTP routing (merged):** Authenticated MockMvc checks cover static `/items/lookup` route resolution and nested item-lot forwarding of the authenticated principal and parent item public ID. Backend CI, CodeQL and authenticated DAST passed before merge. This remains focused HTTP/security-chain evidence; it does not certify the other inventory mappings or MySQL A/B behavior.
 
 These additions do not certify all identity lifecycle state transitions, all 21 inventory mappings, or the full runtime Spring mapping registry.
+
+
+## 13. Merged inventory HTTP routing evidence — 2026-11-30
+
+- **#463 — inventory master-data HTTP boundary:** Backend CI (full regression, WMS packaging and Docker image), CodeQL and authenticated WMS API DAST all completed successfully. The PR was merged after the rerun of the previously cancelled Backend CI job.
+- The MockMvc tests prove the static `GET /items/lookup` route is selected instead of the item-detail route, and that authenticated principal plus parent item public ID are forwarded to the lookup/lot service methods.
+- Evidence classification: **HTTP boundary verified** for these two route paths only. Application services are mocked in this focused test; it is not MySQL A/B evidence and does not certify all 21 inventory master-data mappings.
+- P0.2 remains IN PROGRESS. Remaining work includes the effective Spring mapping registry, other inventory mappings and nested/bulk parent-child cases, seven-workflow reporting MySQL A/B coverage, and async worker/command-runner tenant identity.
