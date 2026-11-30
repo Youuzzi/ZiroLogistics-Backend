@@ -88,3 +88,23 @@ Do not infer broad coverage from test class names or the total number of tests.
 5. **HTTP coverage:** existing MySQL service-level regressions must not be labelled HTTP-boundary verified unless the real route, security chain and principal forwarding are exercised.
 
 The next implementation PR should be selected only after the route-to-query matrix identifies a concrete uncovered high-risk path; do not add broad duplicate tests merely to increase test count.
+
+## 10. Latest merged evidence — replenishment, stock count and transfer (2026-11-30)
+
+- **#458 — replenishment confirmation:** MySQL 8.4/Testcontainers test rejects Tenant B serial ID submitted for Tenant A replenishment confirmation. It verifies no Tenant A inventory ledger, confirmation, confirmation-serial link or audit row is added; task and serial locations remain unchanged; a valid Tenant A serial can subsequently complete the task.
+- **#460 — stock-count observation:** MySQL 8.4/Testcontainers test rejects Tenant B serial ID submitted against Tenant A stock-count line. It verifies no stock-count result, serial link or audit row is added and then records Tenant A's own serial successfully.
+- **#461 — transfer dispatch:** MySQL 8.4/Testcontainers test rejects Tenant B allocation ID in Tenant A dispatch. It verifies Tenant A transfer remains RELEASED, on-hand and ledger are unchanged, Tenant B transfer remains DRAFT, and Tenant A's own allocation dispatch succeeds.
+
+These tests establish only the named service-operation boundaries. They are not HTTP-boundary evidence and do not certify every route, bulk combination, race, or transfer/replenishment/stock-count mutation.
+
+## 11. Existing shipment-allocation MySQL evidence and remaining focus
+
+Existing shipment allocation evidence in `WmsOutboundShipmentMySqlIntegrationTest` includes `outboundAllocationRejectsForeignTenantNestedShipmentLineWithoutReservingStock` and `outboundAllocationRejectsMixedTenantBulkSerialIdsAtomically`. These are MySQL integration tests for a foreign shipment-line parent/child ID and a mixed-tenant serial collection, respectively; they do not certify every allocation reference or transition.\n\n1. Identity/invitation HTTP boundary, including inactive membership/tenant/user changes and selector binding.
+2. Effective Spring mapping registry and real HTTP/security-chain/principal-forwarding coverage for high-risk tenant routes.
+3. Other shipment allocation references and untested shipment state transitions beyond the existing foreign nested-line and mixed-tenant bulk-serial cases.
+4. Remaining parent-child/bulk IDs for packing, stock count, transfer and replenishment beyond the exact cases now covered.
+5. Inventory master-data 21 mapping HTTP/query/concurrency matrix; the existing source trace is a source-review artifact and not complete runtime verification.
+6. MySQL A/B tests for all seven reporting workflows; current #456 evidence is SQL-construction/service-query level.
+7. Async worker and command-runner tenant identity and failure behavior.
+
+Do not mark P0.2 complete until the full route-to-query, runtime HTTP, nested/bulk, worker and evidence exit criteria are met.
