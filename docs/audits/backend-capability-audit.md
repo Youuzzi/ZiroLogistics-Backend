@@ -179,7 +179,8 @@ No item/category/lot hard-delete operation is exposed; status-based lifecycle is
 
 ### 5.6 Next CAP-003 tasks
 
-1. Enumerate every warehouse, location, category, item, UOM, identifier and lot route with DTO constraints and response shape.\n2. Audit the V1 business-partner schema and all inbound/outbound/shipping partner lookups; define the ownership/API gap.\n3. Produce an approved WMS reporting catalogue and classify the current operational summary against it.
+1. Enumerate every warehouse, location, category, item, UOM, identifier and lot route with DTO constraints and response shape.
+2. Audit the V1 business-partner schema and all inbound/outbound/shipping partner lookups; define the ownership/API gap.\n3. Produce an approved WMS reporting catalogue and classify the current operational summary against it.
 4. Trace every route through service methods to SQL and verify permission code, tenant predicates, parent constraints and audit behavior.
 5. Review lifecycle semantics (status vs archive/delete), uniqueness scope, item category hierarchy behavior and warehouse/location operational restrictions with the product workflow.
 6. Define minimum search/filter/sort/pagination and bulk import needs for SME warehouse scale.
