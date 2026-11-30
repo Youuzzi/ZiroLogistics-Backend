@@ -7,7 +7,7 @@ import com.zirocraft.zirologistics.wms.platform.tenancy.application.PlatformTena
 import com.zirocraft.zirologistics.wms.tenancy.application.WmsTenantLifecycleRejectedException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
-import org.springframework.http.converter.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import jakarta.validation.ConstraintViolationException;
