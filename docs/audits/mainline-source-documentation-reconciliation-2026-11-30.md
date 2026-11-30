@@ -1,8 +1,8 @@
 # Mainline Source-to-Documentation Reconciliation — 2026-11-30
 
-**Repository:** `Youuzzi/ZiroLogistics-Backend`  
-**Source baseline:** `main` at `56f98bdf9e42a54e34561b4a418bcb51cdedee2a` (latest merged WMS source change in this audit)  
-**Documentation baseline:** `main` at `025342b619b7bbfbd23dc6a16dc9f99a8d8e591b`  
+**Repository:** `Youuzzi/ZiroLogistics-Backend`
+**Source baseline:** `main` at `56f98bdf9e42a54e34561b4a418bcb51cdedee2a` (latest merged WMS source change in this audit)
+**Documentation baseline:** `main` at `025342b619b7bbfbd23dc6a16dc9f99a8d8e591b`
 **Scope:** Merged-main source, migrations, tests, canonical documentation, current roadmap/handoff, and dated audit documents whose old findings could be mistaken for current implementation status. Open PR branches are excluded.
 
 ## 1. Mainline inventory verified
