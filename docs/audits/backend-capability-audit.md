@@ -57,7 +57,7 @@ This is an evidence-led first pass from the current source inventory, the WMS AP
 | Tenant RBAC and permission governance | PARTIAL | Membership access, role management, permission policy/risk registry and migrations; 13 immutable operational role templates plus a separate TENANT_OWNER role | Current catalogue/delegation allowlist exposes 20 codes; operational templates provide workflow permissions, but custom roles cannot combine most workflow execution/commit permissions. Verify SoD enforcement and role assignment ergonomics; see the existing RBAC and single-operator audits |
 | Warehouse and location master data | IMPLEMENTED BASELINE | `warehouse` services/controllers and V10 schema | Review complete CRUD/status/parent hierarchy, capacity/constraints, warehouse lifecycle and all list/detail/query contracts |
 | Item/category/UOM master data | IMPLEMENTED BASELINE | `inventory` master-data service/controller and V11 schema | Review item lifecycle, category hierarchy, UOM precision/conversion, identifiers/barcodes, duplicate rules and bulk behavior |
-| Inventory query, reservation and posting | IMPLEMENTED BASELINE | Inventory query/reservation/posting services and V11/V12 schema | Verify stock ledger invariants, reservation lifecycle, reversals, idempotency, costing/valuation scope, negative stock policy and concurrency |
+| Inventory query, reservation and posting | PARTIAL | Dedicated posting boundary, balance/ledger query, reservation and serial lifecycle services; V11/V12 schema | Reservation service exposes reserve and consume but no release/reversal operation. Audit cancellation/compensation, allocation reconciliation, valuation/costing scope, negative-stock policy and concurrency |
 | Inbound receiving | IMPLEMENTED BASELINE | Inbound receiving service/controller and V13 permission/schema | Service surface currently exposes list/get/create/add-line/post; no receipt edit/cancel command was found. Audit partial/over-receipt, discrepancy, lot/serial capture and reversal requirements |
 | Putaway | IMPLEMENTED BASELINE | Putaway service/controller and V14 permission/schema | Service surface currently exposes create/ready/assign/start/confirm; no cancel/reopen/reversal command was found. Audit task generation, location recommendation, partial putaway and stock movement invariants |
 | Outbound shipment | IMPLEMENTED BASELINE | Outbound shipment service/controller and V15 schema | Service surface currently exposes list/get/create/add-line/allocate/release; schema includes CANCELLED but no cancel command/route was found. Audit partial allocation, backorder, reservation release and shipping handoff |
@@ -177,7 +177,18 @@ No item/category/lot hard-delete operation is exposed; status-based lifecycle is
 3. **Several workflow services expose only forward-path commands.** The current public method inventory for receiving, putaway, outbound, picking, packing and shipping does not show complete correction/cancellation/reopen/return operations. For outbound specifically, the schema permits a `CANCELLED` state but no cancellation application command or HTTP route was found in the reviewed service/controller. Confirm business requirements and define safe cancellation/compensation semantics before implementation.
 4. These are feature-surface findings, not an instruction to add every conceivable ERP feature. Purchase orders, sales orders, carrier integrations, labels, returns, advanced reports and batch import/export must be classified as required-now, integration-owned, or future scope with an explicit product decision.
 
-### 5.6 Next CAP-003 tasks
+### 5.6 Initial CAP-004 finding — inventory reservation lifecycle
+
+The first inventory service surface review found:
+- `WmsInventoryPostingService` is documented as the sole application boundary for inventory balance, ledger and serial writes. It supports controlled movement types including receipt, issue, transfer, transfer dispatch/receipt, adjustment in/out, return, damage, status change and opening balance.
+- `WmsInventoryQueryService` exposes tenant-scoped balance and ledger reads with page/size parameters.
+- `WmsInventoryReservationService` exposes only `reserve` and `consume`. It updates aggregate `inventory_balances.reserved_qty`; no release/reversal method is present in the inspected service.
+- The outbound shipment allocation path reserves stock, while picking consumes reservations. Since the outbound service currently has no cancellation command, the product has no reviewed application path to release a reservation after an allocation is abandoned or cancelled.
+- This is a concrete lifecycle capability gap to resolve before claiming reservation lifecycle completeness. The fix must reconcile shipment allocation state, serial allocation state, reserved quantity, idempotency and audit atomically; do not add a direct SQL decrement shortcut.
+
+CAP-004 is now IN PROGRESS. The full inventory audit still needs schema-level balance/ledger invariants, movement semantics, stock-status transitions, reservation/serial reconciliation, count-freeze interaction, and MySQL concurrency/rollback evidence.
+
+### 5.7 Next CAP-003 tasks
 
 1. Enumerate every warehouse, location, category, item, UOM, identifier and lot route with DTO constraints and response shape.
 2. Audit the V1 business-partner schema and all inbound/outbound/shipping partner lookups; define the ownership/API gap.\n3. Produce an approved WMS reporting catalogue and classify the current operational summary against it.
@@ -250,7 +261,7 @@ Audit each domain using the same checklist and record source references, endpoin
 - Identify missing test cases without treating them as missing features.
 - Verify deployment, observability, retry, backup/restore and recovery requirements.
 
-## 7. Recommended audit order
+## 8. Recommended audit order
 
 1. Identity, tenant lifecycle, RBAC and provisioning — these define who can use every other capability.
 2. Warehouse, location, item, category, UOM and inventory — master data and stock invariants.
@@ -264,14 +275,14 @@ Audit each domain using the same checklist and record source references, endpoin
 
 Security P0 work and active PRs continue in parallel. Audit sequencing does not authorize risky production changes, bootstrap credentials, or payment integration.
 
-## 8. Initial work queue
+## 9. Initial work queue
 
 | ID | Work item | Type | Priority | Status |
 |---|---|---|---|---|
 | CAP-001 | Establish capability register and status vocabulary | Audit/governance | P0 | IN PROGRESS |
 | CAP-002 | Identity, membership, invitation and RBAC workflow audit | Feature + security | P0 | IN PROGRESS |
 | CAP-003 | Warehouse and master-data functional audit | Feature | P0 | IN PROGRESS |
-| CAP-004 | Inventory ledger, reservation and posting audit | Feature + integrity | P0 | NOT STARTED |
+| CAP-004 | Inventory ledger, reservation and posting audit | Feature + integrity | P0 | IN PROGRESS |
 | CAP-005 | Inbound and putaway workflow audit | Feature | P0 | NOT STARTED |
 | CAP-006 | Outbound, picking, packing and shipping workflow audit | Feature | P0 | NOT STARTED |
 | CAP-007 | Transfer, stock count, adjustment and replenishment audit | Feature | P0 | NOT STARTED |
@@ -281,7 +292,7 @@ Security P0 work and active PRs continue in parallel. Audit sequencing does not 
 | CAP-011 | Worker, observability and operations audit | Operations | P1 | NOT STARTED |
 | CAP-012 | SaaS entitlement/subscription/billing architecture | Architecture | P2 | NOT STARTED |
 
-## 9. Source documents and evidence boundaries
+## 10. Source documents and evidence boundaries
 
 - `docs/roadmap/stage16-master-roadmap-tracker.md` — security work package and merged evidence tracker.
 - `docs/roadmap/backend-improvement-roadmap.md` — security, API and operations backlog.
