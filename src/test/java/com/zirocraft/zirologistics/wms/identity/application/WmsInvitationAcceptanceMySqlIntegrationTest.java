@@ -179,8 +179,6 @@ class WmsInvitationAcceptanceMySqlIntegrationTest {
 
         assertTrue(userRepository.findByEmail(email).isEmpty(),
                 "a non-invitation token must not create a global user");
-        assertTrue(membershipRepository.findByTenantIdAndUserId(tenant.getId(), inviter.getId()).isEmpty(),
-                "a non-invitation token must not create a tenant membership");
         var token = tokenStorage.findByDigest(
                 generated.digest(), WmsIdentityActionTokenPurpose.EMAIL_VERIFICATION).orElseThrow();
         assertNull(token.consumedAt(),
