@@ -438,6 +438,58 @@ class WmsStockCountMySqlIntegrationTest {
     }
 
     @Test
+    void stockCountResultRejectsForeignTenantSerialWithoutPersistingObservation() {
+        fixture = fixture("SERIAL");
+        Fixture foreign = fixture("SERIAL");
+        receiveSerials(fixture, List.of("COUNT-OWN-" + UUID.randomUUID()));
+        receiveSerials(foreign, List.of("COUNT-FOREIGN-" + UUID.randomUUID()));
+
+        String countPublicId = createAndPlan(fixture);
+        Map<String, Object> started = stockCountService.start(fixture.principal(), countPublicId);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> lines = (List<Map<String, Object>>) started.get("lines");
+        String linePublicId = (String) lines.getFirst().get("publicId");
+        String ownSerialId = jdbc.queryForObject("""
+                SELECT public_id FROM inventory_serials WHERE tenant_id=? AND item_id=(
+                  SELECT id FROM items WHERE tenant_id=? AND public_id=?
+                )
+                """, String.class, fixture.tenantId(), fixture.tenantId(), fixture.itemPublicId());
+        String foreignSerialId = jdbc.queryForObject("""
+                SELECT public_id FROM inventory_serials WHERE tenant_id=? AND item_id=(
+                  SELECT id FROM items WHERE tenant_id=? AND public_id=?
+                )
+                """, String.class, foreign.tenantId(), foreign.tenantId(), foreign.itemPublicId());
+
+        long resultsBefore = count("SELECT COUNT(*) FROM stock_count_results WHERE tenant_id=?", fixture.tenantId());
+        long serialLinksBefore = count(
+                "SELECT COUNT(*) FROM stock_count_result_serials WHERE tenant_id=?", fixture.tenantId());
+        long auditBefore = count("SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id=?", fixture.tenantId());
+
+        assertThrows(com.zirocraft.zirologistics.wms.application.WmsResourceNotFoundException.class,
+                () -> stockCountService.recordResult(fixture.principal(), countPublicId, linePublicId,
+                        new WmsStockCountManagementService.RecordCountResultCommand(
+                                BigDecimal.ONE, List.of(foreignSerialId),
+                                "Reject foreign tenant serial observation")));
+
+        assertEquals(resultsBefore,
+                count("SELECT COUNT(*) FROM stock_count_results WHERE tenant_id=?", fixture.tenantId()));
+        assertEquals(serialLinksBefore,
+                count("SELECT COUNT(*) FROM stock_count_result_serials WHERE tenant_id=?", fixture.tenantId()));
+        assertEquals(auditBefore,
+                count("SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id=?", fixture.tenantId()));
+        assertEquals(1, count("SELECT COUNT(*) FROM inventory_serials WHERE tenant_id=? AND public_id=?",
+                foreign.tenantId(), foreignSerialId));
+
+        stockCountService.recordResult(fixture.principal(), countPublicId, linePublicId,
+                new WmsStockCountManagementService.RecordCountResultCommand(
+                        BigDecimal.ONE, List.of(ownSerialId), "Record owned tenant serial observation"));
+        assertEquals(resultsBefore + 1,
+                count("SELECT COUNT(*) FROM stock_count_results WHERE tenant_id=?", fixture.tenantId()));
+        assertEquals(serialLinksBefore + 1,
+                count("SELECT COUNT(*) FROM stock_count_result_serials WHERE tenant_id=?", fixture.tenantId()));
+    }
+
+    @Test
     void activeCountCanAddAnUnexpectedItemAsZeroExpectedLine() {
         receive(fixture, "2.0000");
         String countPublicId = createAndPlan(fixture);
