@@ -289,6 +289,164 @@ class WmsInventoryPostingMySqlIntegrationTest {
         assertEquals(auditBeforeB, count("SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id = ? AND event_type = 'INVENTORY_MOVEMENT_POSTED'", tenantB.tenantId()));
     }
 
+
+    @Test
+    void operationalSummarySeparatesAllSevenWorkflowAggregatesAcrossTenants() {
+        Fixture tenantB = fixture("NONE");
+        insertReportingWorkflowDocuments(fixture, "A", false);
+        insertReportingWorkflowDocuments(tenantB, "B", true);
+
+        Map<String, Object> tenantASummary = reportingService.operationalSummary(fixture.principal());
+        Map<String, Object> tenantBSummary = reportingService.operationalSummary(tenantB.principal());
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> tenantAWorkflows =
+                (Map<String, Object>) tenantASummary.get("workflowDocumentsByStatus");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> tenantBWorkflows =
+                (Map<String, Object>) tenantBSummary.get("workflowDocumentsByStatus");
+
+        assertEquals(Set.of("inboundReceipts", "putawayTasks", "outboundShipments",
+                "interWarehouseTransfers", "replenishmentTasks", "stockCounts", "inventoryAdjustments"),
+                tenantAWorkflows.keySet());
+        assertEquals(tenantAWorkflows.keySet(), tenantBWorkflows.keySet());
+
+        assertWorkflowStatus(tenantAWorkflows, "inboundReceipts", "IN_PROGRESS");
+        assertWorkflowStatus(tenantBWorkflows, "inboundReceipts", "COMPLETED");
+        assertWorkflowStatus(tenantAWorkflows, "putawayTasks", "READY");
+        assertWorkflowStatus(tenantBWorkflows, "putawayTasks", "COMPLETED");
+        assertWorkflowStatus(tenantAWorkflows, "outboundShipments", "RELEASED");
+        assertWorkflowStatus(tenantBWorkflows, "outboundShipments", "SHIPPED");
+        assertWorkflowStatus(tenantAWorkflows, "interWarehouseTransfers", "RELEASED");
+        assertWorkflowStatus(tenantBWorkflows, "interWarehouseTransfers", "RECEIVED");
+        assertWorkflowStatus(tenantAWorkflows, "replenishmentTasks", "READY");
+        assertWorkflowStatus(tenantBWorkflows, "replenishmentTasks", "COMPLETED");
+        assertWorkflowStatus(tenantAWorkflows, "stockCounts", "PLANNED");
+        assertWorkflowStatus(tenantBWorkflows, "stockCounts", "APPROVED");
+        assertWorkflowStatus(tenantAWorkflows, "inventoryAdjustments", "SUBMITTED");
+        assertWorkflowStatus(tenantBWorkflows, "inventoryAdjustments", "POSTED");
+    }
+
+    private void assertWorkflowStatus(Map<String, Object> workflows, String key, String expectedStatus) {
+        Object value = workflows.get(key);
+        assertInstanceOf(List.class, value, key);
+        List<?> rows = (List<?>) value;
+        assertEquals(1, rows.size(), key + " must contain only the requesting tenant's document status");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> row = (Map<String, Object>) rows.getFirst();
+        assertEquals(expectedStatus, row.get("status"), key);
+        assertEquals(1L, ((Number) row.get("documentCount")).longValue(), key);
+    }
+
+    private void insertReportingWorkflowDocuments(Fixture f, String suffix, boolean tenantB) {
+        String receiptStatus = tenantB ? "COMPLETED" : "IN_PROGRESS";
+        String putawayStatus = tenantB ? "COMPLETED" : "READY";
+        String shipmentStatus = tenantB ? "SHIPPED" : "RELEASED";
+        String transferStatus = tenantB ? "RECEIVED" : "RELEASED";
+        String replenishmentStatus = tenantB ? "COMPLETED" : "READY";
+        String stockCountStatus = tenantB ? "APPROVED" : "PLANNED";
+        String adjustmentStatus = tenantB ? "POSTED" : "SUBMITTED";
+
+        String supplierCode = "RPT_SUP_" + suffix + "_" + UUID.randomUUID().toString().substring(0, 8);
+        String customerCode = "RPT_CUS_" + suffix + "_" + UUID.randomUUID().toString().substring(0, 8);
+        jdbc.update("""
+                INSERT INTO business_partners (public_id, tenant_id, partner_code, partner_name, status)
+                VALUES (?, ?, ?, 'Reporting Test Supplier', 'ACTIVE')
+                """, UUID.randomUUID().toString(), f.tenantId(), supplierCode);
+        jdbc.update("""
+                INSERT INTO business_partners (public_id, tenant_id, partner_code, partner_name, status)
+                VALUES (?, ?, ?, 'Reporting Test Customer', 'ACTIVE')
+                """, UUID.randomUUID().toString(), f.tenantId(), customerCode);
+        long supplierId = jdbc.queryForObject(
+                "SELECT id FROM business_partners WHERE tenant_id = ? AND partner_code = ?",
+                Long.class, f.tenantId(), supplierCode);
+        long customerId = jdbc.queryForObject(
+                "SELECT id FROM business_partners WHERE tenant_id = ? AND partner_code = ?",
+                Long.class, f.tenantId(), customerCode);
+        long warehouseId = jdbc.queryForObject(
+                "SELECT id FROM warehouses WHERE tenant_id = ? AND public_id = ?",
+                Long.class, f.tenantId(), f.warehousePublicId());
+        long locationId = jdbc.queryForObject(
+                "SELECT id FROM warehouse_locations WHERE tenant_id = ? AND public_id = ?",
+                Long.class, f.tenantId(), f.locationPublicId());
+
+        String receiptPublicId = UUID.randomUUID().toString();
+        String receiptNumber = "RPT-IN-" + suffix + "-" + UUID.randomUUID().toString().substring(0, 8);
+        jdbc.update("""
+                INSERT INTO inbound_receipts
+                  (public_id, tenant_id, warehouse_id, supplier_partner_id, document_number,
+                   receipt_type, status, receiving_location_id, created_by_membership_id)
+                VALUES (?, ?, ?, ?, ?, 'PURCHASE', ?, ?, ?)
+                """, receiptPublicId, f.tenantId(), warehouseId, supplierId, receiptNumber,
+                receiptStatus, locationId, f.membershipId());
+        long receiptId = jdbc.queryForObject(
+                "SELECT id FROM inbound_receipts WHERE tenant_id = ? AND public_id = ?",
+                Long.class, f.tenantId(), receiptPublicId);
+
+        jdbc.update("""
+                INSERT INTO putaway_tasks
+                  (public_id, tenant_id, warehouse_id, inbound_receipt_id, task_number,
+                   status, created_by_membership_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """, UUID.randomUUID().toString(), f.tenantId(), warehouseId, receiptId,
+                "RPT-PA-" + suffix + "-" + UUID.randomUUID().toString().substring(0, 8),
+                putawayStatus, f.membershipId());
+
+        jdbc.update("""
+                INSERT INTO outbound_shipments
+                  (public_id, tenant_id, warehouse_id, customer_partner_id, document_number,
+                   shipment_type, status, created_by_membership_id)
+                VALUES (?, ?, ?, ?, ?, 'SALES', ?, ?)
+                """, UUID.randomUUID().toString(), f.tenantId(), warehouseId, customerId,
+                "RPT-OUT-" + suffix + "-" + UUID.randomUUID().toString().substring(0, 8),
+                shipmentStatus, f.membershipId());
+
+        String destinationWarehousePublicId = UUID.randomUUID().toString();
+        jdbc.update("""
+                INSERT INTO warehouses (public_id, tenant_id, warehouse_code, warehouse_name, status)
+                VALUES (?, ?, ?, 'Reporting Test Destination', 'ACTIVE')
+                """, destinationWarehousePublicId, f.tenantId(),
+                "RPT-WH-" + suffix + "-" + UUID.randomUUID().toString().substring(0, 8));
+        long destinationWarehouseId = jdbc.queryForObject(
+                "SELECT id FROM warehouses WHERE tenant_id = ? AND public_id = ?",
+                Long.class, f.tenantId(), destinationWarehousePublicId);
+        jdbc.update("""
+                INSERT INTO stock_transfers
+                  (public_id, tenant_id, source_warehouse_id, destination_warehouse_id,
+                   document_number, transfer_type, status, created_by_membership_id)
+                VALUES (?, ?, ?, ?, ?, 'STANDARD', ?, ?)
+                """, UUID.randomUUID().toString(), f.tenantId(), warehouseId, destinationWarehouseId,
+                "RPT-TR-" + suffix + "-" + UUID.randomUUID().toString().substring(0, 8),
+                transferStatus, f.membershipId());
+
+        jdbc.update("""
+                INSERT INTO replenishment_tasks
+                  (public_id, tenant_id, warehouse_id, task_number, task_type, status,
+                   priority, created_by_membership_id)
+                VALUES (?, ?, ?, ?, 'MANUAL', ?, 'NORMAL', ?)
+                """, UUID.randomUUID().toString(), f.tenantId(), warehouseId,
+                "RPT-RP-" + suffix + "-" + UUID.randomUUID().toString().substring(0, 8),
+                replenishmentStatus, f.membershipId());
+
+        jdbc.update("""
+                INSERT INTO stock_counts
+                  (public_id, tenant_id, warehouse_id, document_number, count_type,
+                   count_mode, status, created_by_membership_id)
+                VALUES (?, ?, ?, ?, 'CYCLE_COUNT', 'BLIND', ?, ?)
+                """, UUID.randomUUID().toString(), f.tenantId(), warehouseId,
+                "RPT-SC-" + suffix + "-" + UUID.randomUUID().toString().substring(0, 8),
+                stockCountStatus, f.membershipId());
+
+        jdbc.update("""
+                INSERT INTO inventory_adjustments
+                  (public_id, tenant_id, warehouse_id, document_number, adjustment_type,
+                   status, reason_code, created_by_membership_id)
+                VALUES (?, ?, ?, ?, 'CORRECTION', ?, 'REPORTING_TEST', ?)
+                """, UUID.randomUUID().toString(), f.tenantId(), warehouseId,
+                "RPT-ADJ-" + suffix + "-" + UUID.randomUUID().toString().substring(0, 8),
+                adjustmentStatus, f.membershipId());
+    }
+
     @Test
     void operationalSummaryIsReadOnlyAndStrictlyScopedToAuthenticatedTenant() {
         post(fixture, UUID.randomUUID(), "RECEIPT",
