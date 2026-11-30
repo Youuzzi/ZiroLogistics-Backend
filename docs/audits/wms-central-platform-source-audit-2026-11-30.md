@@ -124,7 +124,7 @@ Do not connect Central Platform to WMS MySQL. Extraction must preserve WMS tenan
 The following existing documents contain statements that are stale relative to the current source baseline:
 
 1. `docs/architecture/platform-administration-and-operations.md` has been partially reconciled: it now identifies the production controller, bounded read routes and metadata-only support consumer, while remaining authentication/MFA/bootstrap gaps must stay explicit.
-2. `docs/architecture/platform-authorization-contract.md` and `docs/architecture/platform-administration-implementation-plan.md` should be checked against the current controller/read API and the single metadata-only support consumer; do not infer broader support access.
+2. `docs/architecture/platform-authorization-contract.md` and `docs/architecture/platform-administration-implementation-plan.md` now describe the bounded controller/read API and single metadata-only support consumer; keep them aligned as new routes or consumers merge, and do not infer broader support access.
 3. `docs/architecture/platform-administration-implementation-plan.md` contains earlier claims that no platform HTTP surface exists; it needs reconciliation to the current routes while preserving incomplete authentication/MFA/bootstrap gaps.
 4. `docs/audits/platform-control-plane-review-2026-11-27.md` predates the controller/read API work and remains a historical snapshot, not current status.
 5. Some older lane audits predate PRs #433 and #434; they must not be used as the latest recovery-code/platform read API evidence.
@@ -148,7 +148,7 @@ These prove only the tested code paths. They do not prove production secrets are
 ## 7. Required next steps
 
 1. Keep WMS Stage 16 P0 security work as the active implementation priority.
-2. Reconcile stale platform architecture docs against this audit.
+2. Keep canonical platform architecture, authorization and implementation-plan documents synchronized with this audit; retain explicit historical labels on superseded snapshots.
 3. Review and approve the complete six-role permission matrix; no implicit permission inheritance.
 4. Complete platform authentication/MFA/recovery orchestration and login throttling before any bootstrap.
 5. Verify deployed platform and tenant signing keys are distinct without exposing secrets.
