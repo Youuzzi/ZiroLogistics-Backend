@@ -606,6 +606,103 @@ class WmsOutboundShipmentMySqlIntegrationTest {
     }
 
     @Test
+    void packingRejectsSameTenantPackageFromAnotherSessionWithoutCreatingEvidence() {
+        String shipmentA = createShipment(fixture);
+        String lineA = addLine(fixture, shipmentA, "5.0000");
+        shipmentService.allocate(fixture.principal(), shipmentA, lineA,
+                new WmsOutboundShipmentService.AllocationCommand(List.of(
+                        new WmsOutboundShipmentService.AllocationLine(
+                                fixture.receivingLocationPublicId(), null, new BigDecimal("5.0000"), List.of()))));
+        shipmentService.release(fixture.principal(), shipmentA);
+
+        String taskA = (String) pickingService.create(fixture.principal(),
+                new WmsPickingManagementService.CreatePickingCommand(shipmentA,
+                        "PICK-SAME-PARENT-" + UUID.randomUUID().toString().substring(0, 8), "NORMAL", null))
+                .get("public_id");
+        pickingService.assign(fixture.principal(), taskA,
+                new WmsPickingManagementService.AssignPickingCommand(fixture.membershipPublicId()));
+        pickingService.start(fixture.principal(), taskA);
+        String staging = UUID.randomUUID().toString();
+        long warehouseId = jdbc.queryForObject(
+                "SELECT id FROM warehouses WHERE tenant_id=? AND public_id=?", Long.class,
+                fixture.tenantId(), fixture.warehousePublicId());
+        jdbc.update("""
+                INSERT INTO warehouse_locations(public_id,tenant_id,warehouse_id,location_code,
+                  location_name,location_type,status)
+                VALUES(?,?,?,?,'Same Parent Staging','STAGING','ACTIVE')
+                """, staging, fixture.tenantId(), warehouseId,
+                "STG_SAME_PARENT_" + UUID.randomUUID().toString().substring(0, 8));
+        pickingService.confirm(fixture.principal(), taskA, 1,
+                new WmsPickingManagementService.ConfirmPickingCommand(
+                        UUID.randomUUID(), new BigDecimal("5.0000"), staging, List.of(), null));
+
+        String sessionA = (String) packingService.create(fixture.principal(),
+                new WmsPackingManagementService.CreateSessionCommand(shipmentA,
+                        "PACK-SAME-A-" + UUID.randomUUID().toString().substring(0, 8), null))
+                .get("public_id");
+        packingService.ready(fixture.principal(), sessionA);
+        packingService.assign(fixture.principal(), sessionA,
+                new WmsPackingManagementService.AssignSessionCommand(fixture.membershipPublicId()));
+        packingService.start(fixture.principal(), sessionA);
+        String packageA = (String) packingService.createPackage(fixture.principal(), sessionA,
+                new WmsPackingManagementService.CreatePackageCommand(
+                        "BOX-SAME-A-" + UUID.randomUUID().toString().substring(0, 8), "CARTON",
+                        null, null, null, null, null)).get("public_id");
+
+        String shipmentB = createShipment(fixture);
+        long shipmentBDbId = jdbc.queryForObject(
+                "SELECT id FROM outbound_shipments WHERE tenant_id=? AND public_id=?",
+                Long.class, fixture.tenantId(), shipmentB);
+        String sessionB = UUID.randomUUID().toString();
+        String packageB = UUID.randomUUID().toString();
+        jdbc.update("""
+                INSERT INTO packing_sessions(public_id,tenant_id,outbound_shipment_id,warehouse_id,
+                  packing_number,status,created_by_membership_id)
+                VALUES(?,?,?,?,?,'DRAFT',?)
+                """, sessionB, fixture.tenantId(), shipmentBDbId, warehouseId,
+                "PACK-SAME-B-" + UUID.randomUUID().toString().substring(0, 8),
+                fixture.principal().membershipId());
+        long sessionBDbId = jdbc.queryForObject(
+                "SELECT id FROM packing_sessions WHERE tenant_id=? AND public_id=?",
+                Long.class, fixture.tenantId(), sessionB);
+        jdbc.update("""
+                INSERT INTO packing_packages(public_id,tenant_id,packing_session_id,outbound_shipment_id,
+                  warehouse_id,package_number,package_type,status)
+                VALUES(?,?,?,?,?,?,'CARTON','OPEN')
+                """, packageB, fixture.tenantId(), sessionBDbId, shipmentBDbId, warehouseId,
+                "BOX-SAME-B-" + UUID.randomUUID().toString().substring(0, 8));
+
+        int packageLinesBefore = count("SELECT COUNT(*) FROM packing_package_lines WHERE tenant_id=?",
+                fixture.tenantId());
+        int confirmationsBefore = count("SELECT COUNT(*) FROM packing_confirmations WHERE tenant_id=?",
+                fixture.tenantId());
+        int auditBefore = count("SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id=?",
+                fixture.tenantId());
+        BigDecimal onHandBefore = onHand(fixture);
+
+        assertThrows(WmsResourceNotFoundException.class,
+                () -> packingService.addLine(fixture.principal(), sessionA, packageB,
+                        new WmsPackingManagementService.AddPackageLineCommand(
+                                UUID.randomUUID(), 1, BigDecimal.ONE, List.of(), "Wrong same-tenant parent")));
+
+        assertEquals(packageLinesBefore, count(
+                "SELECT COUNT(*) FROM packing_package_lines WHERE tenant_id=?", fixture.tenantId()));
+        assertEquals(confirmationsBefore, count(
+                "SELECT COUNT(*) FROM packing_confirmations WHERE tenant_id=?", fixture.tenantId()));
+        assertEquals(auditBefore, count(
+                "SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id=?", fixture.tenantId()));
+        assertEquals(onHandBefore, onHand(fixture));
+        assertEquals("IN_PROGRESS", packingService.get(fixture.principal(), sessionA).get("status"));
+        assertEquals("DRAFT", jdbc.queryForObject(
+                "SELECT status FROM packing_sessions WHERE tenant_id=? AND public_id=?",
+                String.class, fixture.tenantId(), sessionB));
+        assertEquals(1, count("SELECT COUNT(*) FROM packing_packages WHERE tenant_id=? AND public_id=?",
+                fixture.tenantId(), packageA));
+        assertEquals(1, count("SELECT COUNT(*) FROM packing_packages WHERE tenant_id=? AND public_id=?",
+                fixture.tenantId(), packageB));
+    }
+
+    @Test
     void packingRejectsAnExistingForeignTenantPackageInsideAnOwnedSession() {
         String shipmentId = createShipment(fixture);
         String lineId = addLine(fixture, shipmentId, "5.0000");
