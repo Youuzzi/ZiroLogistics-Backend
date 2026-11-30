@@ -12,6 +12,7 @@ Documentation is organized by purpose: current reference, architecture/design, a
 - [Tenant MFA contract](security/tenant-mfa-and-step-up-authentication-contract.md) — persistence foundations and incomplete orchestration.
 - [Tenant isolation and authorization](security/tenant-isolation-and-authorization.md) — current partial-verification baseline and authorization principles.
 - [WMS Central Platform source audit](audits/wms-central-platform-source-audit-2026-11-30.md) — current source-backed Platform implementation and gap register.
+- [Mainline source-to-documentation reconciliation](audits/mainline-source-documentation-reconciliation-2026-11-30.md) — current mainline inventory, merged implementation facts, documentation corrections and verification boundaries.
 - [Stage 16 master tracker](roadmap/stage16-master-roadmap-tracker.md) — current merged evidence, priority status and acceptance gates.
 - [Tenant route/controller inventory](audits/tenant-route-controller-inventory-2026-11-29.md) — current WMS route inventory and traceability limits.
 
