@@ -1510,6 +1510,34 @@ class WmsOutboundShipmentMySqlIntegrationTest {
         assertEquals("DRAFT", shipmentStatus(fixture, ownShipmentId));
     }
 
+
+    @Test
+    void outboundAllocationRejectsLineOwnedByAnotherShipmentInSameTenant() {
+        String firstShipmentId = createShipment(fixture);
+        String secondShipmentId = createShipment(fixture);
+        String secondShipmentLineId = addLine(fixture, secondShipmentId, "1.0000");
+
+        BigDecimal reservedBefore = reserved(fixture);
+        int allocationsBefore = count(
+                "SELECT COUNT(*) FROM outbound_shipment_allocations WHERE tenant_id = ?", fixture.tenantId());
+        int auditBefore = count(
+                "SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id = ?", fixture.tenantId());
+
+        assertThrows(WmsResourceNotFoundException.class, () -> shipmentService.allocate(
+                fixture.principal(), firstShipmentId, secondShipmentLineId,
+                new WmsOutboundShipmentService.AllocationCommand(List.of(
+                        new WmsOutboundShipmentService.AllocationLine(
+                                fixture.receivingLocationPublicId(), null, BigDecimal.ONE, List.of())))));
+
+        assertEquals(reservedBefore, reserved(fixture));
+        assertEquals(allocationsBefore, count(
+                "SELECT COUNT(*) FROM outbound_shipment_allocations WHERE tenant_id = ?", fixture.tenantId()));
+        assertEquals(auditBefore, count(
+                "SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id = ?", fixture.tenantId()));
+        assertEquals("DRAFT", shipmentStatus(fixture, firstShipmentId));
+        assertEquals("DRAFT", shipmentStatus(fixture, secondShipmentId));
+    }
+
     @Test
     void outboundAllocationRejectsMixedTenantBulkSerialIdsAtomically() {
         Fixture ownSerialTenant = fixture("SERIAL");
