@@ -1,7 +1,7 @@
 # WMS Tenant Route-to-Service Inventory — 2026-11-29
 
 **Status:** Controller inventory completed; service-to-query trace is still in progress. A focused recount on 2026-11-29 found the inventory master-data controller has 21 mapping annotations, not 20 as recorded in the initial table; the initial aggregate of 131 must therefore be treated as at least 132 pending a complete recount. This is not a tenant-isolation certification.
-**Source:** `main` at `34d5f88cc9e4474ba1a5bb04e8519d4011a74172` (latest merged WMS source baseline at the current reconciliation).
+**Source:** WMS source checkpoint `3491613f5d8f0596ee6b435359bd5d9ae259bbb5` (after #445, #446 and #448; docs-only merges followed).
 **Purpose:** Establish a current, reproducible route inventory before deeper SQL and worker verification.
 
 ## 1. Inventory result
@@ -45,7 +45,7 @@ Mapping counts above are derived from the `@GetMapping`, `@PostMapping`, `@PutMa
 - Each controller's mapping annotation count was recorded.
 - The WMS catch-all security-chain behavior was inspected.
 - Existing cross-tenant evidence was cross-checked against the current audit documents.
-- PR #437 is merged and adds MySQL 8.4 coverage rejecting tenant-B membership assignment to tenant-A picking tasks and packing sessions, with no status, assignee or audit side effects. PR #442 adds a separate MySQL 8.4 regression proving a mixed tenant-A/tenant-B serial list is rejected during picking confirmation without confirmation, ledger, audit, serial-allocation, task/shipment-state, reservation, or on-hand side effects. These close only the named cases.
+- PR #437 is merged and adds MySQL 8.4 coverage rejecting tenant-B membership assignment to tenant-A picking tasks and packing sessions, with no status, assignee or audit side effects. PR #448 adds a separate MySQL 8.4 regression proving a mixed tenant-A/tenant-B serial list is rejected during picking confirmation without confirmation, ledger, audit, serial-allocation, task/shipment-state, reservation, or on-hand side effects. PR #445 adds MySQL-backed foreign-tenant barcode lookup and nested item lot/UOM-conversion read rejection. These close only the named cases.
 
 ### Not yet verified
 - Every route's exact method signature, request DTO identifiers, and principal propagation.
@@ -95,3 +95,14 @@ Do not mark a route complete based only on its controller or service test class 
 - `docs/audits/tenant-isolation-review-2026-11-27.md`
 - `docs/audits/outbound-tenant-isolation-review-2026-11-27.md`
 - `docs/security/tenant-isolation-and-authorization.md`
+
+
+## 7. Mainline evidence refresh — 2026-11-30
+
+| PR | Mainline evidence | Boundary |
+|---|---|---|
+| #445 | Foreign-tenant barcode lookup and nested item lot/UOM-conversion reads are rejected with non-disclosing behavior; tenant-B data remains intact | MySQL 8.4/Testcontainers; selected inventory master-data read paths only |
+| #448 | Mixed-tenant serial IDs are rejected during picking confirmation with workflow, ledger, audit, allocation and quantity state unchanged | MySQL 8.4/Testcontainers; one picking confirmation path only |
+| #446 | Platform API generic error fallback and explicit MVC 400/405/415 mappings | Platform API error handling; not a tenant-isolation test |
+
+The 20-controller/132-annotation inventory is still the last enumerated route count, not a fresh Spring runtime mapping registry dump. Recount after any controller changes and do not infer effective routes from annotation totals alone.
