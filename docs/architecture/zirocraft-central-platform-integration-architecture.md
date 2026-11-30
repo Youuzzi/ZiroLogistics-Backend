@@ -217,7 +217,7 @@ CI must run unit, integration (real supported DB), HTTP/security, contract, DAST
 
 ## 13. Documentation/source drift
 
-Known drift in existing WMS documents is tracked in the [source audit](../audits/wms-central-platform-source-audit-2026-11-30.md). In particular, older platform administration and authorization documents claim no production platform controllers and no support consumer. Those claims are stale after the controller and scoped metadata consumer were merged. This new architecture and source audit are the current consolidated baseline; legacy documents must be reconciled before they are used as implementation instructions.
+Known drift in existing WMS documents is tracked in the [source audit](../audits/wms-central-platform-source-audit-2026-11-30.md). The canonical platform administration, authentication and authorization references now describe the bounded production controller and the single metadata-only support consumer. Dated reviews that recorded the earlier absence of controllers/consumers are explicitly marked historical. This architecture and the source audit are the current consolidated baseline; remaining historical snapshots must retain their original evidence scope and must not be used as current implementation instructions.
 
 ## 14. Explicit non-goals for current WMS Stage 16
 
