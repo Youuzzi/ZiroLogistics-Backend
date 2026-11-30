@@ -1,5 +1,7 @@
 # WMS Security Coverage Inventory
 
+> **Historical coverage snapshot (2026-11-27).** This inventory predates tenant recovery-code persistence (#433), bounded platform inventory reads (#434), and picking/packing assignee-isolation tests (#437). Its gaps are a dated planning baseline, not a current implementation inventory. Use the [Stage 16 master tracker](../roadmap/stage16-master-roadmap-tracker.md) and [Security/QA Verification Status](security-qa-closure-criteria.md) for current mainline status.
+
 **Purpose:** Preserve the security coverage inventory captured while tenant MFA lifecycle persistence (#358) was in progress. PR #358 has since merged; tenant MFA factor persistence exists, while end-to-end enrollment, verification, step-up, recovery, and one-time proof consumption remain incomplete and MFA remains disabled by default. This is an audit planning artifact, not a security certification or proof that every listed control is implemented.
 
 ## Baseline
