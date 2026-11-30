@@ -1,6 +1,6 @@
 # Backend Quality and Security Baseline
 
-**Snapshot date:** 2026-11-27  
+**Snapshot date:** 2026-11-27 (historical inventory; see [current verification status](security-qa-closure-criteria.md) for mainline updates)  
 **Repository checkpoint:** `148177826c5eebd56b6134851e5d901809549448`  
 **Status:** Security and QA work has produced substantial implementation and CI evidence, but verification remains incomplete. This document is a baseline and evidence boundary, not a production-readiness approval.
 
