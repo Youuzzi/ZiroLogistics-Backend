@@ -367,6 +367,77 @@ class WmsReplenishmentPlanningMySqlIntegrationTest {
 
 
     @Test
+    void confirmationCannotUseLineNumberThatExistsOnlyUnderAnotherSameTenantTask() {
+        Fixture own = fixture("NONE");
+        receive(own, own.sourceLocationPublicId(), "8.0000");
+        String secondDestination = uuid();
+        jdbc.update("""
+                INSERT INTO warehouse_locations
+                  (public_id, tenant_id, warehouse_id, location_code, location_name, location_type, status)
+                VALUES (?, ?, ?, ?, 'Second Replenishment Destination', 'PICKING', 'ACTIVE')
+                """, secondDestination, own.tenantId(), own.warehouseId(),
+                "DST_PARENT_" + secondDestination.substring(0, 8));
+
+        Map<String, Object> parentTask = taskService.createManual(own.principal(),
+                new WmsReplenishmentTaskService.ManualTaskCommand(
+                        own.warehousePublicId(), null, null,
+                        List.of(new WmsReplenishmentTaskService.ManualTaskLine(
+                                own.itemPublicId(), own.sourceLocationPublicId(),
+                                own.destinationLocationPublicId(), null, BigDecimal.ONE, null))));
+        String parentTaskId = (String) parentTask.get("public_id");
+
+        Map<String, Object> otherTask = taskService.createManual(own.principal(),
+                new WmsReplenishmentTaskService.ManualTaskCommand(
+                        own.warehousePublicId(), null, null,
+                        List.of(
+                                new WmsReplenishmentTaskService.ManualTaskLine(
+                                        own.itemPublicId(), own.sourceLocationPublicId(),
+                                        own.destinationLocationPublicId(), null, BigDecimal.ONE, null),
+                                new WmsReplenishmentTaskService.ManualTaskLine(
+                                        own.itemPublicId(), own.sourceLocationPublicId(),
+                                        secondDestination, null, BigDecimal.ONE, null))));
+        String otherTaskId = (String) otherTask.get("public_id");
+
+        taskService.release(own.principal(), parentTaskId, 0L);
+        taskService.assign(own.principal(), parentTaskId, 1L, own.principal().membershipPublicId());
+        taskService.start(own.principal(), parentTaskId, 2L);
+
+        assertEquals(1, count("""
+                SELECT COUNT(*) FROM replenishment_task_lines l
+                JOIN replenishment_tasks t ON t.id=l.replenishment_task_id AND t.tenant_id=l.tenant_id
+                WHERE t.tenant_id=? AND t.public_id=? AND l.line_number=1
+                """, own.tenantId(), parentTaskId));
+        assertEquals(1, count("""
+                SELECT COUNT(*) FROM replenishment_task_lines l
+                JOIN replenishment_tasks t ON t.id=l.replenishment_task_id AND t.tenant_id=l.tenant_id
+                WHERE t.tenant_id=? AND t.public_id=? AND l.line_number=2
+                """, own.tenantId(), otherTaskId));
+
+        int ledgerBefore = count("SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id=?", own.tenantId());
+        int confirmationsBefore = count(
+                "SELECT COUNT(*) FROM replenishment_confirmations WHERE tenant_id=?", own.tenantId());
+        int auditBefore = count("SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id=?", own.tenantId());
+        BigDecimal sourceBefore = onHand(own, own.sourceLocationPublicId());
+        BigDecimal destinationBefore = onHand(own, own.destinationLocationPublicId());
+
+        assertThrows(com.zirocraft.zirologistics.wms.application.WmsResourceNotFoundException.class,
+                () -> taskService.confirm(own.principal(), parentTaskId,
+                        new WmsReplenishmentTaskService.ConfirmCommand(
+                                UUID.randomUUID(), 2, BigDecimal.ONE, List.of(),
+                                "Reject line number belonging only to another same-tenant task")));
+
+        assertEquals(ledgerBefore, count("SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id=?", own.tenantId()));
+        assertEquals(confirmationsBefore,
+                count("SELECT COUNT(*) FROM replenishment_confirmations WHERE tenant_id=?", own.tenantId()));
+        assertEquals(auditBefore, count("SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id=?", own.tenantId()));
+        assertEquals(sourceBefore, onHand(own, own.sourceLocationPublicId()));
+        assertEquals(destinationBefore, onHand(own, own.destinationLocationPublicId()));
+        assertEquals("IN_PROGRESS", taskService.get(own.principal(), parentTaskId).get("status"));
+        assertEquals("READY", taskService.get(own.principal(), otherTaskId).get("status"));
+        assertEquals(new BigDecimal("0.0000"), confirmedQuantity(own, parentTaskId));
+    }
+
+    @Test
     void serialConfirmationRejectsForeignTenantSerialWithoutAnySideEffect() {
         Fixture own = fixture("SERIAL");
         Fixture foreign = fixture("SERIAL");
