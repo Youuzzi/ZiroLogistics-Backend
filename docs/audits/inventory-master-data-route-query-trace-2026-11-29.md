@@ -46,7 +46,11 @@ PR #410 adds MySQL 8.4/Testcontainers A/B coverage for inventory master data aft
 
 This closes a previously missing MySQL A/B test slice; it does not prove every mapping, query, or concurrent race is covered.
 
-## 4. Remaining verification gates
+## 4. HTTP evidence update (PR #463 — pending Backend CI rerun)
+
+The focused MockMvc addition exercises authenticated `GET /items/lookup` and nested `GET /items/{itemPublicId}/lots`. It asserts static lookup route resolution, authenticated principal forwarding, and parent item public ID forwarding to the service. It does not cover the remaining 19 declared mappings or prove MySQL tenant A/B behavior. Treat this as pending until all required checks, including Backend CI, pass and the PR merges.
+
+## 5. Remaining verification gates
 
 1. Add HTTP-level routing test proving `GET /items/lookup` resolves to lookup, not the public-ID detail route, and rejects missing/foreign tenant context.
 2. Add explicit foreign-parent + foreign-child combinations for identifier, conversion, and lot operations at the HTTP boundary, not only direct service/adapter level.
@@ -55,7 +59,7 @@ This closes a previously missing MySQL A/B test slice; it does not prove every m
 5. Verify pagination count and content use identical tenant and filter predicates whenever search filters are added.
 6. Capture effective Spring request mappings from an integration context; source annotation counts are not a substitute for runtime mappings.
 
-## 5. Evidence classification
+## 6. Evidence classification
 
 - **Source reviewed:** controller principal forwarding, service permission gates, tenant predicates and selected parent/child joins described above.
 - **MySQL integration verified:** the cases enumerated in PR #410.
