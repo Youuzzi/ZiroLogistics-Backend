@@ -54,7 +54,7 @@ This is an evidence-led first pass from the current source inventory, the WMS AP
 | Tenant MFA | PARTIAL | TOTP, factor lifecycle, replay, reauthentication, recovery persistence and step-up proof storage exist | Enrollment/confirmation/revocation orchestration, recovery user flow, proof orchestration/consumption, HTTP endpoints and privileged-service enforcement |
 | Tenant lifecycle and profile | IMPLEMENTED BASELINE | `tenancy`, profile/lifecycle services, locale policy and command runners | Verify complete lifecycle state machine, provisioning consistency, actor identity and all supported transitions |
 | Invitations and membership acceptance | IMPLEMENTED BASELINE | Invitation issue/acceptance services and HTTP boundary tests | Review resend/expiry/revocation, duplicate identity, race conditions, email delivery and complete endpoint matrix |
-| Tenant RBAC and permission governance | PARTIAL | Membership access, role management, permission policy/risk registry and migrations | Reconcile canonical owner policy across bootstrap/provisioning; verify complete permission catalogue, delegation policy and all workflow role assignments |
+| Tenant RBAC and permission governance | PARTIAL | Membership access, role management, permission policy/risk registry and migrations; 13 immutable operational role templates plus a separate TENANT_OWNER role | Current catalogue/delegation allowlist exposes 20 codes; operational templates provide workflow permissions, but custom roles cannot combine most workflow execution/commit permissions. Verify SoD enforcement and role assignment ergonomics; see the existing RBAC and single-operator audits |
 | Warehouse and location master data | IMPLEMENTED BASELINE | `warehouse` services/controllers and V10 schema | Review complete CRUD/status/parent hierarchy, capacity/constraints, warehouse lifecycle and all list/detail/query contracts |
 | Item/category/UOM master data | IMPLEMENTED BASELINE | `inventory` master-data service/controller and V11 schema | Review item lifecycle, category hierarchy, UOM precision/conversion, identifiers/barcodes, duplicate rules and bulk behavior |
 | Inventory query, reservation and posting | IMPLEMENTED BASELINE | Inventory query/reservation/posting services and V11/V12 schema | Verify stock ledger invariants, reservation lifecycle, reversals, idempotency, costing/valuation scope, negative stock policy and concurrency |
@@ -84,7 +84,45 @@ This is an evidence-led first pass from the current source inventory, the WMS AP
 | Observability and production operations | UNVERIFIED | Some correlation/audit mechanisms and deployment docs exist | Verify metrics, tracing, structured logs, alerting, backup/restore, disaster recovery, secret rotation and incident runbooks |
 | Performance and capacity | UNVERIFIED | Selected benchmark/concurrency tests exist | Establish representative receiving/posting/picking/shipping workloads, DB contention baselines, SLOs and capacity targets |
 
-## 4. Confirmed product-scope gaps versus verification gaps
+## 4. Initial detailed findings — identity, provisioning and RBAC
+
+The first domain review has started from current source and existing audit documents. These findings are more specific than the initial capability inventory, but they are not yet a sign-off of every identity/RBAC route.
+
+### 4.1 Tenant role model and provisioning
+
+- `WmsTenantPermissionPolicy` defines 13 immutable operational `SYS_*` role templates.
+- Bootstrap and repeatable tenant provisioning create those 13 templates and separately create/assign `TENANT_OWNER`. A newly provisioned tenant therefore receives 14 role definitions in total, of which only the Owner role is initially assigned to the owner membership.
+- The templates are policy bundles, not 13 mandatory staffing positions. Existing MySQL provisioning tests compare persisted grants with the canonical policy.
+- The Tenant Owner receives a 30-code governance/read baseline; it does not receive workflow execution, inventory posting, shipment release/shipping, stock-count approval, adjustment approval/posting or replenishment reversal.
+- Invitation acceptance intentionally does not auto-assign an operational role to a newly activated membership. The service comment says the tenant administrator must assign an explicitly authorized role. This is a least-privilege choice, but the onboarding workflow and UX/API contract must make the next assignment step clear.
+
+### 4.2 Custom role delegation and single-operator functional gap
+
+- `catalogueVisiblePermissionCodes()` and `delegablePermissionCodes()` each currently expose the same explicit 20-code set. This is distinct from the 94-entry risk registry and the complete migration-seeded permission catalogue.
+- `replaceRolePermissions` requires both allowlist membership and that the acting membership already holds every requested permission. System-role permission sets are immutable through the custom-role API.
+- Consequently, custom roles cannot currently receive most operational execution and commit permissions. Operational workflows are available through the predefined role templates instead.
+- The existing `docs/audits/single-operator-role-assignment-gap-audit.md` records a concrete UMKM functional gap: a sole Tenant Owner cannot self-assign certain restricted C1 operational roles (inbound controller, outbound controller, shipping clerk, transfer dispatcher/receiver), and cannot recreate those grants through a custom role. This can block an otherwise legitimate one-person warehouse from completing routine operational workflows.
+- The proposed auditable single-operator operating-profile activation is a design proposal, not an implemented feature. It must not be implemented by globally removing self-assignment restrictions, granting all operational permissions to Owner, or opening the custom-role allowlist. A bounded policy decision and explicit approval are required before changing this security-sensitive behavior.
+- The six protected self-assignment roles are not a substitute for full action-time SoD. Inbound posting, outbound release/shipping and transfer dispatch/receive still need route/service-level actor-separation verification; stock-count/adjustment approval and replenishment reversal must retain independent controls.
+
+### 4.3 Current positive evidence
+
+- Persisted membership access is resolved from current user and selected membership state.
+- Role operations re-resolve current persisted access, compare the principal's tenant/membership/user identity, and require dedicated permission codes.
+- Role mutation locks the active tenant row, scopes role and membership lookups by tenant, applies optimistic role version checks, and writes tenant audit events in the transaction.
+- Role permission replacement rejects system roles, unknown/non-delegable permissions, duplicate codes and grants the actor does not currently hold.
+- Existing tests cover important unit-level authorization and provisioning invariants; the full MySQL concurrency, HTTP contract and cross-workflow SoD matrix remains open.
+
+### 4.4 Next CAP-002 tasks
+
+1. Review the full 94-entry permission-risk registry against every permission enforced by each controller/service command.
+2. Trace identity, invitation, password reset, email verification, membership assignment and role-management HTTP routes through controller, service, persistence and error mapping.
+3. Verify all 13 system-role permission templates against actual workflow commands and SoD controls.
+4. Define whether the single-operator UMKM operating profile is in the approved WMS product scope; if yes, design its bounded C1 policy without weakening A1 approvals.
+5. Verify tenant provisioning and invitation acceptance end-to-end, including encrypted outbox delivery, retries, expiry, resend, existing-user acceptance and post-acceptance role assignment.
+6. Add MySQL evidence for RBAC mutation rollback/audit atomicity, concurrent last-owner protection and concurrent version conflicts where not already present.
+
+## 5. Confirmed product-scope gaps versus verification gaps
 
 ### Feature gaps confirmed by current source audits
 
@@ -166,7 +204,7 @@ Security P0 work and active PRs continue in parallel. Audit sequencing does not 
 | ID | Work item | Type | Priority | Status |
 |---|---|---|---|---|
 | CAP-001 | Establish capability register and status vocabulary | Audit/governance | P0 | IN PROGRESS |
-| CAP-002 | Identity, membership, invitation and RBAC workflow audit | Feature + security | P0 | NOT STARTED |
+| CAP-002 | Identity, membership, invitation and RBAC workflow audit | Feature + security | P0 | IN PROGRESS |
 | CAP-003 | Warehouse and master-data functional audit | Feature | P0 | NOT STARTED |
 | CAP-004 | Inventory ledger, reservation and posting audit | Feature + integrity | P0 | NOT STARTED |
 | CAP-005 | Inbound and putaway workflow audit | Feature | P0 | NOT STARTED |
