@@ -131,3 +131,10 @@ These additions do not certify all identity lifecycle state transitions, all 21 
 A new MySQL 8.4/Testcontainers scenario is being added for a case that is distinct from foreign-tenant ID rejection: tenant A owns two active stock counts on separate locations, and a line belonging to count B is submitted together with count A's parent public ID. The service must reject the mismatched parent-child pair and persist no count result or audit event. This verifies that tenant equality alone is not sufficient; the child must also belong to the exact parent supplied by the command.
 
 Do not count this evidence until the test PR passes Backend CI, CodeQL, dependency scanning and authenticated DAST and is merged. P0.2 remains IN PROGRESS; other bulk and parent-child references remain open.
+
+
+## 15. Outbound same-tenant shipment/line substitution — 2026-11-30
+
+A focused MySQL 8.4/Testcontainers test is also being added for two outbound shipments owned by the same tenant. A line belonging to shipment B is submitted to the allocation command for shipment A. The service must reject the parent/child mismatch before reservation, allocation-row creation, shipment transition, or audit mutation.
+
+This complements (but does not replace) the existing foreign-tenant nested-line and mixed-tenant serial-allocation tests. Do not count this as completed evidence until its PR passes required checks and merges. P0.2 remains IN PROGRESS.
