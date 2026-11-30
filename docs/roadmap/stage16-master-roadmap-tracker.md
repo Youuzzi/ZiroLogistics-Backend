@@ -35,11 +35,11 @@ Never mark a security priority complete from documentation alone. Record the exa
 
 | Work package | Current status | Verified baseline / remaining work |
 |---|---|---|
-| P1.1 API response consistency | IN PROGRESS | Preserve established response contracts while introducing consistent envelopes in opt-in/versioned paths. Audit remaining endpoints and error responses. |
+| P1.1 API response consistency | IN PROGRESS | Current success shapes remain endpoint-specific (bare arrays, page objects and DTOs); WMS and platform error envelopes differ. Preserve v1 compatibility and define versioned contracts. See the [2026-11-30 API/operations audit](../audits/stage16-api-operations-audit-2026-11-30.md). |
 | P1.2 Pagination and collection limits | PARTIAL | Warehouse/location endpoints (#395) and item master listing (#401) support opt-in pagination with bounded page sizes while legacy requests retain their existing response shape. Other collection endpoints still need endpoint-specific review before extending pagination. |
-| P1.3 Error handling | NOT STARTED / PARTIAL FOUNDATION | Inventory exception mappings and standardize safe error codes without leaking internals. |
-| P1.4 OpenAPI | NOT STARTED | Generate and review API contract after response and error conventions stabilize. |
-| P1.5 Timezone and scheduling | PARTIAL | UTC persistence/session conventions and tenant-local replenishment date handling have landed. Continue worker scheduling, DST, and tenant-local boundary verification. |
+| P1.3 Error handling | PARTIAL FOUNDATION | WMS advice has safe generic mappings and representative standalone MockMvc coverage; platform advice is controller-scoped, has a different error envelope and lacks a generic fallback. Expand full HTTP error-path coverage before standardizing. |
+| P1.4 OpenAPI | NOT STARTED | No full generated OpenAPI contract or springdoc dependency found; the authenticated DAST YAML is only a narrow test input. Produce a curated versioned contract after response/error conventions stabilize. |
+| P1.5 Timezone and scheduling | PARTIAL | UTC persistence/session conventions and tenant-local replenishment date handling have landed. The source scan found the property-gated email outbox worker; tenant-local business scheduling, DST and recurrence semantics remain open. |
 
 ## Merged evidence recorded
 
