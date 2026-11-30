@@ -123,11 +123,10 @@ Do not connect Central Platform to WMS MySQL. Extraction must preserve WMS tenan
 
 The following existing documents contain statements that are stale relative to the current source baseline:
 
-1. `docs/architecture/platform-administration-and-operations.md` has been partially reconciled: it now identifies the production controller, bounded read routes and metadata-only support consumer, while remaining authentication/MFA/bootstrap gaps must stay explicit.
-2. `docs/architecture/platform-authorization-contract.md` and `docs/architecture/platform-administration-implementation-plan.md` now describe the bounded controller/read API and single metadata-only support consumer; keep them aligned as new routes or consumers merge, and do not infer broader support access.
-3. `docs/architecture/platform-administration-implementation-plan.md` contains earlier claims that no platform HTTP surface exists; it needs reconciliation to the current routes while preserving incomplete authentication/MFA/bootstrap gaps.
-4. `docs/audits/platform-control-plane-review-2026-11-27.md` predates the controller/read API work and remains a historical snapshot, not current status.
-5. Some older lane audits predate PRs #433 and #434; they must not be used as the latest recovery-code/platform read API evidence.
+1. `docs/architecture/platform-administration-and-operations.md` has been partially reconciled: it now identifies the production controller, bounded read routes and metadata-only support consumer, while remaining authentication/MFA/bootstrap gaps stay explicit.
+2. `docs/architecture/platform-authorization-contract.md` and `docs/architecture/platform-administration-implementation-plan.md` describe the bounded controller/read API and single metadata-only support consumer; keep them aligned as new routes or consumers merge, and do not infer broader support access.
+3. `docs/audits/platform-http-api-readiness-2026-11-28.md` and `docs/audits/platform-control-plane-review-2026-11-27.md` predate the controller/read API work and are explicitly marked historical snapshots, not current status.
+4. Older lane and security audits predate PRs #433 and #434; they are marked historical and must not be used as the latest recovery-code/platform read API evidence.
 
 This source audit and the main Central Platform integration architecture are the current consolidated documents. Reconcile older files in a separate documentation pass; do not silently delete historical audit snapshots.
 
