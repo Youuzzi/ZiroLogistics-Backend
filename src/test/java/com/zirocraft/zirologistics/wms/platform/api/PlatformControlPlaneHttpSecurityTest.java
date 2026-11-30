@@ -33,6 +33,8 @@ import java.util.Map;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(controllers = PlatformControlPlaneController.class)
@@ -138,6 +140,33 @@ class PlatformControlPlaneHttpSecurityTest {
                 .andExpect(jsonPath("$.tenantCode").value("TENANT-02"));
 
         verify(reads).getTenant("tenant-public-id");
+    }
+
+    @Test
+    void tenantPrincipalCannotInvokePlatformCommandEndpoints() throws Exception {
+        Jwt token = token("tenant-audience-command-token");
+        when(platformJwtDecoder.decode("tenant-audience-command-token")).thenReturn(token);
+        when(platformAuthenticationConverter.convert(any(Jwt.class)))
+                .thenThrow(new OAuth2AuthenticationException(new OAuth2Error("invalid_token")));
+
+        String authorization = "Bearer tenant-audience-command-token";
+        mockMvc.perform(post("/api/platform/v1/operators/operator-public-id/roles")
+                        .header("Authorization", authorization)
+                        .contentType(APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/platform/v1/tenants/tenant-public-id/lifecycle-transitions")
+                        .header("Authorization", authorization)
+                        .contentType(APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/platform/v1/support-grants")
+                        .header("Authorization", authorization)
+                        .contentType(APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(roles, lifecycle, grants);
     }
 
     private static Jwt token(String value) {
