@@ -1,5 +1,7 @@
 # WMS HTTP Route and Tenant Boundary Review
 
+> **Historical review snapshot.** The controller/test counts and route observations in this document belong to its original review checkpoint. The current WMS inventory is maintained in [Tenant Route-to-Service Inventory](tenant-route-controller-inventory-2026-11-29.md); this review is not the current route count or a complete current HTTP certification.
+
 **Review status:** PARTIALLY VERIFIED
 **Reviewed source branch:** `main`
 **Review snapshot:** main commit `d359b9db7131ec3a2b0f60783bb015248afbfc25` plus post-merge CI run #693
