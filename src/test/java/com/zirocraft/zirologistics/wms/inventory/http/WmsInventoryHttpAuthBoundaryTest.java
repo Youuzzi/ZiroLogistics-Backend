@@ -4,6 +4,7 @@ import com.zirocraft.zirologistics.wms.inventory.application.WmsInventoryMasterD
 import com.zirocraft.zirologistics.wms.inventory.application.WmsInventoryPostingService;
 import com.zirocraft.zirologistics.wms.inventory.application.WmsInventoryQueryService;
 import com.zirocraft.zirologistics.wms.security.application.WmsJwtAuthenticationConverter;
+import com.zirocraft.zirologistics.wms.security.application.WmsAuthenticatedPrincipal;
 import com.zirocraft.zirologistics.wms.security.authentication.http.WmsAuthenticationExceptionHandler;
 import com.zirocraft.zirologistics.wms.security.config.WmsHttpSecurityTestApplication;
 import com.zirocraft.zirologistics.wms.security.config.WmsSecurityConfiguration;
@@ -13,16 +14,23 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import org.springframework.http.MediaType;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 
 @WebMvcTest(controllers = {WmsInventoryController.class, WmsInventoryMasterDataController.class})
 @ContextConfiguration(classes = WmsHttpSecurityTestApplication.class)
@@ -93,4 +101,47 @@ class WmsInventoryHttpAuthBoundaryTest {
                 .andExpect(status().isUnauthorized());
         verifyNoInteractions(masterDataService);
     }
+
+    @Test void authenticatedItemLookupUsesStaticLookupMappingAndResolvedPrincipal() throws Exception {
+        WmsAuthenticatedPrincipal principal = principal();
+        when(masterDataService.lookupItemByIdentifier(principal, "BARCODE", "893000000001"))
+                .thenReturn(Map.of("publicId", "item-a", "sku", "SKU-A"));
+
+        mockMvc.perform(get("/api/wms/v1/tenants/current/items/lookup")
+                        .param("identifierType", "BARCODE")
+                        .param("value", "893000000001")
+                        .with(authentication(authenticated(principal))))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.publicId")
+                        .value("item-a"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.sku")
+                        .value("SKU-A"));
+
+        verify(masterDataService).lookupItemByIdentifier(principal, "BARCODE", "893000000001");
+    }
+
+    @Test void authenticatedNestedLotReadForwardsTheParentItemIdentifierAndPrincipal() throws Exception {
+        WmsAuthenticatedPrincipal principal = principal();
+        when(masterDataService.listLots(principal, "item-a", "ACTIVE"))
+                .thenReturn(List.of(Map.of("publicId", "lot-a", "status", "ACTIVE")));
+
+        mockMvc.perform(get("/api/wms/v1/tenants/current/items/item-a/lots")
+                        .param("status", "ACTIVE")
+                        .with(authentication(authenticated(principal))))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$[0].publicId")
+                        .value("lot-a"));
+
+        verify(masterDataService).listLots(principal, "item-a", "ACTIVE");
+    }
+
+    private static UsernamePasswordAuthenticationToken authenticated(WmsAuthenticatedPrincipal principal) {
+        return new UsernamePasswordAuthenticationToken(principal, null, List.of());
+    }
+
+    private static WmsAuthenticatedPrincipal principal() {
+        return new WmsAuthenticatedPrincipal(
+                "user-public-id", 11L, "tenant-public-id", 21L, "membership-public-id", Set.of());
+    }
+
 }
