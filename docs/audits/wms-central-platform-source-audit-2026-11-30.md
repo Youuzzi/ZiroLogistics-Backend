@@ -19,7 +19,7 @@ Important gaps: no Central Identity issuer/service; platform authentication orch
 |---|---|---|
 | Platform operator table/repository | IMPLEMENTED | V29 `platform_operators`; `PlatformOperatorRepository`; MySQL persistence integration test |
 | Separate platform roles/permissions/assignments | IMPLEMENTED | V29 `platform_roles`, `platform_permissions`, `platform_operator_roles`, `platform_role_permissions` |
-| Six canonical role codes present in WMS | IMPLEMENTED | V29 seeds all six codes; global cross-product canonical ownership remains DOCUMENTED ONLY |
+| Six agreed internal platform role codes present in WMS | IMPLEMENTED | V29 seeds all six codes; global cross-product canonical ownership remains DOCUMENTED ONLY |
 | Complete permission policy for six roles | PARTIAL | V29 permission catalogue and V33 initial PLATFORM_OWNER mapping; other five role mappings not established by reviewed seed |
 | Platform MFA/recovery schema | IMPLEMENTED | V29 has MFA credential, recovery-code and authentication-event tables; V35 adds the persisted TOTP replay watermark on platform operator credentials |
 | Platform MFA authentication lifecycle | PARTIAL | Credentials/token primitives exist; enrollment, TOTP confirmation, recovery, challenge, step-up and HTTP composition are incomplete |
@@ -112,7 +112,7 @@ WMS has `platform_audit_events` and `platform_authentication_events` persistence
 | Warehouse data and workflows | WMS database / WMS services | WMS |
 | WMS product audit | WMS audit | WMS, with controlled central evidence export |
 | Global internal operator identity | WMS-local platform schema/use cases (transitional) | Central Identity |
-| Canonical six role catalogue and global role policy | WMS-local V29/V33 foundations (transitional) | Central Platform |
+| Agreed six-role vocabulary and global role policy | WMS-local V29/V33 foundations (transitional) | Central Platform |
 | Platform-wide tenant/product governance | Partial WMS platform services | Central Platform via product adapters |
 | Scoped WMS support data read | WMS metadata consumer | Central grant policy + WMS local adapter enforcement |
 | Global audit/incident oversight | Not implemented centrally | Central Platform, fed by product evidence |
