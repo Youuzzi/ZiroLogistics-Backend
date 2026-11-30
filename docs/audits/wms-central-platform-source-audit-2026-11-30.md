@@ -1,7 +1,7 @@
 # WMS Central Platform Source Audit
 
 **Audit date:** 2026-11-30
-**Source baseline:** `main` at `56f98bdf9e42a54e34561b4a418bcb51cdedee2a` (latest merged WMS source change; #439 is documentation-only)
+**Source checkpoint:** `3491613f5d8f0596ee6b435359bd5d9ae259bbb5` (after focused source changes #445, #446 and #448; later audit reconciliations are documentation-only)
 **Repository:** `Youuzzi/ZiroLogistics-Backend`
 **Scope:** WMS repository source, migrations, properties, current architecture/security contracts and known tests. This is not a runtime deployment attestation. POS and CMS are not audited.
 
@@ -123,12 +123,12 @@ Do not connect Central Platform to WMS MySQL. Extraction must preserve WMS tenan
 
 The following existing documents contain statements that are stale relative to the current source baseline:
 
-1. `docs/architecture/platform-administration-and-operations.md` has been partially reconciled: it now identifies the production controller, bounded read routes and metadata-only support consumer, while remaining authentication/MFA/bootstrap gaps stay explicit.
-2. `docs/architecture/platform-authorization-contract.md` and `docs/architecture/platform-administration-implementation-plan.md` describe the bounded controller/read API and single metadata-only support consumer; keep them aligned as new routes or consumers merge, and do not infer broader support access.
+1. `docs/architecture/platform-administration-and-operations.md` identifies the production controller, bounded management routes and metadata-only support consumer; the API inventory must remain aligned with controller source as routes change.
+2. `docs/architecture/platform-authorization-contract.md` and `docs/architecture/platform-administration-implementation-plan.md` describe WMS-local authorization and management behavior, not a final cross-product policy or Central Platform adapter contract.
 3. `docs/audits/platform-http-api-readiness-2026-11-28.md` and `docs/audits/platform-control-plane-review-2026-11-27.md` predate the controller/read API work and are explicitly marked historical snapshots, not current status.
-4. Older lane and security audits predate PRs #433 and #434; they are marked historical and must not be used as the latest recovery-code/platform read API evidence.
+4. Older lane and security audits predate PRs #433/#434 (recovery-code and platform read API), #437 (foreign-tenant membership assignment rejection for picking/packing), #445 (inventory master-data barcode and nested lot/UOM read isolation), #446 (platform API safe error fallback), and #448 (mixed-tenant picking serial confirmation rejection). They are historical evidence and must not override these narrowly scoped mainline results.
 
-This source audit and the main Central Platform integration architecture are the current consolidated documents. Reconcile older files in a separate documentation pass; do not silently delete historical audit snapshots.
+Document ownership is explicit: the Central Platform integration architecture owns cross-product principles and product readiness; this source audit owns WMS source-backed implementation facts; WMS administration/authorization documents own WMS-local implementation detail. Historical audit snapshots are retained and labeled, not silently deleted.
 
 ## 6. Test and CI evidence boundary
 

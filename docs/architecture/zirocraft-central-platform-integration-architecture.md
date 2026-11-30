@@ -2,7 +2,7 @@
 
 **Status:** Architecture target and WMS source-backed compatibility assessment
 **Document date:** 2026-11-30
-**WMS source baseline:** `main` at `56f98bdf9e42a54e34561b4a418bcb51cdedee2a` (latest merged WMS source change in the audited mainline; subsequent #439 is documentation-only)
+**WMS source checkpoint:** `3491613f5d8f0596ee6b435359bd5d9ae259bbb5` (after the focused source changes #445, #446 and #448; later audit reconciliations are documentation-only)
 **Scope:** WMS repository only. POS, CMS, official website and other product repositories have not been audited by this document.
 
 ## 1. Executive architecture decision
@@ -57,7 +57,7 @@ The following distinctions are absolute:
 
 ## 3. Agreed internal Platform Role Vocabulary
 
-The following six codes and their intended internal governance boundaries are the agreed ZiroCraft Platform Role Vocabulary. This is an architecture/governance decision, not evidence that a shared canonical role-catalogue service is deployed. WMS currently contains transitional local role records; Central Identity and Central Platform services are not implemented. Products must not define independent meanings or product-specific variants of these codes.
+The following six role codes are the agreed shared internal ZiroCraft platform-role vocabulary. Products must not redefine them as customer or operational roles. This agreement is at the role-code and responsibility-boundary level; it does not approve a final permission catalogue, role-to-permission matrix, delegation model or product-side authorization contract.
 
 | Role | Governance responsibility | Explicit boundary |
 |---|---|---|
@@ -70,30 +70,20 @@ The following six codes and their intended internal governance boundaries are th
 
 A role code is not a permission. In the target architecture, the canonical platform service will own role-to-permission mappings and delegation rules; that shared service and the complete six-role permission matrix are not implemented yet. Products must validate the issuer, audience, scope, token purpose and product-side resource policy; they must not interpret an untrusted role string as authorization.
 
-## 4. Current WMS implementation assessment
+## 4. Product readiness register (separate from architecture principles)
 
-Detailed evidence and source drift are in [WMS Central Platform Source Audit](../audits/wms-central-platform-source-audit-2026-11-30.md).
+This register describes audit/readiness evidence, not product implementation requirements. Detailed WMS implementation facts belong in the [WMS Central Platform Source Audit](../audits/wms-central-platform-source-audit-2026-11-30.md), not in this cross-product target architecture.
 
-| Capability | Status | Current evidence / limitation |
-|---|---|---|
-| Separate platform operator persistence | IMPLEMENTED | V29 platform operator tables/repository are separate from tenant users and memberships, but currently live in WMS schema/runtime |
-| Six platform role records | IMPLEMENTED | V29 seeds all six role codes in WMS database |
-| Shared canonical ownership across products | DOCUMENTED ONLY | No Central Platform service/repository has been established; WMS-local V29 is currently the persistence owner |
-| Complete role-to-permission policy for all six roles | PARTIAL | V29 defines permissions; V33 seeds initial permissions only for PLATFORM_OWNER; remaining role policies are not proven complete |
-| Platform authentication primitives | PARTIAL | Credential use case and token service exist; login/MFA lifecycle HTTP orchestration and confirmed production throttle adapter are missing |
-| Platform JWT/filter-chain boundary | PARTIAL | Separate platform decoder/config/filter chain exists, conditional on explicit property; disabled by default |
-| Platform authorization evaluator | IMPLEMENTED | Current persisted grants, fail-closed on lookup errors, fresh MFA for HIGH/CRITICAL permissions |
-| Platform operator role governance | IMPLEMENTED | Delegation ceiling, no self-assignment, no routine PLATFORM_OWNER assignment, expiry and audit |
-| Tenant lifecycle authorization | IMPLEMENTED | Platform application service derives actor from platform principal and evaluates action-specific permission |
-| Platform management HTTP API | PARTIAL | Versioned controller includes read, role assignment/revocation, tenant lifecycle and support-grant routes; not a complete ecosystem management API |
-| Support grant governance | IMPLEMENTED | Independent approval, revocation, tenant binding, maximum four-hour window and audit |
-| Support grant customer-data consumer | PARTIAL | Only TENANT_METADATA_READ consumer exists; no warehouse, inventory, POS, customer identity or financial access |
-| Platform MFA/recovery | PARTIAL | Persistence and token MFA claim requirements exist; complete login, enrollment, TOTP challenge, recovery and step-up HTTP workflows not established |
-| Platform audit | PARTIAL | Platform audit/authentication event persistence and transactional writes exist; centralized tamper-resistant cross-product audit ingestion is not established |
-| Central Identity Service | NOT IMPLEMENTED | No central identity authority or OIDC issuer has been established |
-| Central Platform Console | NOT IMPLEMENTED | No central internal console established |
-| Product management adapters for POS/WMS/CMS | DOCUMENTED ONLY | WMS API is currently local to WMS runtime; no canonical cross-product adapter contract implementation |
-| Billing/subscription operations | NOT IMPLEMENTED | Role/permission vocabulary does not constitute billing functionality |
+| Product/domain | Repository assessment | Central Platform integration readiness | Qualification |
+|---|---|---|---|
+| ZiroCraft WMS | SOURCE AUDITED (2026-11-30) | PARTIAL / NOT READY FOR FEDERATION | WMS-local platform foundations and bounded management routes exist; Stage 16 P0 security work remains open; no Central Identity or product adapter exists. |
+| ZiroCraft POS | NOT AUDITED | UNKNOWN / NOT ASSESSED | No claim about current POS auth, tenant, RBAC, security or adapter compatibility is made here. Requires an independent source audit. |
+| CMS SaaS product | NOT AUDITED | UNKNOWN / NOT ASSESSED | Requires independent audit of customer/site identity, tenant model, content roles, permissions and management surface. |
+| Official ZiroCraft website publishing | NOT AUDITED | OUTSIDE PRODUCT-ADAPTER ASSUMPTIONS | Website publishing administration is a separate concern from CMS SaaS customer/site administration and from internal platform operator roles. |
+
+**Status vocabulary:** `IMPLEMENTED`, `PARTIAL`, `NOT IMPLEMENTED` describe code capability; `SOURCE AUDITED`, `NOT AUDITED` describe evidence coverage; `READY`, `PARTIAL`, `NOT READY`, `UNKNOWN` describe integration readiness. These dimensions must not be substituted for one another.
+
+The WMS source audit is a point-in-time repository assessment, not runtime/deployment attestation. POS and CMS readiness must remain unknown until their own repositories are inspected.
 
 ## 5. WMS runtime and data ownership
 
@@ -217,7 +207,7 @@ CI must run unit, integration (real supported DB), HTTP/security, contract, DAST
 
 ## 13. Documentation/source drift
 
-Known drift in existing WMS documents is tracked in the [source audit](../audits/wms-central-platform-source-audit-2026-11-30.md). The canonical platform administration, authentication and authorization references now describe the bounded production controller and the single metadata-only support consumer. Dated reviews that recorded the earlier absence of controllers/consumers are explicitly marked historical. This architecture and the source audit are the current consolidated baseline; remaining historical snapshots must retain their original evidence scope and must not be used as current implementation instructions.
+Implementation/source drift is tracked in the [WMS source audit](../audits/wms-central-platform-source-audit-2026-11-30.md). This architecture document intentionally records cross-product principles and product readiness only; WMS class names, migration evidence, route inventories and test details belong in that product-specific audit. The WMS administration runbook is being reconciled to the current controller and metadata consumer; older snapshots must not override the latest source audit.
 
 ## 14. Explicit non-goals for current WMS Stage 16
 

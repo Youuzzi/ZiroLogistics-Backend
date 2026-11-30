@@ -225,27 +225,27 @@ Do not rewrite V1–V27, frozen schema reference exports, or legacy migrations. 
 
 Do not add platform columns to tenant roles or encode platform privileges in `roles`, `membership_roles`, or `role_permissions`. The platform identity and permission catalogue must be independently queryable and enforceable.
 
-## 12. API surface (target; not implemented)
+## 12. Current HTTP surface and remaining target API
 
-Candidate endpoints, subject to API contract review:
+The following bounded HTTP surface is implemented by `PlatformControlPlaneController` under `/api/platform/v1` (subject to the platform JWT feature flag and persisted service-level permission checks):
 
-- `POST /api/platform/v1/auth/credentials`
-- `POST /api/platform/v1/auth/mfa/challenges`
-- `POST /api/platform/v1/auth/mfa/verifications`
-- `POST /api/platform/v1/auth/sessions/revocations`
-- `GET /api/platform/v1/operators`
-- `POST /api/platform/v1/operators/invitations`
-- `POST /api/platform/v1/operators/{operatorPublicId}/suspensions`
-- `GET /api/platform/v1/tenants`
-- `POST /api/platform/v1/tenants/provisioning-requests`
-- `POST /api/platform/v1/tenants/{tenantPublicId}/suspensions`
-- `POST /api/platform/v1/tenants/{tenantPublicId}/reactivations`
-- `POST /api/platform/v1/tenants/{tenantPublicId}/closures`
-- `GET /api/platform/v1/audit-events`
-- `POST /api/platform/v1/support-grants`
-- `POST /api/platform/v1/support-grants/{grantPublicId}/revocations`
+- `GET /operators` and `GET /operators/{operatorPublicId}` — bounded operator inventory/detail reads.
+- `GET /tenants` and `GET /tenants/{tenantPublicId}` — bounded tenant inventory/detail reads.
+- `POST /operators/{operatorPublicId}/roles` and `DELETE /operators/{operatorPublicId}/roles/{roleCode}` — role assignment/revocation.
+- `POST /tenants/{tenantPublicId}/lifecycle-transitions` — action-specific tenant lifecycle transition.
+- `POST /support-grants` — request a support grant.
+- `POST /support-grants/{grantPublicId}/approve`, `/reject`, and `/revoke` — grant decisions and revocation.
+- `GET /tenants/{tenantPublicId}/support-grants/{grantPublicId}/metadata` — the only verified support data consumer; metadata-only projection.
 
-Do not expose these routes until their request/response schemas, permissions, rate limits, audit semantics, and negative authorization tests are implemented. Avoid generic PATCH endpoints for high-risk lifecycle actions.
+The following remain NOT IMPLEMENTED or incomplete and must not be inferred from the controller above:
+
+- platform credential login HTTP adapter and end-to-end MFA challenge/enrollment/verification/recovery/step-up endpoints;
+- first Platform Owner bootstrap/enrollment and operator invitation/activation lifecycle;
+- complete role-permission policy for all six roles;
+- general support-grant federation or consumers beyond tenant metadata;
+- product registry, product-owned management adapters, subscription/billing APIs and cross-product audit ingestion.
+
+Any additional route requires an explicit request/response contract, permission mapping, MFA/risk policy, audit semantics, rate limiting and positive/negative integration tests before exposure.
 
 ## 13. Implementation sequence and acceptance criteria
 
