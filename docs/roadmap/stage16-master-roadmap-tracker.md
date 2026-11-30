@@ -108,3 +108,8 @@ Parallel changes must use isolated branches and must not edit the same migration
 - 2026-11-30: #463 merged after the rerun of its cancelled Backend CI job passed, alongside CodeQL and authenticated WMS API DAST. Recorded static inventory lookup routing and nested item-lot principal/parent-ID forwarding as focused HTTP evidence; the remaining 19 declared inventory mappings and full runtime route registry are still open. P0.2 remains IN PROGRESS.
 
 - 2026-11-30: Added a focused verification task for same-tenant stock-count parent/child substitution: a line from one count must not be recordable against another count owned by the same tenant. Pending MySQL CI evidence; this does not close other parent-child or bulk-ID paths. P0.2 remains IN PROGRESS.
+
+
+- 2026-11-30: #467 merged after Backend CI, CodeQL, OSV and authenticated DAST passed. Added MySQL 8.4 A/B evidence for the seven operational reporting workflow status aggregates (inbound receipts, putaway tasks, outbound shipments, transfers, replenishment tasks, stock counts and inventory adjustments). This does not certify every report filter or query shape.
+- 2026-11-30: #469 merged after Backend CI, CodeQL, OSV and authenticated DAST passed. The effective Spring MVC registry test confirms all 21 inventory master-data mappings are registered and the static item lookup mapping is present. This is route-registration evidence, not full route-to-query certification.
+- 2026-11-30: #470 and #472 are pending CI for same-tenant parent/child substitution tests: stock-count line under wrong count and outbound shipment line under wrong shipment. #471 records the coverage plan. P0.2 remains IN PROGRESS.
