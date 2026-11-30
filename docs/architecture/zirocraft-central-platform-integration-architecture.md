@@ -28,7 +28,7 @@ Central Platform does not become a monolith and does not directly connect to pro
 Owns internal ZiroCraft operator authentication and global governance:
 
 - shared operator identity and authentication;
-- the canonical six-role catalogue and centrally governed permission policy;
+- the agreed six-role vocabulary and centrally governed permission policy;
 - product registration and product/tenant lifecycle coordination;
 - subscription, plan, invoice and payment governance;
 - support grant approvals/revocation;
@@ -188,7 +188,7 @@ Use durable outbox/retry for cross-service audit delivery; do not make a normal 
 
 1. **Inventory and freeze contracts:** finish Stage 16 WMS security hardening; inventory WMS platform tables, services, API routes, permissions, audit and tests. No identity migration yet.
 2. **Central Identity design:** define canonical operator identity, OIDC issuer, MFA/recovery, key management, lifecycle, revocation and audit contracts. Do not deploy until approved.
-3. **Central governance design:** define six canonical roles, permission catalogue, delegation, dual control, product registry and support-grant contracts. Review complete role-to-permission policy.
+3. **Central governance design:** operationalize the agreed six-role vocabulary with a reviewed permission catalogue, delegation rules, dual control, product registry and support-grant contracts. Review the complete role-to-permission policy.
 4. **Adapter-first compatibility:** build a WMS product management adapter while WMS retains its local database and business authorization. No direct database sharing.
 5. **Shadow/compatibility phase:** validate identity mapping and signed audience-specific tokens in non-production. Existing WMS platform auth remains authoritative until a cutover plan is approved.
 6. **Controlled operator migration:** reconcile operators, role assignments, credential/MFA enrollment, recovery, audit references and revocation. Require explicit approval, rollback and incident plan. Never auto-convert tenant users/owners to platform operators.
