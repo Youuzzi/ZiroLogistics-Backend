@@ -97,11 +97,11 @@ The next implementation PR should be selected only after the route-to-query matr
 
 These tests establish only the named service-operation boundaries. They are not HTTP-boundary evidence and do not certify every route, bulk combination, race, or transfer/replenishment/stock-count mutation.
 
-## 11. Remaining focus after #458–#461
+## 11. Existing shipment-allocation MySQL evidence and remaining focus
 
-1. Identity/invitation HTTP boundary, including inactive membership/tenant/user changes and selector binding.
+Existing shipment allocation evidence in `WmsOutboundShipmentMySqlIntegrationTest` includes `outboundAllocationRejectsForeignTenantNestedShipmentLineWithoutReservingStock` and `outboundAllocationRejectsMixedTenantBulkSerialIdsAtomically`. These are MySQL integration tests for a foreign shipment-line parent/child ID and a mixed-tenant serial collection, respectively; they do not certify every allocation reference or transition.\n\n1. Identity/invitation HTTP boundary, including inactive membership/tenant/user changes and selector binding.
 2. Effective Spring mapping registry and real HTTP/security-chain/principal-forwarding coverage for high-risk tenant routes.
-3. Shipment allocation nested/bulk IDs and any untested shipment state transitions.
+3. Other shipment allocation references and untested shipment state transitions beyond the existing foreign nested-line and mixed-tenant bulk-serial cases.
 4. Remaining parent-child/bulk IDs for packing, stock count, transfer and replenishment beyond the exact cases now covered.
 5. Inventory master-data 21 mapping HTTP/query/concurrency matrix; the existing source trace is a source-review artifact and not complete runtime verification.
 6. MySQL A/B tests for all seven reporting workflows; current #456 evidence is SQL-construction/service-query level.
