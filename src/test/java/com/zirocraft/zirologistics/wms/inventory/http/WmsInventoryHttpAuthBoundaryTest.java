@@ -101,4 +101,47 @@ class WmsInventoryHttpAuthBoundaryTest {
                 .andExpect(status().isUnauthorized());
         verifyNoInteractions(masterDataService);
     }
+
+    @Test void authenticatedItemLookupUsesStaticLookupMappingAndResolvedPrincipal() throws Exception {
+        WmsAuthenticatedPrincipal principal = principal();
+        when(masterDataService.lookupItemByIdentifier(principal, "BARCODE", "893000000001"))
+                .thenReturn(Map.of("publicId", "item-a", "sku", "SKU-A"));
+
+        mockMvc.perform(get("/api/wms/v1/tenants/current/items/lookup")
+                        .param("identifierType", "BARCODE")
+                        .param("value", "893000000001")
+                        .with(authentication(authenticated(principal))))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.publicId")
+                        .value("item-a"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.sku")
+                        .value("SKU-A"));
+
+        verify(masterDataService).lookupItemByIdentifier(principal, "BARCODE", "893000000001");
+    }
+
+    @Test void authenticatedNestedLotReadForwardsTheParentItemIdentifierAndPrincipal() throws Exception {
+        WmsAuthenticatedPrincipal principal = principal();
+        when(masterDataService.listLots(principal, "item-a", "ACTIVE"))
+                .thenReturn(List.of(Map.of("publicId", "lot-a", "status", "ACTIVE")));
+
+        mockMvc.perform(get("/api/wms/v1/tenants/current/items/item-a/lots")
+                        .param("status", "ACTIVE")
+                        .with(authentication(authenticated(principal))))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$[0].publicId")
+                        .value("lot-a"));
+
+        verify(masterDataService).listLots(principal, "item-a", "ACTIVE");
+    }
+
+    private static UsernamePasswordAuthenticationToken authenticated(WmsAuthenticatedPrincipal principal) {
+        return new UsernamePasswordAuthenticationToken(principal, null, List.of());
+    }
+
+    private static WmsAuthenticatedPrincipal principal() {
+        return new WmsAuthenticatedPrincipal(
+                "user-public-id", 11L, "tenant-public-id", 21L, "membership-public-id", Set.of());
+    }
+
 }
