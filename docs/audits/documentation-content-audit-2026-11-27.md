@@ -1,9 +1,9 @@
 # Documentation Content Audit — 2026-11-27
 
 **Target:** `docs/backend-handoff-and-documentation-refresh`  
-**Code checkpoint:** `main` at `148177826c5eebd56b6134851e5d901809549448`  
+**Code checkpoint:** `main` at `148177826c5eebd56b6134851e5d901809549448` (historical; current mainline is tracked separately)  
 **Scope of this pass:** repository-wide documentation tree/name/link scan; current-reference reconciliation against source, configuration, migrations, and tests for runtime/deployment, API compatibility, tenant identity/RBAC, tenant isolation, MFA, platform control plane, temporal behavior, security/QA, and the frontend handoff. Historical evidence is retained with its original baseline and explicit status rather than rewritten as current truth.  
-**Status:** Current reference and handoff reconciliation completed. Historical findings have not all been independently re-run, and this is not an endpoint-by-endpoint API or production-security certification.
+**Status:** Completed documentation snapshot for its stated checkpoint. It is not the current mainline source inventory; later implementation changes and current documentation reconciliation are tracked in the [Stage 16 master tracker](../roadmap/stage16-master-roadmap-tracker.md) and [current source audit](wms-central-platform-source-audit-2026-11-30.md). Historical findings have not all been independently re-run, and this is not an endpoint-by-endpoint API or production-security certification.
 
 ## Executive disposition
 
