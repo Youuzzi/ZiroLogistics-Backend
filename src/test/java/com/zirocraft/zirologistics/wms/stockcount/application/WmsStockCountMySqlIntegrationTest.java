@@ -460,10 +460,10 @@ class WmsStockCountMySqlIntegrationTest {
                 )
                 """, String.class, foreign.tenantId(), foreign.tenantId(), foreign.itemPublicId());
 
-        int resultsBefore = count("SELECT COUNT(*) FROM stock_count_results WHERE tenant_id=?", fixture.tenantId());
-        int serialLinksBefore = count(
+        long resultsBefore = count("SELECT COUNT(*) FROM stock_count_results WHERE tenant_id=?", fixture.tenantId());
+        long serialLinksBefore = count(
                 "SELECT COUNT(*) FROM stock_count_result_serials WHERE tenant_id=?", fixture.tenantId());
-        int auditBefore = count("SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id=?", fixture.tenantId());
+        long auditBefore = count("SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id=?", fixture.tenantId());
 
         assertThrows(com.zirocraft.zirologistics.wms.application.WmsResourceNotFoundException.class,
                 () -> stockCountService.recordResult(fixture.principal(), countPublicId, linePublicId,
