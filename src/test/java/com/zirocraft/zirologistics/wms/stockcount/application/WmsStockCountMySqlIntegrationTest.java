@@ -1636,6 +1636,50 @@ class WmsStockCountMySqlIntegrationTest {
                 fixture.tenantId(), foreignCountId));
     }
 
+
+    @Test
+    void stockCountCannotRecordAnotherOwnedCountsLineAgainstTheWrongParent() {
+        receive(fixture, "2.0000");
+        String secondLocationPublicId = createLocation(fixture);
+        transfer(fixture, secondLocationPublicId);
+
+        String firstCountId = createAndPlan(fixture, fixture.locationPublicId());
+        String secondCountId = createAndPlan(fixture, secondLocationPublicId);
+        Map<String, Object> firstStarted = stockCountService.start(fixture.principal(), firstCountId);
+        Map<String, Object> secondStarted = stockCountService.start(fixture.principal(), secondCountId);
+
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> firstLines = (List<Map<String, Object>>) firstStarted.get("lines");
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> secondLines = (List<Map<String, Object>>) secondStarted.get("lines");
+        String firstLineId = (String) firstLines.getFirst().get("publicId");
+        String secondLineId = (String) secondLines.getFirst().get("publicId");
+        assertNotEquals(firstLineId, secondLineId);
+
+        long auditBefore = count(
+                "SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id = ?", fixture.tenantId());
+        assertThrows(com.zirocraft.zirologistics.wms.application.WmsResourceNotFoundException.class,
+                () -> stockCountService.recordResult(fixture.principal(), firstCountId, secondLineId,
+                        new WmsStockCountManagementService.RecordCountResultCommand(
+                                BigDecimal.ONE, List.of(), "Same-tenant wrong-parent line substitution")));
+
+        assertEquals(0, count("""
+                SELECT COUNT(*) FROM stock_count_results r
+                JOIN stock_count_lines l ON l.id = r.stock_count_line_id AND l.tenant_id = r.tenant_id
+                JOIN stock_count_scopes s ON s.id = l.stock_count_scope_id AND s.tenant_id = l.tenant_id
+                WHERE r.tenant_id = ? AND s.stock_count_id IN (
+                  SELECT id FROM stock_counts WHERE tenant_id = ? AND public_id IN (?, ?)
+                )
+                """, fixture.tenantId(), fixture.tenantId(), firstCountId, secondCountId));
+        assertEquals(auditBefore, count(
+                "SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id = ?", fixture.tenantId()));
+        assertEquals(0, count("""
+                SELECT COUNT(*) FROM stock_count_results r
+                JOIN stock_count_lines l ON l.id = r.stock_count_line_id AND l.tenant_id = r.tenant_id
+                WHERE r.tenant_id = ? AND l.public_id = ?
+                """, fixture.tenantId(), secondLineId));
+    }
+
     @Test
     void tenantCannotRecordAResultAgainstAnotherTenantsCountLine() {
         receive(fixture, "1.0000");
