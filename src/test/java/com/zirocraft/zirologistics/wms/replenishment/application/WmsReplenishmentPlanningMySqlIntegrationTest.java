@@ -434,7 +434,12 @@ class WmsReplenishmentPlanningMySqlIntegrationTest {
         assertEquals(destinationBefore, onHand(own, own.destinationLocationPublicId()));
         assertEquals("IN_PROGRESS", taskService.get(own.principal(), parentTaskId).get("status"));
         assertEquals("READY", taskService.get(own.principal(), otherTaskId).get("status"));
-        assertEquals(new BigDecimal("0.0000"), confirmedQuantity(own, parentTaskId));
+        assertEquals(new BigDecimal("0.0000"), jdbc.queryForObject("""
+                SELECT COALESCE(SUM(l.confirmed_qty), 0)
+                FROM replenishment_task_lines l
+                JOIN replenishment_tasks t ON t.id=l.replenishment_task_id AND t.tenant_id=l.tenant_id
+                WHERE t.tenant_id=? AND t.public_id=?
+                """, BigDecimal.class, own.tenantId(), parentTaskId));
     }
 
     @Test
