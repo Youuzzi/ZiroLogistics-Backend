@@ -11,7 +11,9 @@ import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -34,7 +36,9 @@ class PlatformPermissionRiskMySqlIntegrationTest {
                 .migrate();
         JdbcTemplate jdbc = new JdbcTemplate(new DriverManagerDataSource(
                 MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword()));
-        PlatformPermissionEvaluator evaluator = new PlatformPermissionEvaluator(jdbc);
+        Instant now = Instant.parse("2026-12-02T00:00:00Z");
+        PlatformPermissionEvaluator evaluator = new PlatformPermissionEvaluator(jdbc,
+                Clock.fixed(now, ZoneOffset.UTC));
         PlatformAuthenticatedPrincipal principal =
                 new PlatformAuthenticatedPrincipal(UUID.randomUUID().toString());
 
@@ -70,12 +74,17 @@ class PlatformPermissionRiskMySqlIntegrationTest {
         assertThat(evaluator.hasPermission(principal, "PLATFORM_TENANT_CLOSE")).isFalse();
 
         PlatformAuthenticatedPrincipal freshMfa = new PlatformAuthenticatedPrincipal(
-                principal.operatorPublicId(), Instant.now().minusSeconds(299));
+                principal.operatorPublicId(), now.minusSeconds(299));
         PlatformAuthenticatedPrincipal staleMfa = new PlatformAuthenticatedPrincipal(
-                principal.operatorPublicId(), Instant.now().minusSeconds(301));
+                principal.operatorPublicId(), now.minusSeconds(301));
         assertThat(evaluator.hasPermission(freshMfa, "PLATFORM_TENANT_SUSPEND")).isTrue();
         assertThat(evaluator.hasPermission(freshMfa, "PLATFORM_TENANT_CLOSE")).isTrue();
         assertThat(evaluator.hasPermission(staleMfa, "PLATFORM_TENANT_SUSPEND")).isFalse();
         assertThat(evaluator.hasPermission(staleMfa, "PLATFORM_TENANT_CLOSE")).isFalse();
+
+        PlatformAuthenticatedPrincipal futureMfa = new PlatformAuthenticatedPrincipal(
+                principal.operatorPublicId(), now.plusSeconds(1));
+        assertThat(evaluator.hasPermission(futureMfa, "PLATFORM_TENANT_SUSPEND")).isFalse();
+        assertThat(evaluator.hasPermission(futureMfa, "PLATFORM_TENANT_CLOSE")).isFalse();
     }
 }
