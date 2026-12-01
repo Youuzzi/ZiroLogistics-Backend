@@ -1,0 +1,303 @@
+# Backend Capability Audit — Initial Baseline
+
+**Audit checkpoint:** 2026-12-01
+**Repository:** `Youuzzi/ZiroLogistics-Backend`
+**Branch:** `main` at audit start
+**Scope:** WMS backend source, migrations, tests and current architecture documents.
+**Status:** Initial inventory complete; business-workflow and endpoint-by-endpoint audit is IN PROGRESS.
+
+## 1. Purpose and rules
+
+This audit separates four different questions that must not be collapsed into a single "implemented" label:
+
+1. **Feature existence:** does source code expose a domain capability or workflow?
+2. **Functional completeness:** are the expected business states, transitions, validations, exception paths and integrations implemented?
+3. **Security and data correctness:** are tenant scope, persisted permissions, transaction boundaries, concurrency and audit behavior enforced?
+4. **Verification:** do tests exercise the relevant behavior at the correct layer, and is the evidence current on main?
+
+A controller, service, migration, test class, or green PR alone does not prove a complete business capability.
+
+### Status vocabulary
+
+- **IMPLEMENTED BASELINE** — source contains a recognizable implementation surface; full workflow completeness is not implied.
+- **PARTIAL** — a known part of the capability is missing or incomplete.
+- **NOT IMPLEMENTED** — current source/audit explicitly establishes that the capability is absent.
+- **UNVERIFIED** — evidence is insufficient to make a reliable feature-completeness claim.
+- **IN PROGRESS** — detailed audit or implementation is actively underway.
+- **COMPLETE** — reserved for a capability whose approved business scope, security, integration, operational behavior, documentation and verification criteria are all satisfied.
+
+Do not calculate a completion percentage from Java file counts or test file counts. Percentages will be published only after defining weighted capability acceptance criteria.
+
+## 2. Repository inventory at checkpoint
+
+The GitHub recursive tree for main was inspected at audit start:
+
+| Artifact | Count |
+|---|---:|
+| Production Java files | 221 |
+| Java test files | 165 |
+| WMS Flyway migrations | 35 (V1–V35) |
+| Markdown files under docs | 114 |
+| Total tracked tree entries | 560 |
+
+These are structural inventory counts only. They do not measure code quality, test coverage, or functional completeness. Tests for a domain may be located in shared security, migration, outbound, or integration packages rather than a same-named directory.
+
+## 3. Initial capability register
+
+This is an evidence-led first pass from the current source inventory, the WMS API reference, the Stage 16 tracker, and the 2026-11-30 Central Platform source audit. It is deliberately conservative. Each WMS operational domain below has an implementation surface, but its complete business workflow is not yet certified.
+
+| Domain / capability | Initial status | Source surface / evidence | Known gap or next audit question |
+|---|---|---|---|
+| Runtime and configuration | IMPLEMENTED BASELINE | `WmsRuntimeApplication`, WMS properties, Docker/runtime documentation | Verify deployment profiles, secrets, readiness/liveness, migrations and operational defaults |
+| User identity and tenant membership | IMPLEMENTED BASELINE | `identity`, tenant membership persistence, authentication services | Complete lifecycle review for verification, reset, revocation, disabled users, session/token invalidation and delivery operations |
+| Authentication and JWT | IMPLEMENTED BASELINE | `security/authentication`, JWT services and security configuration | Verify all enabled/disabled runtime configurations, token lifecycle, key rotation and HTTP error behavior |
+| Tenant MFA | PARTIAL | TOTP, factor lifecycle, replay, reauthentication, recovery persistence and step-up proof storage exist | Enrollment/confirmation/revocation orchestration, recovery user flow, proof orchestration/consumption, HTTP endpoints and privileged-service enforcement |
+| Tenant lifecycle and profile | IMPLEMENTED BASELINE | `tenancy`, profile/lifecycle services, locale policy and command runners | Verify complete lifecycle state machine, provisioning consistency, actor identity and all supported transitions |
+| Invitations and membership acceptance | IMPLEMENTED BASELINE | Invitation issue/acceptance services and HTTP boundary tests | Review resend/expiry/revocation, duplicate identity, race conditions, email delivery and complete endpoint matrix |
+| Tenant RBAC and permission governance | PARTIAL | Membership access, role management, permission policy/risk registry and migrations; 13 immutable operational role templates plus a separate TENANT_OWNER role | Current catalogue/delegation allowlist exposes 20 codes; operational templates provide workflow permissions, but custom roles cannot combine most workflow execution/commit permissions. Verify SoD enforcement and role assignment ergonomics; see the existing RBAC and single-operator audits |
+| Warehouse and location master data | IMPLEMENTED BASELINE | `warehouse` services/controllers and V10 schema | Review complete CRUD/status/parent hierarchy, capacity/constraints, warehouse lifecycle and all list/detail/query contracts |
+| Item/category/UOM master data | IMPLEMENTED BASELINE | `inventory` master-data service/controller and V11 schema | Review item lifecycle, category hierarchy, UOM precision/conversion, identifiers/barcodes, duplicate rules and bulk behavior |
+| Inventory query, reservation and posting | PARTIAL | Dedicated posting boundary, balance/ledger query, reservation and serial lifecycle services; V11/V12 schema | Reservation service exposes reserve and consume but no release/reversal operation. Audit cancellation/compensation, allocation reconciliation, valuation/costing scope, negative-stock policy and concurrency |
+| Inbound receiving | IMPLEMENTED BASELINE | Inbound receiving service/controller and V13 permission/schema | Service surface currently exposes list/get/create/add-line/post; no receipt edit/cancel command was found. Audit partial/over-receipt, discrepancy, lot/serial capture and reversal requirements |
+| Putaway | IMPLEMENTED BASELINE | Putaway service/controller and V14 permission/schema | Service surface currently exposes create/ready/assign/start/confirm; no cancel/reopen/reversal command was found. Audit task generation, location recommendation, partial putaway and stock movement invariants |
+| Outbound shipment | IMPLEMENTED BASELINE | Outbound shipment service/controller and V15 schema | Service surface currently exposes list/get/create/add-line/allocate/release; schema includes CANCELLED but no cancel command/route was found. Audit partial allocation, backorder, reservation release and shipping handoff |
+| Picking | IMPLEMENTED BASELINE | Picking service/controller and V16 permission/schema | Service surface currently exposes create/assign/start/confirm; no cancel/reassign/reopen command was found. Audit wave/batch, short pick, substitutions, partial confirmation and concurrency |
+| Packing | IMPLEMENTED BASELINE | Packing service/controller and V17 schema | Service surface currently exposes create/ready/assign/start/package/add-line/seal/complete; no cancel/unseal/reopen or package split/merge command was found. Audit multi-package rules, dimensions, validation, parent-child and bulk IDs |
+| Shipping | IMPLEMENTED BASELINE | Shipping service/controller and V18 permission/schema | Reviewed service surface exposes list/get/ship only. Audit tracking/label lifecycle, partial dispatch, cancellation/return handoff, carrier master data and idempotency |
+| Inter-warehouse transfer | IMPLEMENTED BASELINE | Transfer service/controller and V19 schema | Audit request/approve/ship/receive lifecycle, in-transit stock, partial receipt, discrepancy, cancellation and multi-warehouse permissions |
+| Stock count | IMPLEMENTED BASELINE | Stock-count service/controller and V20–V22 schema | Audit count planning, freeze/snapshot semantics, blind count, recount/review, variance posting, serial observations and concurrent stock movements |
+| Inventory adjustment | IMPLEMENTED BASELINE | Adjustment service/controller and V23 permission/schema | Audit adjustment reasons/approval, positive/negative posting, allocation references, reversal, audit and separation of duties |
+| Replenishment | IMPLEMENTED BASELINE | Planning/task services/controllers and V24/V25 schema | Audit rule engine, demand/min-max logic, tenant business date, task lifecycle, reservations, execution and exception handling |
+| Business partner master data (supplier/customer/carrier) | PARTIAL | V1 schema has tenant-owned business_partners, roles, addresses and contacts; inbound/outbound/shipping services consume these records | No partner CRUD application service or HTTP controller exists in the inspected production source tree; workflow integration tests create partner rows directly with SQL. Add tenant-scoped partner/contact/address management or explicitly approve an external master-data ownership contract |\n| Operational reporting | PARTIAL | One application-service method and one HTTP route: operationalSummary; seven workflow status aggregates are included | No separate inventory, movement, aging/expiry, receiving, fulfillment, replenishment, productivity, valuation or export report endpoints were found. Define required report catalogue, filters, date boundaries, pagination and performance expectations |
+| Platform operator identity and governance | PARTIAL | Platform operator/role/permission persistence, evaluator, role administration and migrations V29/V33–V35 | Complete policy for all six roles, login throttle adapter, authentication/MFA lifecycle, secure bootstrap and production key separation |
+| Platform HTTP administration API | PARTIAL | `PlatformControlPlaneController`, read service, tenant lifecycle and support-grant services | Complete persisted-permission negative matrix, operator authentication/MFA, bootstrap, remaining governance capabilities and route-to-service evidence |
+| Platform support access | PARTIAL | Grant lifecycle/evaluator and one metadata-read consumer | Only metadata-read scope has a verified production consumer; do not infer operational-data or impersonation access |
+| Central Identity | NOT IMPLEMENTED | Current source audit confirms no central issuer/service | Define cross-product identity ownership and OIDC contract as a separate architecture deliverable |
+| Central Platform console | NOT IMPLEMENTED | No console in this backend repository | Separate UI/product scope; backend must expose a stable, authorized platform contract |
+| Cross-product product adapters/audit ingestion | NOT IMPLEMENTED | Current platform implementation is WMS-local | Define product adapter and audit ingestion contracts; do not assume WMS database is the permanent global control plane |
+| SaaS plans, subscription and entitlement enforcement | NOT IMPLEMENTED | Current source audit found no functional subscription/entitlement implementation | Design entitlement independently from RBAC; define plan lifecycle, feature gates, usage model and tenant suspension semantics |
+| Billing, invoices and payment processing | NOT IMPLEMENTED | Current source audit found no billing/payment implementation | Defer payment gateway; separately define billing ledger, invoices, reconciliation, tax and provider boundaries |
+| API contract and OpenAPI | PARTIAL | API v1 reference inventories endpoint families and compatibility constraints | Full method/path/DTO/response/error/security contract and generated/reviewed OpenAPI are not complete |
+| Pagination and collection bounds | PARTIAL | Opt-in bounded pagination exists for selected warehouse/location, item, transfer and role collections | Inventory every collection endpoint; define bounded defaults and backward-compatible pagination contracts |
+| Timezone, currency and scheduling | PARTIAL | UTC persistence/session conventions and tenant-local replenishment business date exist | Classify every temporal field, unify IANA timezone/ISO-4217 validation, define DST/recurrence/worker semantics |
+| Background processing | PARTIAL | Encrypted email outbox delivery worker is present | Inventory every worker/command runner, tenant identity propagation, retry/lease/idempotency, dead-letter and operational visibility |
+| Observability and production operations | UNVERIFIED | Some correlation/audit mechanisms and deployment docs exist | Verify metrics, tracing, structured logs, alerting, backup/restore, disaster recovery, secret rotation and incident runbooks |
+| Performance and capacity | UNVERIFIED | Selected benchmark/concurrency tests exist | Establish representative receiving/posting/picking/shipping workloads, DB contention baselines, SLOs and capacity targets |
+
+## 4. Initial detailed findings — identity, provisioning and RBAC
+
+The first domain review has started from current source and existing audit documents. These findings are more specific than the initial capability inventory, but they are not yet a sign-off of every identity/RBAC route.
+
+### 4.1 Tenant role model and provisioning
+
+- `WmsTenantPermissionPolicy` defines 13 immutable operational `SYS_*` role templates.
+- Bootstrap and repeatable tenant provisioning create those 13 templates and separately create/assign `TENANT_OWNER`. A newly provisioned tenant therefore receives 14 role definitions in total, of which only the Owner role is initially assigned to the owner membership.
+- The templates are policy bundles, not 13 mandatory staffing positions. Existing MySQL provisioning tests compare persisted grants with the canonical policy.
+- The Tenant Owner receives a 30-code governance/read baseline; it does not receive workflow execution, inventory posting, shipment release/shipping, stock-count approval, adjustment approval/posting or replenishment reversal.
+- Invitation acceptance intentionally does not auto-assign an operational role to a newly activated membership. The service comment says the tenant administrator must assign an explicitly authorized role. This is a least-privilege choice, but the onboarding workflow and UX/API contract must make the next assignment step clear.
+
+### 4.2 Custom role delegation and single-operator functional gap
+
+- `catalogueVisiblePermissionCodes()` and `delegablePermissionCodes()` each currently expose the same explicit 20-code set. This is distinct from the 94-entry risk registry and the complete migration-seeded permission catalogue.
+- `replaceRolePermissions` requires both allowlist membership and that the acting membership already holds every requested permission. System-role permission sets are immutable through the custom-role API.
+- Consequently, custom roles cannot currently receive most operational execution and commit permissions. Operational workflows are available through the predefined role templates instead.
+- The existing `docs/audits/single-operator-role-assignment-gap-audit.md` records a concrete UMKM functional gap: a sole Tenant Owner cannot self-assign certain restricted C1 operational roles (inbound controller, outbound controller, shipping clerk, transfer dispatcher/receiver), and cannot recreate those grants through a custom role. This can block an otherwise legitimate one-person warehouse from completing routine operational workflows.
+- The proposed auditable single-operator operating-profile activation is a design proposal, not an implemented feature. It must not be implemented by globally removing self-assignment restrictions, granting all operational permissions to Owner, or opening the custom-role allowlist. A bounded policy decision and explicit approval are required before changing this security-sensitive behavior.
+- The six protected self-assignment roles are not a substitute for full action-time SoD. Inbound posting, outbound release/shipping and transfer dispatch/receive still need route/service-level actor-separation verification; stock-count/adjustment approval and replenishment reversal must retain independent controls.
+
+### 4.3 Current positive evidence
+
+- Persisted membership access is resolved from current user and selected membership state.
+- Role operations re-resolve current persisted access, compare the principal's tenant/membership/user identity, and require dedicated permission codes.
+- Role mutation locks the active tenant row, scopes role and membership lookups by tenant, applies optimistic role version checks, and writes tenant audit events in the transaction.
+- Role permission replacement rejects system roles, unknown/non-delegable permissions, duplicate codes and grants the actor does not currently hold.
+- Existing tests cover important unit-level authorization and provisioning invariants; the full MySQL concurrency, HTTP contract and cross-workflow SoD matrix remains open.
+
+### 4.4 Next CAP-002 tasks
+
+1. Review the full 94-entry permission-risk registry against every permission enforced by each controller/service command.
+2. Trace identity, invitation, password reset, email verification, membership assignment and role-management HTTP routes through controller, service, persistence and error mapping.
+3. Verify all 13 system-role permission templates against actual workflow commands and SoD controls.
+4. Define whether the single-operator UMKM operating profile is in the approved WMS product scope; if yes, design its bounded C1 policy without weakening A1 approvals.
+5. Verify tenant provisioning and invitation acceptance end-to-end, including encrypted outbox delivery, retries, expiry, resend, existing-user acceptance and post-acceptance role assignment.
+6. Add MySQL evidence for RBAC mutation rollback/audit atomicity, concurrent last-owner protection and concurrent version conflicts where not already present.
+
+## 5. Initial detailed findings — warehouse and master data
+
+CAP-003 has started from the current controllers, application services, migrations and existing MySQL integration tests. This is a source review and focused test-evidence review, not a full end-to-end operational certification.
+
+### 5.1 Warehouse and location capabilities present
+
+The current `WmsWarehouseController` exposes warehouse list/create/detail/update/status and nested location list/create/detail/update/status operations.
+
+The application service implements:
+- Tenant-scoped reads and mutation authorization with separate warehouse/location permissions.
+- Tenant-row locking for mutations, optimistic version checks for warehouse and location updates, and transactional tenant audit writes.
+- Warehouse lifecycle states ACTIVE, INACTIVE, MAINTENANCE and CLOSED, with constrained transitions.
+- Warehouse closure rejection while any on-hand or reserved stock remains.
+- Hierarchical locations with parent constrained to the same tenant and warehouse; parent must be active and hierarchy cycles are rejected.
+- Location type, capacity, mass/volume UOM validation, pickable/receivable flags, mixed-SKU/lot policy, and picking/putaway sequence fields.
+- Location status transitions; a location with on-hand or reserved stock cannot be made unavailable.
+
+No hard-delete operation is exposed for warehouse or location; lifecycle is status-based. This may be intentional, but retention/archive requirements and the user-facing lifecycle need confirmation.
+
+### 5.2 Item and master-data capabilities present
+
+The current `WmsInventoryMasterDataController` and service expose:
+- Read-only global UOM catalogue, optionally filtered by dimension.
+- Tenant item-category list/create/update/status with parent hierarchy and cycle checks; active categories with active children/items cannot be deactivated.
+- Tenant item list/detail/create/update/status and optional bounded pagination.
+- Item tracking modes NONE, LOT, SERIAL and LOT_AND_SERIAL; non-stock items cannot use lot/serial tracking.
+- Base UOM and weight UOM validation; item stock-defining attributes become immutable once inventory history exists.
+- Item identifier list/create/update/delete and lookup by identifier type/value; primary-identifier replacement is audited.
+- Item-specific UOM conversion list/create/deactivate with positive DECIMAL(19,8)-compatible factors and same-dimension validation against the item's base UOM.
+- Item lot list/create/status; tracking mode must support lots, lot date relationships are validated, and lots with on-hand/reserved stock cannot be blocked/closed.
+
+No item/category/lot hard-delete operation is exposed; status-based lifecycle is used. The global UOM catalogue is read-only through this API. These may be deliberate controls, not defects, but lifecycle, import, and maintenance requirements should be explicitly confirmed.
+
+### 5.3 Current collection/API limitations to resolve
+
+- Warehouse list has a legacy fixed limit of 200; nested locations and item/category/lot lists use fixed limits (up to 500 in the inspected paths).
+- Warehouse, location and item listing have opt-in bounded pagination (maximum page size 100) with legacy response compatibility. Categories, lots, UOM conversions and identifiers do not expose equivalent pagination in the inspected API.
+- Item lookup exists by identifier; a general SKU/name/category/status search/filter contract was not found in the inspected controller.
+- Category, lot and nested identifier/conversion collection query/filter requirements need explicit review for larger tenants.
+- The current controller surface does not expose bulk import/export or batch master-data mutation. Whether these are required for the initial WMS product scope remains a product decision, not an assumed defect.
+
+### 5.4 Verification evidence already present
+
+- `WmsWarehouseTenantIsolationMySqlIntegrationTest` covers foreign-tenant parent rejection and location hierarchy cycle rejection.
+- `WmsInventoryMasterDataTenantIsolationMySqlIntegrationTest` covers cross-tenant category/item/identifier/lot/UOM conversion rejection, lookup isolation, nested collection isolation, and tenant-scoped item pagination/counts.
+- PR #469's merged runtime registry test confirms 21 inventory master-data mappings are registered and the static item lookup mapping is present. This is route-registration evidence, not proof that every mapping has a complete HTTP-to-query contract.
+- These tests are useful focused evidence; they do not establish full master-data functional completeness, complete CRUD semantics, bulk behavior, search/filter contract or integration with every downstream workflow.
+
+### 5.5 Confirmed/likely feature gaps from workflow surface inventory
+
+1. **Business partner master data is not operationally manageable through the WMS API.** The V1 schema includes `business_partners`, `business_partner_roles`, `business_partner_addresses` and contacts, and inbound/outbound/shipping services validate and consume those records. However, the production source tree has no business-partner application service or controller. Current workflow integration tests create suppliers/customers directly with SQL. A standalone WMS needs either tenant-scoped supplier/customer/carrier management or an explicitly approved external source-of-truth and integration contract.
+2. **Reporting is currently a single operational-summary capability.** `WmsOperationalReportingService` exposes only `operationalSummary`, with seven workflow status aggregates. The broader reporting domain is not implemented in the inspected service/API surface; required report types must be prioritized rather than treating the module name as broad reporting functionality.
+3. **Several workflow services expose only forward-path commands.** The current public method inventory for receiving, putaway, outbound, picking, packing and shipping does not show complete correction/cancellation/reopen/return operations. For outbound specifically, the schema permits a `CANCELLED` state but no cancellation application command or HTTP route was found in the reviewed service/controller. Confirm business requirements and define safe cancellation/compensation semantics before implementation.
+4. These are feature-surface findings, not an instruction to add every conceivable ERP feature. Purchase orders, sales orders, carrier integrations, labels, returns, advanced reports and batch import/export must be classified as required-now, integration-owned, or future scope with an explicit product decision.
+
+### 5.6 Initial CAP-004 finding — inventory reservation lifecycle
+
+The first inventory service surface review found:
+- `WmsInventoryPostingService` is documented as the sole application boundary for inventory balance, ledger and serial writes. It supports controlled movement types including receipt, issue, transfer, transfer dispatch/receipt, adjustment in/out, return, damage, status change and opening balance.
+- `WmsInventoryQueryService` exposes tenant-scoped balance and ledger reads with page/size parameters.
+- `WmsInventoryReservationService` exposes only `reserve` and `consume`. It updates aggregate `inventory_balances.reserved_qty`; no release/reversal method is present in the inspected service.
+- The outbound shipment allocation path reserves stock, while picking consumes reservations. Since the outbound service currently has no cancellation command, the product has no reviewed application path to release a reservation after an allocation is abandoned or cancelled.
+- This is a concrete lifecycle capability gap to resolve before claiming reservation lifecycle completeness. The fix must reconcile shipment allocation state, serial allocation state, reserved quantity, idempotency and audit atomically; do not add a direct SQL decrement shortcut.
+
+CAP-004 is now IN PROGRESS. The full inventory audit still needs schema-level balance/ledger invariants, movement semantics, stock-status transitions, reservation/serial reconciliation, count-freeze interaction, and MySQL concurrency/rollback evidence.
+
+### 5.7 Next CAP-003 tasks
+
+1. Enumerate every warehouse, location, category, item, UOM, identifier and lot route with DTO constraints and response shape.
+2. Audit the V1 business-partner schema and all inbound/outbound/shipping partner lookups; define the ownership/API gap.\n3. Produce an approved WMS reporting catalogue and classify the current operational summary against it.
+4. Trace every route through service methods to SQL and verify permission code, tenant predicates, parent constraints and audit behavior.
+5. Review lifecycle semantics (status vs archive/delete), uniqueness scope, item category hierarchy behavior and warehouse/location operational restrictions with the product workflow.
+6. Define minimum search/filter/sort/pagination and bulk import needs for SME warehouse scale.
+7. Verify master-data changes are safely consumed by receiving, putaway, inventory, picking, packing and reporting, including historical immutability rules.
+8. Add HTTP-level positive/negative tests where service-level MySQL evidence currently exists without a corresponding route contract.
+
+## 6. Confirmed product-scope gaps versus verification gaps
+
+### Feature gaps confirmed by current source audits
+
+1. Tenant MFA is not end-to-end: foundations exist, but user-facing orchestration and privileged-service enforcement remain incomplete.
+2. Platform operator authentication/MFA and first-owner provisioning are incomplete.
+3. A complete permission policy for all six platform roles is not established by the reviewed migrations/source.
+4. Central Identity and Central Platform console are not implemented.
+5. Cross-product adapters and central audit ingestion are not implemented.
+6. SaaS entitlement/subscription and billing/payment are not implemented.
+7. OpenAPI is not a complete reviewed contract.
+8. Pagination is not consistently available across all collections.
+9. Scheduling/timezone semantics remain incomplete for some date-time API fields.
+10. The only confirmed production background worker in the reviewed source audit is email outbox delivery; broader tenant-aware workflow worker capability must not be assumed.
+
+### Verification gaps (feature may exist, completeness not established)
+
+1. End-to-end business state machine for each operational module.
+2. Cross-module inventory effects and rollback/audit atomicity.
+3. Complete permission matrix for every command/query and tenant role.
+4. Route-to-service-to-query trace for every protected HTTP endpoint.
+5. Bulk and nested public-ID validation.
+6. Concurrency and idempotency for all state-changing operations.
+7. Reporting query/filter/date-boundary coverage.
+8. Worker/command-runner tenant identity and failure behavior.
+9. Full HTTP serialization, error, pagination and OpenAPI contract.
+10. Runtime deployment, backup/restore, monitoring and performance evidence.
+
+## 5. Detailed audit execution plan
+
+Audit each domain using the same checklist and record source references, endpoint list, migration/table ownership, tests, and evidence class.
+
+### A. Business workflow
+- Define actors, preconditions, states and allowed transitions.
+- Enumerate happy paths, partial operations, cancellation, reversal and exception paths.
+- Identify missing business rules and unresolved product decisions.
+- Verify cross-module stock effects and invariants.
+
+### B. API and application behavior
+- Enumerate every controller method, HTTP method, route and request/response DTO.
+- Trace each controller to application service and each service to repository/SQL.
+- Record validation, error mapping, idempotency and optimistic concurrency.
+- Identify unbounded collections and missing endpoint capabilities.
+
+### C. Data model and persistence
+- Map domain entities to migration tables, keys, constraints and indexes.
+- Verify tenant ownership, parent-child constraints and deletion/lifecycle semantics.
+- Verify decimal precision, units, temporal semantics and audit fields.
+- Check transaction boundaries and rollback behavior.
+
+### D. Authorization and tenant safety
+- Map each operation to permission code and risk tier.
+- Verify principal and active membership resolution.
+- Test tenant/resource/parent/bulk ID scoping.
+- Review worker and command-runner identity.
+- Verify audit events and fail-closed behavior.
+
+### E. Verification and operations
+- Link unit, HTTP, MySQL/Testcontainers, concurrency and security evidence.
+- Distinguish source-reviewed from runtime-verified behavior.
+- Identify missing test cases without treating them as missing features.
+- Verify deployment, observability, retry, backup/restore and recovery requirements.
+
+## 8. Recommended audit order
+
+1. Identity, tenant lifecycle, RBAC and provisioning — these define who can use every other capability.
+2. Warehouse, location, item, category, UOM and inventory — master data and stock invariants.
+3. Inbound receiving and putaway — stock entering warehouse.
+4. Outbound, picking, packing and shipping — stock leaving warehouse.
+5. Transfer, stock count, adjustment and replenishment — stock control and planning.
+6. Reporting — read models and operational visibility.
+7. Platform Administration and support access — control plane.
+8. API, worker, observability, performance and release operations.
+9. SaaS entitlement/subscription architecture — design separately from current WMS RBAC.
+
+Security P0 work and active PRs continue in parallel. Audit sequencing does not authorize risky production changes, bootstrap credentials, or payment integration.
+
+## 9. Initial work queue
+
+| ID | Work item | Type | Priority | Status |
+|---|---|---|---|---|
+| CAP-001 | Establish capability register and status vocabulary | Audit/governance | P0 | IN PROGRESS |
+| CAP-002 | Identity, membership, invitation and RBAC workflow audit | Feature + security | P0 | IN PROGRESS |
+| CAP-003 | Warehouse and master-data functional audit | Feature | P0 | IN PROGRESS |
+| CAP-004 | Inventory ledger, reservation and posting audit | Feature + integrity | P0 | IN PROGRESS |
+| CAP-005 | Inbound and putaway workflow audit | Feature | P0 | NOT STARTED |
+| CAP-006 | Outbound, picking, packing and shipping workflow audit | Feature | P0 | NOT STARTED |
+| CAP-007 | Transfer, stock count, adjustment and replenishment audit | Feature | P0 | NOT STARTED |
+| CAP-008 | Reporting capability and query audit | Feature + performance | P1 | NOT STARTED |
+| CAP-009 | Platform Administration feature audit | Feature + security | P0 | NOT STARTED |
+| CAP-010 | API contract, pagination and temporal semantics audit | API | P1 | NOT STARTED |
+| CAP-011 | Worker, observability and operations audit | Operations | P1 | NOT STARTED |
+| CAP-012 | SaaS entitlement/subscription/billing architecture | Architecture | P2 | NOT STARTED |
+
+## 10. Source documents and evidence boundaries
+
+- `docs/roadmap/stage16-master-roadmap-tracker.md` — security work package and merged evidence tracker.
+- `docs/roadmap/backend-improvement-roadmap.md` — security, API and operations backlog.
+- `docs/api/wms-api-v1-reference.md` — current compatibility-oriented endpoint-family reference and known limitations.
+- `docs/audits/wms-central-platform-source-audit-2026-11-30.md` — source-backed Platform Administration and SaaS control-plane gaps.
+- `docs/audits/tenant-isolation-route-to-query-verification-plan.md` — tenant isolation audit plan.
+
+This initial capability register is not a production-readiness declaration. Detailed domain reviews must update statuses with exact source, migration, API and test references. Keep feature completion and verification completion as separate fields in subsequent updates.
