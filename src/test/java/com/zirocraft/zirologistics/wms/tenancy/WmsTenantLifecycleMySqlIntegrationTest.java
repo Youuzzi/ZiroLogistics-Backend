@@ -62,6 +62,18 @@ class WmsTenantLifecycleMySqlIntegrationTest {
         assertTrue(repeated.alreadyApplied());
         assertEquals(1L, tenantVersion(tenantPublicId));
 
+        assertThrows(WmsTenantLifecycleRejectedException.class, () ->
+                lifecycleService.transition(WmsTenantLifecycleAction.SUSPEND, tenantPublicId,
+                        "A different reason for the same operation", suspendRef, "operator-console:production", null));
+        assertThrows(WmsTenantLifecycleRejectedException.class, () ->
+                lifecycleService.transition(WmsTenantLifecycleAction.SUSPEND, tenantPublicId,
+                        "Operator suspension after verified billing review", suspendRef, "different-operator", null));
+        assertEquals(1L, tenantVersion(tenantPublicId));
+        assertEquals(1, jdbc.queryForObject("""
+                SELECT COUNT(*) FROM tenant_audit_events
+                WHERE subject_public_id = ? AND operation_ref = ?
+                """, Integer.class, tenantPublicId, suspendRef));
+
         WmsTenantLifecycleResult reactivated = lifecycleService.transition(
                 WmsTenantLifecycleAction.REACTIVATE, tenantPublicId,
                 "Operator reactivation after issue resolution", UUID.randomUUID().toString(), "operator-console:production", null);
