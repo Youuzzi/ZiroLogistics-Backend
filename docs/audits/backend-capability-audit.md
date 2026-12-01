@@ -364,3 +364,41 @@ This initial capability register is not a production-readiness declaration. Deta
 5. Authenticated HTTP-level coverage for inventory query/post/reservation routes and DTO/error/pagination behavior.
 
 CAP-004 remains **IN PROGRESS**: the reviewed MySQL suite is notably strong for concurrency, atomic rollback and tenant-reference rejection, but lifecycle and schema/ledger reconciliation are not yet fully verified.
+
+
+### 5.9 CAP-005 focused inbound receiving and putaway source/test review (2026-12-01)
+
+**Evidence reviewed:** `WmsInboundReceivingController`, `WmsInboundReceivingService`, `WmsPutawayManagementController`, `WmsPutawayManagementService`, and the MySQL integration-test method inventory for both workflows.
+
+**Inbound receiving — verified implementation:**
+- API surface is list, detail, create receipt, add line, and post receipt. No edit-header, remove-line, cancel, reopen, or reversal command is exposed by the inspected controller.
+- Receipt creation scopes warehouse, supplier role, optional supplier address, and receiving location to the active tenant; warehouse/location/supplier must be active and the location must be receivable.
+- Receipt lines can only be added while DRAFT and require an active purchasable stock item. Expected quantity is positive and supports four decimal places.
+- Posting requires a unique complete set of all persisted receipt lines, a request ID, and a different active membership from the receipt creator. Received quantity must equal accepted plus rejected; accepted/rejected values are non-negative; rejected quantity requires a reason; received quantity cannot exceed expected quantity.
+- NONE, LOT, SERIAL and LOT_AND_SERIAL tracking paths are handled. Lot allocation totals must equal accepted quantity; serial count must equal accepted integer quantity; duplicate serials and invalid lot/item associations are rejected.
+- Receipt line facts and lot/serial links are written in the same transaction as inventory posting. Accepted stock is posted to the receiving location as AVAILABLE; rejected quantity is recorded on receipt lines but is not posted as stock. Receipt moves through COMPLETED to POSTED in the same transaction, with audit evidence.
+- MySQL tests found: accepted plus rejected receiving; rejected-only receipt with no inventory/ledger entries; mismatch rollback; serial receipt linking; duplicate serial rejection without side effects; foreign line ID rejection/rollback; tenant isolation across receipt and reference IDs.
+
+**Inbound receiving — functional/product gaps and verification limits:**
+- The service accepts received quantity below expected quantity, then marks the line COMPLETED and receipt POSTED. This supports closing a short delivery, but the current workflow does not expose an outstanding balance/backorder or a subsequent receipt against the same expected line. Whether short delivery should close or remain receivable is a product decision; do not classify it as a defect until that policy is confirmed.
+- The service accepts DRAFT or IN_PROGRESS when posting, but the inspected controller exposes no command that transitions a receipt into IN_PROGRESS. The normal API path therefore appears to post from DRAFT; verify migration/status history and any non-HTTP caller before treating IN_PROGRESS as dead state.
+- No inspected inbound cancellation, draft edit/delete, line removal, post reversal, or correction path. For already-posted receipts, any correction must be a compensating inventory workflow, not mutation of historical receipt/ledger facts.
+- The inspected inbound MySQL suite has strong focused scenarios, but no discovered dedicated inbound concurrency test, explicit same-request replay test, or authenticated HTTP contract suite for every receipt route. Posting boundary idempotency may cover stock writes, but end-to-end receipt replay semantics need direct verification.
+- The test inventory does not yet prove every tracking combination, zero-accepted mixed lines, duplicate document race, line-add concurrency, and audit failure rollback for every branch.
+
+**Putaway — verified implementation:**
+- API surface is list, detail, create task, ready, assign, start, and confirm line. No cancel, reopen, unassign, or explicit reassign endpoint is exposed.
+- Tasks can only be created from POSTED receipts. Each task line references a line on that receipt, and planned quantity cannot exceed the accepted receipt quantity not already allocated to non-cancelled putaway tasks. Lot-tracked allocation is checked per lot.
+- Destination must be an active storage/rack/shelf/bin location in the same warehouse and different from receiving. Existing location mixing policy is checked at creation and again at confirmation.
+- Serial-tracked task lines must assign unique serials from the receipt line that are still AVAILABLE at the receiving location and match the lot. A serial cannot be assigned twice within one task request.
+- Ready requires at least one line; assignment requires an active tenant membership; only the assigned member can start and confirm. Confirmations may be partial and cannot exceed remaining planned quantity. Each confirmation uses a request ID; an identical retry returns the original confirmation without moving stock again, while reusing the ID with a different payload is rejected.
+- Confirmation posts paired transfer legs from receiving to destination through the inventory posting boundary, records confirmation, updates line quantity/status, completes the task only when all lines are complete, and writes audit events in the transaction.
+- MySQL tests found: partial confirmations; idempotent retry; same request ID/different quantity rejection; over-confirmation rejection; serial-specific putaway; cross-tenant nested-line confirmation rejection; foreign task/detail isolation; foreign serial rejected at task creation without task/audit side effects.
+
+**Putaway — functional/product gaps and verification limits:**
+- Although the service explicitly excludes tasks with status CANCELLED when calculating outstanding receipt allocation and confirmation rejects CANCELLED lines, the inspected HTTP surface has no cancellation transition. This is a lifecycle mismatch requiring schema/status and any alternate writer review before classifying the cancel operation as missing from the whole system.
+- No exposed task-line edit/remove, task cancellation, reopen, unassign, or reassignment command. Operational recovery for wrong destination, staff absence, damaged stock, or an abandoned task is therefore not established by the inspected route surface.
+- The reviewed tests cover partial confirmation and idempotency, but do not yet establish concurrent task creation against the same receipt balance, concurrent confirmations against the same line, capacity/mixing race behavior at destination, or end-to-end rollback when audit/confirmation persistence fails after inventory posting. Tenant row locking may serialize some writers, but the exact test proof and lock scope must be checked rather than assumed.
+- Need reconcile whether task planned quantity can be split across multiple tasks and how unfinished quantity is surfaced to operators; source permits allocation across tasks within accepted quantity but route/list UX and operational visibility are not certified here.
+
+**CAP-005 disposition:** inbound receipt creation/posting and putaway execution are materially implemented, including lot/serial tracking, atomic stock posting, partial putaway, and request idempotency. The confirmed gap set is primarily lifecycle recovery/correction and short-receipt policy, while several concurrency, HTTP and rollback points remain verification gaps. CAP-005 remains **IN PROGRESS** pending migration/state constraint review, test assertion review, and operational decisions on short receipts and cancellation/recovery.
