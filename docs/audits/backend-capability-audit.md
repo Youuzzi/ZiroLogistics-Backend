@@ -364,3 +364,60 @@ This initial capability register is not a production-readiness declaration. Deta
 5. Authenticated HTTP-level coverage for inventory query/post/reservation routes and DTO/error/pagination behavior.
 
 CAP-004 remains **IN PROGRESS**: the reviewed MySQL suite is notably strong for concurrency, atomic rollback and tenant-reference rejection, but lifecycle and schema/ledger reconciliation are not yet fully verified.
+
+
+### 5.9 CAP-005 / CAP-006 focused receiving and fulfillment review (2026-12-01)
+
+**Evidence reviewed:** `WmsInboundReceivingService`, `WmsOutboundShipmentService`, `WmsInventoryReservationService`, `WmsPickingManagementService`, `WmsShippingManagementService`, and the MySQL integration-test method inventory in inbound receiving and outbound/picking/packing/shipping suites.
+
+**Inbound receiving — source-confirmed behavior:**
+- Receipt creation is tenant-scoped and requires an active warehouse, active supplier with SUPPLIER role, and active receivable receiving location.
+- Receipt lines are mutable only while the receipt is DRAFT; each line is tied to an active purchasable stock item and its base UOM.
+- Posting accepts the complete set of stored receipt lines exactly once in one command. Each line must satisfy received = accepted + rejected; rejected quantity requires a reason; accepted quantity is the only quantity posted into AVAILABLE stock.
+- Expected quantity is currently an upper bound when it is positive. Over-receipt is rejected. Under-receipt is accepted, but the whole receipt is then posted/terminal; no remaining-open quantity or subsequent receipt command was found in this service.
+- LOT quantities must exactly reconcile to accepted quantity. SERIAL / LOT_AND_SERIAL accepted quantity must be a whole number equal to the number of unique serial inputs; lot assignment is enforced for LOT_AND_SERIAL.
+- Posting facts, lot links, inventory posting, serial links, receipt terminal state and audit are in one transaction; posting/audit failures should roll back the receipt transaction.
+- Posting is explicitly maker/checker at service level: the posting membership cannot be the receipt creator.
+- No receipt edit-after-post, cancellation, correction, or reversal command was found in the inspected service. This is not proof that no compensating inventory adjustment can be made; it is a missing receipt-document lifecycle path in the reviewed application surface.
+
+**Inbound MySQL evidence found:**
+- Accepted plus rejected quantity does not inflate stock with rejected units.
+- Rejected-only receipt completes without inventory/ledger entries.
+- Received-quantity mismatch rolls back receipt facts, stock and posting audit.
+- Serial receipt registers and links serial identities transactionally; duplicate serial input is rejected without stock/receipt side effects.
+- Foreign-tenant line references are rejected with rollback; tenant-isolated receipt/reference behavior is covered.
+- Not yet established by the inspected test-method inventory: over-receipt boundary, under-receipt business acceptance policy, partial receipt continuation, lot-and-serial mixed cases, posting rollback after each later-stage traceability write, and HTTP-level route contract.
+
+**Outbound allocation and picking — source-confirmed behavior:**
+- Shipment allocation is allowed only while shipment is DRAFT, and cumulative allocation is capped at requested line quantity.
+- Each allocation calls the reservation boundary before writing allocation/serial evidence; all operations share the surrounding transaction. Reservation locks the stock bucket and checks available quantity, frozen stock-count scope, item/lot/serial identity and existing serial allocation.
+- Shipment release is allowed only when every line is fully allocated. It changes DRAFT to RELEASED; it does not consume or release reservation.
+- Picking task creation is only for RELEASED shipments and copies allocation buckets/serial identities into task lines. Picking confirmation is allowed only for the assigned member on an IN_PROGRESS task, caps cumulative picked quantity at planned allocation, validates staging location, consumes the reservation, and posts a source-to-staging TRANSFER in the same transaction.
+- Partial picking quantities are representable at line level as PARTIALLY_PICKED. However, the reviewed route/service inventory did not establish a short-pick resolution, allocation reduction/replacement, or cancellation path for remaining unpicked demand.
+- Picking completion updates shipment to PICKED only when every task line is fully picked. This is distinct from shipment SHIPPED, which is reached through the shipping service's final issue workflow.
+- No outbound shipment cancellation or allocation release/reallocation command was found in the inspected application surface. The schema's CANCELLED states and test names must not be treated as proof of a callable compensation path.
+
+**Outbound MySQL evidence found:**
+- Partial allocation reserves stock and prevents release until full allocation.
+- Over-allocation rolls back reservation and allocation rows.
+- Serial allocation must match quantity and cannot allocate the same serial twice.
+- Picking consumes reservation and transfers stock to staging atomically.
+- Tests cover packing quantity/seal prerequisites, serial traceability, tenant isolation, foreign/mixed-tenant references, duplicate picking/packing request IDs, shipping audit failure rollback, and concurrent shipment release.
+- A test named `rejectedPartialReleasePreservesShipmentStateAndReservation` confirms failed release preserves the state/reservation; it is not reservation cancellation.
+- Not yet established by the inspected test-method inventory: short-pick closeout/reallocation, allocation release, shipment cancellation before/after picking, pick reversal from staging, partial shipment dispatch, and route-level authenticated behavior.
+
+**CAP-005 / CAP-006 status:** IN PROGRESS. The baseline supports one-shot receipt posting with accepted/rejected reconciliation, and an allocation → picking → staging chain with transactional reservation consumption. Material product-policy questions remain before adding lifecycle commands:
+1. Should under-receipt close the receipt permanently, or permit multiple receipt sessions against one expected document?
+2. Should over-receipt be prohibited universally, or permitted only with explicit tolerance/approval?
+3. How should short picks be resolved: reduce allocation and release unpicked reservation, substitute/reallocate, or keep shipment blocked?
+4. Which shipment states are cancellable, and what is the disposition of already-picked stock in staging?
+5. Is a separate return/receiving workflow required for shipped goods, or is return handling explicitly out of scope for the first WMS release?
+
+Do not implement reservation release, shipment cancellation, short-pick compensation or receipt reversal until these state/quantity rules are decided and a serial-aware, ledger-safe compensation design is reviewed. No runtime code or schema was changed in this audit.
+
+
+**Shipping handoff — additional source review:**
+- The shipping command is accepted only for a PACKED shipment and only from a membership other than the shipment creator. It validates a completed packing session, sealed packages, exact package-line versus picked-line quantity reconciliation, and requires each shipment line to have picked quantity equal to allocated quantity with no prior shipment quantity and allocated + cancelled = requested.
+- Final ISSUE legs are reconstructed from the recorded picking confirmation ledger movements for ordinary/lot stock, or from the exact packed serial identities currently located in active STAGING locations. Missing or mismatched staging ledger evidence blocks shipping.
+- The final ISSUE posting, line/allocation shipped quantities, serial SHIPPED state, shipment SHIPPED transition and audit event share one transaction. The existing MySQL test inventory includes `shippingAuditFailureRollsBackFinalIssueAndShipmentTransition`.
+- The shipping list exposes only PACKED and SHIPPED shipments. No partial dispatch command or post-shipment return/correction workflow was found in the inspected service. Although schema/status fields include partial-shipment concepts, the current ship command enforces full picked-versus-allocated reconciliation for every line; a partial shipment workflow must not be assumed from status names alone.
