@@ -53,7 +53,7 @@ public class PlatformPermissionEvaluator {
         this(jdbcTemplate, Clock.systemUTC());
     }
 
-    PlatformPermissionEvaluator(JdbcTemplate jdbcTemplate, Clock clock) {
+    public PlatformPermissionEvaluator(JdbcTemplate jdbcTemplate, Clock clock) {
         this.jdbcTemplate = Objects.requireNonNull(jdbcTemplate, "jdbcTemplate");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
