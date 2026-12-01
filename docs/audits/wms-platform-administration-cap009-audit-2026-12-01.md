@@ -126,3 +126,36 @@ Current evidence is not a complete matrix across all 11 route shapes, permission
 Next: (1) trace lifecycle idempotency and MySQL concurrency coverage; (2) build route-to-permission-to-test matrix for all route shapes; (3) reconcile auth docs and define smallest safe login/MFA/throttle slice; (4) prepare six-role matrix for approval; (5) keep bootstrap gated.
 
 **CAP-009 remains IN PROGRESS.** No runtime, migration, secret, role grant, account or credential changes are part of this audit.
+
+
+## 10. Route-to-permission-to-test reconciliation (after PR #492)
+
+**Baseline:** main includes PR #492 (`b5b8ef9d2b3d08f36a11acdad89f57cee55c89a`). This is a source/test inventory, not a security certification.
+
+### Route families and current evidence
+
+| Route family | Permission/service boundary | HTTP evidence currently identified | Remaining proof |
+|---|---|---|---|
+| Operator list/detail | `PLATFORM_OPERATOR_READ`; `PlatformControlPlaneReadService` | Operator list/detail authenticated reachability and controller delegation | Persisted missing permission, inactive/unverified operator, evaluator outage, projection isolation, malformed/canonical ID denial |
+| Tenant list/detail | `PLATFORM_TENANT_READ`; `PlatformControlPlaneReadService` | Tenant list/detail reachability and delegation; anonymous/tenant-token rejection | Persisted missing permission, inactive operator, evaluator outage, tenant status/query validation and safe foreign-ID concealment |
+| Operator role assign/revoke | `PLATFORM_OPERATOR_ROLE_ASSIGN`; `PlatformOperatorRoleAdministrationService` | Tenant-token rejection for assignment route; controller delegation/unit/service evidence exists | Authenticated HTTP denial with persisted missing grant; self-action, owner-role protection, delegation ceiling, expiry and audit rollback at integration boundary |
+| Tenant lifecycle SUSPEND | `PLATFORM_TENANT_SUSPEND`; lifecycle application service | Tenant-token command rejection; service and MySQL lifecycle tests | Authenticated permission denial, actor derivation, payload-bound operation reference, audit rollback, concurrent transition behavior |
+| Tenant lifecycle REACTIVATE | `PLATFORM_TENANT_REACTIVATE`; same service/action-specific permission | Same command boundary | Same denial/failure/concurrency evidence scoped to action |
+| Tenant lifecycle CLOSE | `PLATFORM_TENANT_CLOSE`; same service/action-specific permission | Same command boundary | Same denial/failure evidence scoped to action and confirmation invariants |
+| Support grant request | `PLATFORM_SUPPORT_GRANT_CREATE`; `PlatformSupportGrantService.requestGrant` | Tenant-token rejection for support-grant request; controller delegation | Persisted permission denial, scope allowlist rejection, request audit rollback and HTTP validation |
+| Support grant approve/reject | `PLATFORM_SUPPORT_GRANT_APPROVE`; approve/reject service operations | Service/controller-level coverage; no complete route-specific denial evidence | Missing permission, requester cannot approve own grant, grant state/race/audit rollback through HTTP+MySQL |
+| Support grant revoke | `PLATFORM_SUPPORT_GRANT_REVOKE`; revoke operation | Service/controller-level coverage | Missing permission, approved/active grant state checks, audit rollback and revoke race |
+| Scoped tenant metadata read | `PLATFORM_TENANT_METADATA_READ` + active approved `TENANT_METADATA_READ`; metadata consumer | Consumer/service MySQL permission and scope tests; route boundary not comprehensive | Authenticated HTTP negative matrix for wrong tenant/grant/operator, stale MFA, revoked/expired grant and data-store outage |
+
+### Test-layer interpretation
+
+- `PlatformControlPlaneHttpSecurityTest` is a `@WebMvcTest` with mocked application services. It proves filter/controller boundary behavior and request delegation for selected routes, not persisted permission evaluation.
+- Existing platform evaluator and application-service tests prove selected persisted permission and governance rules at their own layer. Selected MySQL tests prove persistence and tenant/scope behavior for specific cases.
+- Anonymous rejection, tenant-principal rejection and successful platform-principal reachability are useful boundary tests, but they are not the complete negative matrix. A 401/403 at the mocked HTTP boundary does not substitute for an integration test with persisted operator/role/permission/MFA state.
+- PR #492 is merged. Its MySQL lifecycle test binds an operation reference to the persisted tenant, event/action, normalized actor and normalized reason; same-reference requests with changed reason or actor are rejected and are asserted not to increase tenant version or audit-row count. This closes the changed-payload retry regression case, but does not prove simultaneous-request race behavior or every audit-failure rollback point.
+
+### Safest next implementation slice
+
+Build one integration-test fixture using real platform authorization persistence/evaluation and the actual application service, then cover one route-family representative per permission-risk class before expanding to every route. Prefer explicit negative cases (no assignment, inactive/unverified operator, stale/future MFA for HIGH/CRITICAL, permission-store failure) and verify zero mutation/audit side effects. Keep platform JWT disabled and bootstrap/role policy unchanged. If the existing test harness cannot provide a real authenticated platform principal plus persisted state without broad wiring changes, first document the harness gap and propose the minimal isolated test configuration; do not weaken production configuration to make tests pass.
+
+**CAP-009 remains IN PROGRESS.** Route/service permissions exist; complete persisted-permission HTTP/MySQL denial evidence is still a verification gap, not a demonstrated authorization bypass.
