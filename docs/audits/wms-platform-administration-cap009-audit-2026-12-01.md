@@ -152,10 +152,25 @@ Next: (1) trace lifecycle idempotency and MySQL concurrency coverage; (2) build 
 - `PlatformControlPlaneHttpSecurityTest` is a `@WebMvcTest` with mocked application services. It proves filter/controller boundary behavior and request delegation for selected routes, not persisted permission evaluation.
 - Existing platform evaluator and application-service tests prove selected persisted permission and governance rules at their own layer. Selected MySQL tests prove persistence and tenant/scope behavior for specific cases.
 - Anonymous rejection, tenant-principal rejection and successful platform-principal reachability are useful boundary tests, but they are not the complete negative matrix. A 401/403 at the mocked HTTP boundary does not substitute for an integration test with persisted operator/role/permission/MFA state.
-- PR #492 is merged. Its MySQL lifecycle test binds an operation reference to the persisted tenant, event/action, normalized actor and normalized reason; same-reference requests with changed reason or actor are rejected and are asserted not to increase tenant version or audit-row count. This closes the changed-payload retry regression case. PR #497 adds a MySQL/Testcontainers concurrency case that releases two identical SUSPEND requests against the same tenant and operation reference together, then asserts exactly one state-version increment and one audit row (one call is newly applied and the other is an idempotent replay). This is evidence for the identical-request race; it does not prove conflicting concurrent payload ordering or every audit-failure rollback point.
+- PR #492 is merged. Its MySQL lifecycle test binds an operation reference to the persisted tenant, event/action, normalized actor and normalized reason; same-reference requests with changed reason or actor are rejected and are asserted not to increase tenant version or audit-row count. PR #497 adds a MySQL 8.4/Testcontainers concurrency case that releases two identical SUSPEND requests against the same tenant and operation reference together, then asserts exactly one state-version increment and one audit row (one call is newly applied and the other is an idempotent replay). This is evidence for the identical-request race; it does not prove conflicting concurrent payload ordering or every audit-failure rollback point.
 
 ### Safest next implementation slice
 
 Build one integration-test fixture using real platform authorization persistence/evaluation and the actual application service, then cover one route-family representative per permission-risk class before expanding to every route. Prefer explicit negative cases (no assignment, inactive/unverified operator, stale/future MFA for HIGH/CRITICAL, permission-store failure) and verify zero mutation/audit side effects. Keep platform JWT disabled and bootstrap/role policy unchanged. If the existing test harness cannot provide a real authenticated platform principal plus persisted state without broad wiring changes, first document the harness gap and propose the minimal isolated test configuration; do not weaken production configuration to make tests pass.
 
 **CAP-009 remains IN PROGRESS.** Route/service permissions exist; complete persisted-permission HTTP/MySQL denial evidence is still a verification gap, not a demonstrated authorization bypass.
+
+
+## 11. Additional persisted authorization denial evidence (PRs #494 and #495)
+
+- PR #494 adds MySQL-backed read-service denial tests for operators whose persisted state is SUSPENDED or whose email verification timestamp is absent, even when the target role permission is granted.
+- PR #495 makes the permission-risk MySQL test deterministic with a fixed UTC clock and verifies HIGH/CRITICAL permissions reject future MFA timestamps as well as missing/stale proofs. It also exposes the explicit-clock constructor for deterministic test configuration; runtime construction continues to use UTC system clock.
+- The evaluator unit suite already verifies DataAccessException from the authorization query returns false. The new service-boundary test uses the real evaluator with an unavailable mocked JDBC store and asserts PlatformControlPlaneReadService throws AccessDeniedException before issuing a protected tenant-list query.
+- These tests strengthen service/evaluator denial evidence. They do not constitute a complete authenticated HTTP denial matrix across every route, and do not authorize platform JWT enablement or bootstrap.
+
+
+## 12. Concurrent tenant lifecycle idempotency evidence (PR #497)
+
+- The MySQL integration test starts two service calls concurrently with the same tenant, SUSPEND action, operation reference, normalized reason, and actor reference.
+- It asserts one result is newly applied and the other is an idempotent replay, the tenant is SUSPENDED, the tenant version increments exactly once, and exactly one audit event exists for the operation reference.
+- This verifies the identical-request race under the MySQL-backed service transaction boundary. It does not establish ordering for conflicting concurrent payloads or inject failures at every audit/commit boundary.
