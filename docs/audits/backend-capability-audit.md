@@ -414,3 +414,10 @@ CAP-004 remains **IN PROGRESS**: the reviewed MySQL suite is notably strong for 
 5. Is a separate return/receiving workflow required for shipped goods, or is return handling explicitly out of scope for the first WMS release?
 
 Do not implement reservation release, shipment cancellation, short-pick compensation or receipt reversal until these state/quantity rules are decided and a serial-aware, ledger-safe compensation design is reviewed. No runtime code or schema was changed in this audit.
+
+
+**Shipping handoff — additional source review:**
+- The shipping command is accepted only for a PACKED shipment and only from a membership other than the shipment creator. It validates a completed packing session, sealed packages, exact package-line versus picked-line quantity reconciliation, and requires each shipment line to have picked quantity equal to allocated quantity with no prior shipment quantity and allocated + cancelled = requested.
+- Final ISSUE legs are reconstructed from the recorded picking confirmation ledger movements for ordinary/lot stock, or from the exact packed serial identities currently located in active STAGING locations. Missing or mismatched staging ledger evidence blocks shipping.
+- The final ISSUE posting, line/allocation shipped quantities, serial SHIPPED state, shipment SHIPPED transition and audit event share one transaction. The existing MySQL test inventory includes `shippingAuditFailureRollsBackFinalIssueAndShipmentTransition`.
+- The shipping list exposes only PACKED and SHIPPED shipments. No partial dispatch command or post-shipment return/correction workflow was found in the inspected service. Although schema/status fields include partial-shipment concepts, the current ship command enforces full picked-versus-allocated reconciliation for every line; a partial shipment workflow must not be assumed from status names alone.
