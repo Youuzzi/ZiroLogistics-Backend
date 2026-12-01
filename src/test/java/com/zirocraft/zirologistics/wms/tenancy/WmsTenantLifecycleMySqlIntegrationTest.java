@@ -15,6 +15,11 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -117,6 +122,50 @@ class WmsTenantLifecycleMySqlIntegrationTest {
         assertThrows(WmsTenantLifecycleRejectedException.class, () ->
                 lifecycleService.transition(WmsTenantLifecycleAction.REACTIVATE, tenantPublicId,
                         "Attempt to reopen a closed tenant is forbidden", UUID.randomUUID().toString(), "operator-console:production", null));
+    }
+
+    @Test
+    void concurrentIdenticalOperationReferenceAppliesExactlyOnce() throws Exception {
+        String tenantPublicId = createTenant("LIFECYCLE_" + UUID.randomUUID().toString().substring(0, 8));
+        String operationRef = UUID.randomUUID().toString();
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            Future<WmsTenantLifecycleResult> first = executor.submit(() -> {
+                ready.countDown();
+                if (!start.await(10, TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("Concurrent lifecycle test did not start");
+                }
+                return lifecycleService.transition(WmsTenantLifecycleAction.SUSPEND, tenantPublicId,
+                        "Concurrent suspension after verified operational review", operationRef,
+                        "operator-console:concurrency-test", null);
+            });
+            Future<WmsTenantLifecycleResult> second = executor.submit(() -> {
+                ready.countDown();
+                if (!start.await(10, TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("Concurrent lifecycle test did not start");
+                }
+                return lifecycleService.transition(WmsTenantLifecycleAction.SUSPEND, tenantPublicId,
+                        "Concurrent suspension after verified operational review", operationRef,
+                        "operator-console:concurrency-test", null);
+            });
+
+            assertTrue(ready.await(10, TimeUnit.SECONDS));
+            start.countDown();
+            WmsTenantLifecycleResult firstResult = first.get(30, TimeUnit.SECONDS);
+            WmsTenantLifecycleResult secondResult = second.get(30, TimeUnit.SECONDS);
+
+            assertNotEquals(firstResult.alreadyApplied(), secondResult.alreadyApplied());
+            assertEquals("SUSPENDED", tenantStatus(tenantPublicId));
+            assertEquals(1L, tenantVersion(tenantPublicId));
+            assertEquals(1, jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM tenant_audit_events
+                    WHERE subject_public_id = ? AND operation_ref = ?
+                    """, Integer.class, tenantPublicId, operationRef));
+        } finally {
+            executor.shutdownNow();
+        }
     }
 
     @Test
