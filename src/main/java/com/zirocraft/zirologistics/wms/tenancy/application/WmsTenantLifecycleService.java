@@ -52,7 +52,8 @@ public class WmsTenantLifecycleService {
         String currentStatus = (String) tenant.get("status");
 
         List<Map<String, Object>> previousOperation = jdbc.queryForList("""
-                SELECT tenant_id, event_type
+                SELECT tenant_id, event_type, actor_reference,
+                       JSON_UNQUOTE(JSON_EXTRACT(change_payload, '$.reason')) AS recorded_reason
                 FROM tenant_audit_events
                 WHERE operation_ref = ?
                 """, normalizedOperationRef);
@@ -60,6 +61,8 @@ public class WmsTenantLifecycleService {
             Map<String, Object> recorded = previousOperation.getFirst();
             if (((Number) recorded.get("tenant_id")).longValue() == tenantId
                     && Objects.equals(recorded.get("event_type"), eventType(action))
+                    && Objects.equals(recorded.get("actor_reference"), normalizedOperator)
+                    && Objects.equals(recorded.get("recorded_reason"), normalizedReason)
                     && Objects.equals(currentStatus, targetStatus(action))) {
                 return new WmsTenantLifecycleResult(normalizedOperationRef, normalizedTenantId,
                         tenantCode, sourceStatus(action), currentStatus, true);
