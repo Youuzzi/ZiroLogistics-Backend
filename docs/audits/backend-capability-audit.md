@@ -439,3 +439,26 @@ Do not implement reservation release, shipment cancellation, short-pick compensa
 **Verification boundary:** MySQL integration source includes positive movement and serial-specific putaway behavior, partial confirmation leaving the task IN_PROGRESS, and foreign-tenant task/line and serial reference rejection with side-effect assertions. This focused review did not certify HTTP permission/serialization, all rollback points, destination capacity policy, concurrency of competing confirmations, cancellation/reversal, or full reconciliation across receipt/putaway/inventory projections.
 
 **CAP-005 remains IN PROGRESS.** Receiving and putaway source behavior is now documented. Remaining verification and product decisions include partial receipt continuation, receipt correction/reversal, putaway cancellation/rework, and explicit route-level coverage. No runtime/schema change was made.
+
+
+### 5.11 CAP-007 focused inter-warehouse transfer source and MySQL test review (2026-12-01)
+
+**Evidence reviewed:** `WmsInterWarehouseTransferService`, `WmsInterWarehouseTransferServiceTest`, and transfer-focused test cases embedded in `WmsOutboundShipmentMySqlIntegrationTest`. Findings below distinguish service invariants from explicitly identified MySQL test evidence.
+
+**Source-confirmed workflow and invariants:**
+- Transfer creation requires 1–200 lines, active distinct source and destination warehouses within the same tenant, active stock items, and one or more allocations per line. Allocation totals must exactly equal requested line quantity. Source and destination locations must be active and belong to their respective warehouses. Lot tracking must match item tracking configuration; serial allocation quantities must equal unique serial identity counts, and serials must currently be AVAILABLE at the selected source bucket.
+- Release is permitted only from DRAFT, requires at least one line, requires every line to be fully allocated, validates serial allocation counts, and checks aggregate AVAILABLE inventory by source location/item/lot before transition to RELEASED.
+- Dispatch supports RELEASED, IN_TRANSIT and PARTIALLY_RECEIVED transfers. It accepts selected allocation quantities up to each allocation's undispatched remainder. Serial dispatch requires exact unique serial identities. Inventory dispatch posting and transfer/line/allocation counters, serial transit state, status and audit updates share the transactional command boundary.
+- Receiving is permitted only from IN_TRANSIT or PARTIALLY_RECEIVED. The receiver must be independent of the recorded dispatcher. Each allocation reconciles positive quantities across GOOD, DAMAGED and SHORT, bounded by outstanding dispatched quantity. Serial quantities must match exact unique serial identity lists; good and damaged serials post to destination AVAILABLE/DAMAGED, while short serials are marked LOST. Aggregate undispatched/outstanding/reconciled quantities determine IN_TRANSIT, PARTIALLY_RECEIVED or RECEIVED.
+- Commands record request IDs by transfer and command type. Duplicate command request IDs are rejected. Tenant-scoped header/allocation/serial lookups and membership permission resolution are enforced in the service.
+- No transfer cancellation, post-dispatch reversal, or discrepancy correction/reopen command was identified in the reviewed service. Do not infer these capabilities from status or schema labels.
+
+**MySQL test evidence identified:**
+- `interWarehouseTransferDispatchesAndReceivesPartialGoodDamagedAndShortQuantities` exercises a 5-unit allocation, partial dispatch of 4, receipt of 2 GOOD + 1 DAMAGED + 1 SHORT, then dispatch and receipt of the remaining unit; it asserts source/destination balances, statuses and dispatch/receipt ledger movement counts.
+- `duplicateDispatchAndReceiptRequestIdsCannotMoveTransferStockTwice` verifies duplicate dispatch and receive request IDs do not repeat ledger effects and verifies audit operations.
+- `serialTransferPreservesIdentityAcrossTransitAndReconcilesDamagedAndLostSerials` verifies serials enter IN_TRANSIT with no current warehouse/location, then become AVAILABLE, DAMAGED and LOST after receiving reconciliation.
+- Unit tests cover deterministic pagination limits, negative/oversized page rejection, invalid resolved tenant/membership identity, and missing read permission.
+
+**Verification boundary / remaining audit:** The focused evidence above does not yet establish complete HTTP authorization/route coverage for every command, audit-failure rollback for each dispatch/receive branch, concurrent dispatch-versus-receive race behavior, tenant isolation for every nested transfer resource, ledger reconciliation under all partial/multi-allocation combinations, or safe correction/reversal policy for LOST/DAMAGED stock. Inspect the transfer controller HTTP tests and remaining integration tests before marking CAP-007 complete.
+
+**CAP-007 transfer remains IN PROGRESS.** No runtime or schema change was made.
