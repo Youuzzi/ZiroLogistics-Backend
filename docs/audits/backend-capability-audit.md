@@ -594,6 +594,7 @@ Every remediation item must pass the following sequence:
 6. Update the relevant domain audit and this register in the same PR as source changes.
 7. Run required Backend CI, CodeQL, OSV and authenticated DAST checks. Investigate failures to root cause; do not treat blind reruns as remediation.
 8. Merge only after required checks pass and the PR head is verified unchanged.
+9. When another remediation or audit PR merges first, refresh the base, resolve documentation/source overlap deliberately, and rerun the required checks against the updated merge result.
 
 ### 6.2 Parallel work lanes
 
