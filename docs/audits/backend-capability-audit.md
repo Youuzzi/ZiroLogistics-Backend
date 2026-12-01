@@ -328,3 +328,39 @@ Security P0 work and active PRs continue in parallel. Audit sequencing does not 
 - `docs/audits/tenant-isolation-route-to-query-verification-plan.md` — tenant isolation audit plan.
 
 This initial capability register is not a production-readiness declaration. Detailed domain reviews must update statuses with exact source, migration, API and test references. Keep feature completion and verification completion as separate fields in subsequent updates.
+
+
+### 5.8 CAP-004 focused source and MySQL test review (2026-12-01)
+
+**Evidence reviewed:** inventory posting boundary, reservation service, inventory query service, outbound allocation/release service, and the MySQL posting integration-test method inventory.
+
+**Verified positive coverage in the reviewed MySQL posting suite:**
+- Cross-tenant/mixed ownership posting references, foreign warehouse, lot and serial reference rejection with no side effects.
+- Actual-quantity posting, duplicate request protection, same request ID/different payload rejection, retry after corrected precondition.
+- Transaction rollback for conflicting paired entries and audit-write failure.
+- Opposite-direction transfer deadlock avoidance; competing issue/reservation, issue-vs-reservation and serial transfer concurrency.
+- Serial receipt/issue/return atomicity, multiple serials with sequential ledger snapshots, simultaneous transfer serial operations.
+- Location mass/capacity validation including missing item weight, unit conversion, exact-capacity acceptance and concurrent receipt capacity protection.
+- Tenant-scoped reporting read behavior.
+
+**Inventory reservation lifecycle finding confirmed by source:**
+- `WmsInventoryReservationService` has public application methods `reserve` and `consume`; the inspected source has no release/reversal operation.
+- `reserve` validates active tenant/membership permission, active warehouse/location/item, tracking/lot and serial identities, frozen-count scope, then locks and increments `reserved_qty` only if `available_qty` is sufficient.
+- `consume` locks the same stock references/balance, checks reserved quantity, and decrements `reserved_qty`; the actual picked-stock movement is handled separately by the inventory posting boundary in the picking transaction.
+- `WmsOutboundShipmentService.release` means changing a fully allocated DRAFT shipment to RELEASED; it does **not** release reservations. This naming must not be interpreted as reservation compensation.
+- Shipment allocation reserves quantities in the same transaction as allocation rows/serial evidence. Transaction rollback protects partial writes for exceptions, but the application has no inspected explicit reservation release path for abandoned allocations or draft shipment cancellation.
+- This is a lifecycle gap requiring a safe cancellation/reallocation design. A future change must reconcile shipment and allocation states, reservation buckets, serial allocation rows, picked quantities, tenant locks, idempotency, audit atomicity, and state transition constraints. Do not implement a naked reserved-quantity decrement.
+
+**Query/API evidence:**
+- Inventory balance queries support tenant scope and optional item, warehouse, location and stock-status filters, bounded pagination (size 1–200).
+- Ledger queries support tenant scope and optional item, warehouse, location and movement-type filters, bounded pagination. Ledger response includes movement group/request IDs, entry number, movement, stock status, quantity delta, before/after balance, actor membership, occurred-at and notes.
+- The query service validates permitted filter values; source review alone does not certify every HTTP response/security mapping.
+
+**Remaining CAP-004 verification gaps (not proven missing features):**
+1. Full schema constraints/indexes and consistency reconciliation between on-hand, reserved and available projections vs immutable ledger.
+2. Complete serial status transition matrix, cross-workflow serial allocation/consumption and lost/damaged/returned edge cases.
+3. Reservation lifecycle race and rollback evidence across allocation transaction, pick consumption, shipment dispatch, allocation rework and frozen stock-count interactions.
+4. Every movement type's direction, reference requirements, permitted stock-status transition, paired-entry rules and idempotency contract.
+5. Authenticated HTTP-level coverage for inventory query/post/reservation routes and DTO/error/pagination behavior.
+
+CAP-004 remains **IN PROGRESS**: the reviewed MySQL suite is notably strong for concurrency, atomic rollback and tenant-reference rejection, but lifecycle and schema/ledger reconciliation are not yet fully verified.
