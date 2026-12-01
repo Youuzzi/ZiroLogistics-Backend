@@ -159,3 +159,11 @@ Next: (1) trace lifecycle idempotency and MySQL concurrency coverage; (2) build 
 Build one integration-test fixture using real platform authorization persistence/evaluation and the actual application service, then cover one route-family representative per permission-risk class before expanding to every route. Prefer explicit negative cases (no assignment, inactive/unverified operator, stale/future MFA for HIGH/CRITICAL, permission-store failure) and verify zero mutation/audit side effects. Keep platform JWT disabled and bootstrap/role policy unchanged. If the existing test harness cannot provide a real authenticated platform principal plus persisted state without broad wiring changes, first document the harness gap and propose the minimal isolated test configuration; do not weaken production configuration to make tests pass.
 
 **CAP-009 remains IN PROGRESS.** Route/service permissions exist; complete persisted-permission HTTP/MySQL denial evidence is still a verification gap, not a demonstrated authorization bypass.
+
+
+## 11. Additional persisted authorization denial evidence (PRs #494 and #495)
+
+- PR #494 adds MySQL-backed read-service denial tests for operators whose persisted state is SUSPENDED or whose email verification timestamp is absent, even when the target role permission is granted.
+- PR #495 makes the permission-risk MySQL test deterministic with a fixed UTC clock and verifies HIGH/CRITICAL permissions reject future MFA timestamps as well as missing/stale proofs. It also exposes the explicit-clock constructor for deterministic test configuration; runtime construction continues to use UTC system clock.
+- The evaluator unit suite already verifies DataAccessException from the authorization query returns false. The new service-boundary test uses the real evaluator with an unavailable mocked JDBC store and asserts PlatformControlPlaneReadService throws AccessDeniedException before issuing a protected tenant-list query.
+- These tests strengthen service/evaluator denial evidence. They do not constitute a complete authenticated HTTP denial matrix across every route, and do not authorize platform JWT enablement or bootstrap.
