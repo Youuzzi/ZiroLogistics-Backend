@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.util.List;
@@ -69,6 +70,20 @@ class PlatformControlPlaneReadServiceTest {
         when(permissions.hasPermission(principal, "PLATFORM_TENANT_READ")).thenReturn(false);
         assertThrows(AccessDeniedException.class, () -> service.listTenants(0, 25, null));
         verifyNoInteractions(jdbc);
+    }
+
+    @Test
+    void readDeniesAtServiceBoundaryWhenPermissionStoreIsUnavailable() {
+        PlatformPermissionEvaluator persistedPermissions = new PlatformPermissionEvaluator(jdbc);
+        PlatformControlPlaneReadService failClosedService =
+                new PlatformControlPlaneReadService(jdbc, persistedPermissions);
+        when(jdbc.queryForObject(anyString(), eq(String.class),
+                eq(principal.operatorPublicId()), eq("PLATFORM_TENANT_READ")))
+                .thenThrow(new DataAccessResourceFailureException("authorization store unavailable"));
+
+        assertThrows(AccessDeniedException.class,
+                () -> failClosedService.listTenants(0, 25, null));
+        verify(jdbc, never()).queryForList(anyString(), any(Object[].class));
     }
 
     @Test
