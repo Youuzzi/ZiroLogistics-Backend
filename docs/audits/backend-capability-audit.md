@@ -617,7 +617,7 @@ The following are the current candidate workstreams. Their historical findings m
 | CAP-006 | Putaway cancel/reopen/reversal, partial execution and movement invariants | P0 | Define safe state transitions and stock movement compensation before adding commands |
 | CAP-007 | Outbound/picking/packing/shipping cancellation and partial dispatch; transfer, count, adjustment and replenishment edge cases and HTTP authorization evidence | P0 | Multiple bounded workstreams; preserve four-eyes controls, tenant scope and posting invariants |
 | CAP-008 | Reporting catalogue, filters/date semantics, pagination/export and query performance | P1 | Product scope decision required; current operational summary is not evidence that every report is required |
- 
+
 ### 6.4 CAP-009 and later audit continuity
 
 CAP-009 remains IN PROGRESS. Its current detailed findings and safety boundaries remain in `wms-platform-administration-cap009-audit-2026-12-01.md`. Do not create the first Platform Owner, grant platform roles, enable platform JWT, expand support scopes, or change production credentials as part of routine remediation.
