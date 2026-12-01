@@ -439,3 +439,34 @@ Do not implement reservation release, shipment cancellation, short-pick compensa
 **Verification boundary:** MySQL integration source includes positive movement and serial-specific putaway behavior, partial confirmation leaving the task IN_PROGRESS, and foreign-tenant task/line and serial reference rejection with side-effect assertions. This focused review did not certify HTTP permission/serialization, all rollback points, destination capacity policy, concurrency of competing confirmations, cancellation/reversal, or full reconciliation across receipt/putaway/inventory projections.
 
 **CAP-005 remains IN PROGRESS.** Receiving and putaway source behavior is now documented. Remaining verification and product decisions include partial receipt continuation, receipt correction/reversal, putaway cancellation/rework, and explicit route-level coverage. No runtime/schema change was made.
+
+
+### 5.12 CAP-007 stock count and inventory adjustment source/MySQL test review (2026-12-01)
+
+**Evidence reviewed:** `WmsStockCountManagementService`, `WmsInventoryAdjustmentService`, and `WmsStockCountMySqlIntegrationTest`. The integration test class contains both stock-count and adjustment lifecycle regression cases.
+
+**Stock count source-confirmed behavior:**
+- Supports FULL_COUNT, CYCLE_COUNT and SPOT_COUNT; BLIND and OPEN modes; scopes are bounded to 1–100 unique active locations in one active warehouse.
+- Planning transitions DRAFT → PLANNED. Start locks tenant/warehouse/scoped locations, checks overlapping active freezes, rejects outstanding reservations, captures a bucket-level on-hand snapshot, and freezes stock in the same transaction. Posting paths use matching scope locks/freeze checks.
+- Count results support rounds and serial observations. BLIND mode omits expected quantity from the counter view. Discrepancy requires an independent stable recount; same counter cannot recount their own discrepancy.
+- Submission requires every line to have a stable final result. Each line must be independently reviewed; creator, final reviewer and approver are separated by four-eyes checks. Variance approval retains the freeze pending adjustment; no-variance approval completes the count and releases the freeze.
+- Cancellation is limited to DRAFT, PLANNED and IN_PROGRESS; submitted/reviewed counts cannot be cancelled. Cancellation marks lines/scopes and releases freeze; source has a fallback to release freeze even if a scoped location becomes inactive.
+- Unexpected items can be added as zero-expected lines. Serialized variance compares exact serial identity sets, not just quantity.
+
+**Adjustment source-confirmed behavior:**
+- Count-linked adjustment creation requires an APPROVED count that remains frozen, prevents another active adjustment link, uses the latest submitted count result, and records allocation deltas against snapshot quantities. Serialized count adjustment compares exact expected/observed serial sets and refuses unsupported non-AVAILABLE serialized stock-status mapping.
+- Manual adjustment supports CORRECTION, OTHER, LOSS and FOUND with required reason code/description and 1–200 allocations. Manual serial-tracked adjustments are explicitly rejected; serialized correction must use the count-linked serial-evidence workflow.
+- Manual adjustment approval/posting revalidates current bucket baseline, available quantity for negative changes, active count freeze, and creator/checker separation. Stock mutations delegate to `WmsInventoryPostingService`; this service does not directly mutate balances/ledger.
+- Posting is transactional across allocation batches and audit/state transition. A later stale allocation must roll back earlier postings.
+
+**MySQL integration test evidence identified:**
+- Freeze/snapshot and cancellation release; outstanding reservation blocks count start; reservation/receipt/transfer/adjustment posting is blocked by active frozen scopes.
+- Snapshot/start racing with receipt produces one consistent boundary; overlapping active counts cannot freeze the same location twice.
+- BLIND mode does not expose expected quantity; OPEN mode is permission-gated. Discrepancy requires independent recount. Serial result persists only distinct identities matching counted quantity; foreign-tenant serial is rejected.
+- Variance requires independent review and four-eyes approval, remains frozen, then posts only through its linked adjustment and releases freeze atomically. No-variance count completes and releases freeze.
+- Serialized variance can restore a previously LOST serial as found and mark missing serials LOST. Tenant list/detail/workflow and foreign warehouse/location/serial references have regression tests.
+- Manual adjustment tests cover supported types/directions, independent approval, stale baseline at approval and posting, reserved-stock protection, active freeze blocking, mixed-tenant bulk references with no partial writes, dedicated permission, cross-tenant public ID rejection, multi-allocation rollback, and receipt race baseline rejection.
+
+**Verification boundary / remaining audit:** This focused review does not certify every controller/HTTP route and permission combination, every adjustment audit-failure rollback point, all status-transition concurrency combinations, correction of an already POSTED adjustment, recount-round upper bounds/operational UX, or all serial stock statuses beyond the explicitly supported AVAILABLE mapping. The service surfaces reviewed do not establish post-posting adjustment reversal or reopening submitted/reviewed counts. These should not be inferred from schema status labels.
+
+**CAP-007 stock count and adjustment remain IN PROGRESS.** No runtime or schema change was made.
