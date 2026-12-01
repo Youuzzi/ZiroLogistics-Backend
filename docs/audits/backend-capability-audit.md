@@ -198,7 +198,34 @@ CAP-004 is now IN PROGRESS. The full inventory audit still needs schema-level ba
 7. Verify master-data changes are safely consumed by receiving, putaway, inventory, picking, packing and reporting, including historical immutability rules.
 8. Add HTTP-level positive/negative tests where service-level MySQL evidence currently exists without a corresponding route contract.
 
-## 6. Confirmed product-scope gaps versus verification gaps
+## 6. Workflow route inventory — first pass
+
+The following command routes were extracted from the current WMS controller source. This is a route-surface inventory, not yet an exhaustive DTO/security/SQL verification.
+
+| Workflow | Current command surface observed | Missing/correction candidates requiring product and service verification |
+|---|---|---|
+| Inbound receiving | list, detail, create, add line, post | No edit/cancel/reversal route observed. Review correction before posting, partial receipt, discrepancy/over-receipt, lot/serial capture and supplier ownership |
+| Putaway | list, detail, create, ready, assign, start, line confirm | No cancel/reopen route observed. Review task generation, partial confirm, destination capacity, reversals and stock movement |
+| Outbound shipment | list, detail, create, add line, allocate, release | No cancel route observed; schema includes CANCELLED state. Review allocation/release reconciliation, partial allocation, backorder and reservation release |
+| Picking | list, detail, create, assign, start, line confirm | No cancel/reassign/reopen route observed. Review short pick, lot/serial, partial confirm and shortage handling |
+| Packing | list, detail, create session, ready, assign, start, create package, add package line, seal, complete | No cancel/unseal/reopen or package split/merge route observed. Review dimensional validation, package completeness, and shipment-line quantity reconciliation |
+| Shipping | list, detail, ship | Very thin API surface. Review tracking/carrier/label data, partial dispatch, failure, cancellation/return and idempotency requirements |
+| Inter-warehouse transfer | list, detail, create, release, dispatch, receive | No cancel/hold/reopen route observed. Review in-transit ledger, partial receipt, discrepancies, receive variance and compensation |
+| Stock count | list, detail, create, plan, start, add line, record result, submit, review line, approve, cancel | Route surface has cancel and review/approve controls. Review count snapshot/freeze semantics, blind count/recount, concurrency and variance-to-adjustment linkage |
+| Inventory adjustment | list, detail, create from stock count, manual create, submit, approve, reject, post | Review separation of duties, reason codes, duplicate/idempotency, rejection/rework and reversal after posting |
+| Replenishment planning | list, detail, create/update rule, deactivate, plan | Review min/max, demand basis, rounding/UOM, tenant-local business date and duplicate task prevention |
+| Replenishment execution | list, detail, create, release, assign, start, confirm, cancel, reverse confirmation | Correction to earlier broad gap: cancellation and confirmation reversal routes are present. Audit their permission, stock effect, transaction/idempotency and task-state reconciliation rather than labeling cancellation missing |
+| Reporting | operational-summary only | One route/service currently exposes seven status aggregates; required report catalogue remains unverified/likely feature gap |
+
+### 6.1 Cross-module risks to verify before implementation
+
+- A workflow state such as `CANCELLED` in a schema does not prove that an authorized application command can reach it or release associated reservations.
+- A `RETURN` movement type in inventory posting does not constitute a return workflow (authorization, inspection, disposition, restock, and links to original shipment).
+- The existence of stock-count `cancel`, replenishment-task `cancel`, and replenishment-confirmation `reverse` routes means these must not be reported as missing cancellation/reversal features.
+- Review forward commands as paired/compensating flows: allocation ↔ release, receipt posting ↔ adjustment/return, transfer dispatch ↔ receive/discrepancy, picking ↔ shortage, packing ↔ package correction, ship ↔ returns.
+- Keep service-level MySQL tests distinct from route-level authenticated tests. A successful service test proves neither full HTTP contract nor every authorization configuration.
+
+## 7. Confirmed product-scope gaps versus verification gaps
 
 ### Feature gaps confirmed by current source audits
 
@@ -226,7 +253,7 @@ CAP-004 is now IN PROGRESS. The full inventory audit still needs schema-level ba
 9. Full HTTP serialization, error, pagination and OpenAPI contract.
 10. Runtime deployment, backup/restore, monitoring and performance evidence.
 
-## 5. Detailed audit execution plan
+## 8. Detailed audit execution plan
 
 Audit each domain using the same checklist and record source references, endpoint list, migration/table ownership, tests, and evidence class.
 
@@ -261,7 +288,7 @@ Audit each domain using the same checklist and record source references, endpoin
 - Identify missing test cases without treating them as missing features.
 - Verify deployment, observability, retry, backup/restore and recovery requirements.
 
-## 8. Recommended audit order
+## 9. Recommended audit order
 
 1. Identity, tenant lifecycle, RBAC and provisioning — these define who can use every other capability.
 2. Warehouse, location, item, category, UOM and inventory — master data and stock invariants.
@@ -275,7 +302,7 @@ Audit each domain using the same checklist and record source references, endpoin
 
 Security P0 work and active PRs continue in parallel. Audit sequencing does not authorize risky production changes, bootstrap credentials, or payment integration.
 
-## 9. Initial work queue
+## 10. Initial work queue
 
 | ID | Work item | Type | Priority | Status |
 |---|---|---|---|---|
@@ -292,7 +319,7 @@ Security P0 work and active PRs continue in parallel. Audit sequencing does not 
 | CAP-011 | Worker, observability and operations audit | Operations | P1 | NOT STARTED |
 | CAP-012 | SaaS entitlement/subscription/billing architecture | Architecture | P2 | NOT STARTED |
 
-## 10. Source documents and evidence boundaries
+## 11. Source documents and evidence boundaries
 
 - `docs/roadmap/stage16-master-roadmap-tracker.md` — security work package and merged evidence tracker.
 - `docs/roadmap/backend-improvement-roadmap.md` — security, API and operations backlog.
