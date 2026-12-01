@@ -496,3 +496,34 @@ Do not implement reservation release, shipment cancellation, short-pick compensa
 **Verification boundary / remaining audit:** This focused review does not certify every controller/HTTP route and permission combination, every adjustment audit-failure rollback point, all status-transition concurrency combinations, correction of an already POSTED adjustment, recount-round upper bounds/operational UX, or all serial stock statuses beyond the explicitly supported AVAILABLE mapping. The service surfaces reviewed do not establish post-posting adjustment reversal or reopening submitted/reviewed counts. These should not be inferred from schema status labels.
 
 **CAP-007 stock count and adjustment remain IN PROGRESS.** No runtime or schema change was made.
+
+### 5.13 CAP-007 replenishment planning and execution source/MySQL test review (2026-12-01)
+
+**Evidence reviewed:** `WmsReplenishmentPlanningService`, `WmsReplenishmentTaskService`, `WmsReplenishmentPlanningMySqlIntegrationTest`, `WmsReplenishmentConcurrencyMySqlIntegrationTest`, and `WmsReplenishmentTaskController`.
+
+**Planning/rule source-confirmed behavior:**
+- Rule types are MIN_MAX and MANUAL. Rule scope is a same-tenant active warehouse, active stock item, and two distinct active locations in that warehouse. Rule create/update/deactivate are tenant-scoped; update/deactivate use optimistic version checks.
+- Planning requires both rule-manage and task-create permission. Only one open task per rule is allowed. MIN_MAX calculates target minus destination on-hand, triggers only when destination on-hand is at/below minimum, and caps quantity by optional maximum. MANUAL requires explicit requested quantity.
+- Planned quantity is capped by available source stock. Source allocation is bucketed by active lot for lot-tracked items and by un-lotted stock for non-lot-tracked items. Serial-tracked planned quantities must be whole units. Planning creates READY task documents/lines only; it does not reserve stock or post inventory.
+- The current MIN_MAX destination calculation sums `on_hand_qty` across all stock-status buckets at the destination (without a stock-status predicate), while source supply is restricted to AVAILABLE. This behavior is source-confirmed but its business correctness is **UNVERIFIED**: the product rule must decide whether minimum stock uses physical on-hand, AVAILABLE, or available-after-reservations, and how quarantined/damaged/expired/blocked stock affects the threshold. Do not change the calculation until that rule is explicit and covered by targeted tests.
+- Planning uses the tenant-local business date helper for task numbering, rather than JVM default date.
+
+**Task execution source-confirmed behavior:**
+- Task lifecycle: READY → released READY → ASSIGNED → IN_PROGRESS → COMPLETED. Task operations use tenant-scoped access, permission checks and optimistic versions where state transition commands require them.
+- Manual task creation validates warehouse/item/source/destination/lot scope and source availability; it creates work documents without changing inventory. Replenishment is same-warehouse only.
+- Confirmation is partial-capable, bounded by remaining planned quantity, and posts a paired source-to-destination TRANSFER through `WmsInventoryPostingService`. Serial confirmation validates unique exact serial identities and posts per-serial movement inside the enclosing transaction. Confirmation records actor/request evidence and refreshes task status.
+- Confirmation request IDs prevent duplicate stock movement. Reversal is a separate permissioned command, requires an independent actor from the original confirmation, rejects already-reversed confirmations, and posts the inverse movement while restoring task-line confirmed quantity. Serial reversal uses original confirmation serial evidence.
+- Cancellation requires a reason and cancels pending/in-progress/partially-completed task lines and allocated serial task evidence. It does not itself reverse already-posted MOVE confirmations; those require the separate reversal command. This distinction is source-confirmed and needs explicit user/operator workflow documentation.
+
+**MySQL integration and concurrency test evidence identified:**
+- MIN_MAX target calculation, maximum cap, source availability cap, and no reservation side effect.
+- Insufficient source quantity creates only the safely available planned amount; one open task per rule is enforced under rule lock.
+- Lot-tracked planning creates one line per active available lot; serial confirmation/reversal preserves exact identity.
+- Partial confirmation, one-time reversal, count-freeze blocking, over-plan confirmation rejection, same-warehouse restriction, manual task creation without stock mutation, tenant/foreign resource rejection and persisted permission denial.
+- Concurrency tests cover simultaneous confirmations from different tasks against a shared source bucket, same-line planned-quantity cap, simultaneous reversal requests (one winner), and duplicate confirmation request IDs with unchanged ledger/balances.
+
+**HTTP verification boundary:** The task controller exposes list/detail/create/release/assign/start/confirm/cancel/reverse. The current `WmsReplenishmentHttpBoundaryTest` only asserts unauthenticated rejection for rule list/detail and task list/detail. Authenticated forwarding, DTO validation, and route-level authorization/error behavior for task mutations and reversal are not established by that test class. Planning controller route coverage must be separately traced before CAP-007 is complete.
+
+**Remaining verification/product gaps:** Define MIN_MAX stock basis (all physical on-hand vs AVAILABLE vs available quantity after reservations); test destination stock-status and reservation combinations; verify cancellation after partial completion leaves posted movements intentionally visible and operator guidance explains separate reversal; add route-level authenticated/negative permission coverage for mutation endpoints; verify all rollback/audit-failure and nested tenant-reference boundaries. No runtime/schema change was made.
+
+**CAP-007 replenishment remains IN PROGRESS.**
