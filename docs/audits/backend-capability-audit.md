@@ -314,7 +314,7 @@ Security P0 work and active PRs continue in parallel. Audit sequencing does not 
 | CAP-006 | Outbound, picking, packing and shipping workflow audit | Feature | P0 | NOT STARTED |
 | CAP-007 | Transfer, stock count, adjustment and replenishment audit | Feature | P0 | NOT STARTED |
 | CAP-008 | Reporting capability and query audit | Feature + performance | P1 | NOT STARTED |
-| CAP-009 | Platform Administration feature audit | Feature + security | P0 | NOT STARTED |
+| CAP-009 | Platform Administration feature audit | Feature + security | P0 | IN PROGRESS |
 | CAP-010 | API contract, pagination and temporal semantics audit | API | P1 | NOT STARTED |
 | CAP-011 | Worker, observability and operations audit | Operations | P1 | NOT STARTED |
 | CAP-012 | SaaS entitlement/subscription/billing architecture | Architecture | P2 | NOT STARTED |
@@ -561,3 +561,18 @@ Do not implement reservation release, shipment cancellation, short-pick compensa
 **Scope decision boundary:** The Stage 12 architecture explicitly delivered this read-only operational summary and warned against unrestricted analytics expansion. Additional report catalogue, date semantics, filters, pagination, export, scheduling, retention, and performance targets require product prioritization and bounded design. This audit records likely feature gaps; it does not authorize building all reports or introducing a reporting warehouse/event platform.
 
 **CAP-008 remains IN PROGRESS.** No runtime or schema change was made.
+
+
+### 5.15 CAP-009 Platform Administration source and verification audit (2026-12-01)
+
+**Evidence reviewed:** `PlatformControlPlaneController`, `PlatformControlPlaneReadService`, `PlatformSecurityConfiguration`, `PlatformPermissionEvaluator`, `PlatformCredentialAuthenticationService`, `PlatformLoginThrottlePort`, `PlatformOperatorRoleAdministrationService`, `PlatformTenantLifecycleApplicationService`, `PlatformSupportGrantAccessEvaluator`, `WmsPlatformBootstrapService`, platform controller/HTTP/JWT/permission/MySQL tests and the current platform HTTP/authentication contracts.
+
+**Source-confirmed surface:** 11 route shapes cover operator and tenant inventory reads, operator role assignment/revocation, tenant lifecycle transitions, support-grant request/approve/reject/revoke and one scoped tenant-metadata read. Application services derive actors from the platform principal and check current persisted permissions. Read APIs are bounded and mask operator email. Platform JWT chain is separate, stateless, bearer-only and disabled by default.
+
+**Implemented security foundations:** persisted fail-closed permission evaluation; five-minute MFA freshness for HIGH/CRITICAL permissions; no self role assignment/revocation; no routine PLATFORM_OWNER assignment/revocation; delegation ceiling; time-limited four-hour support grants; exact tenant/scope/permission/MFA revalidation and transactional access audit. Only TENANT_METADATA_READ has a verified support consumer.
+
+**Confirmed gaps:** platform login HTTP and end-to-end MFA/recovery/step-up are absent; no concrete production login-throttle adapter was found; only V33's reserved PLATFORM_OWNER mapping is established, not a complete six-role matrix; V34 bootstrap remains NOT_STARTED and no first-owner provisioning path exists; complete operator lifecycle API is absent; central identity/console/product adapter remain future work.
+
+**Verification gaps:** existing HTTP tests cover anonymous rejection, tenant-principal rejection and platform-principal reachability, but do not constitute a complete persisted-permission/MFA denial matrix across route families. Controller tests mock service boundaries. Tenant lifecycle operation-reference idempotency/concurrency and audit cardinality need exact MySQL evidence. Deployment key separation cannot be proven from repository source.
+
+**Safety boundary:** no first operator, role grant, credential, platform JWT enablement, support-scope expansion or production secret change was performed. See [CAP-009 detailed audit](wms-platform-administration-cap009-audit-2026-12-01.md). CAP-009 remains IN PROGRESS.
