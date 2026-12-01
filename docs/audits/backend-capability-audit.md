@@ -421,3 +421,21 @@ Do not implement reservation release, shipment cancellation, short-pick compensa
 - Final ISSUE legs are reconstructed from the recorded picking confirmation ledger movements for ordinary/lot stock, or from the exact packed serial identities currently located in active STAGING locations. Missing or mismatched staging ledger evidence blocks shipping.
 - The final ISSUE posting, line/allocation shipped quantities, serial SHIPPED state, shipment SHIPPED transition and audit event share one transaction. The existing MySQL test inventory includes `shippingAuditFailureRollsBackFinalIssueAndShipmentTransition`.
 - The shipping list exposes only PACKED and SHIPPED shipments. No partial dispatch command or post-shipment return/correction workflow was found in the inspected service. Although schema/status fields include partial-shipment concepts, the current ship command enforces full picked-versus-allocated reconciliation for every line; a partial shipment workflow must not be assumed from status names alone.
+
+
+### 5.10 CAP-005 focused putaway source review (2026-12-01)
+
+**Evidence reviewed:** `WmsPutawayManagementService` source and `WmsPutawayManagementMySqlIntegrationTest` source. This section is source evidence, not a claim that every HTTP path or edge case is certified.
+
+**Source-confirmed workflow and invariants:**
+- Tasks can be created only from POSTED inbound receipts. Task lines reference receipt lines and accepted quantities; aggregate planned putaway quantities are capped at unallocated accepted quantities per receipt line/lot, excluding cancelled tasks.
+- Destination must be active, belong to the task warehouse, be a storage-capable location (STORAGE/RACK/SHELF/BIN), and differ from the receiving source. Location mixing rules for SKU/lot are validated when creating the task and again at confirmation.
+- Serial-tracked lines require planned quantity to be whole and equal the assigned serial count; serials must belong to the posted receipt line and remain AVAILABLE at the receiving location/warehouse. Duplicate serial assignment within a task request is rejected.
+- Task state progression is DRAFT → READY → ASSIGNED → IN_PROGRESS → COMPLETED. READY requires at least one line. Assignment accepts READY or ASSIGNED and requires an active tenant membership. Start requires ASSIGNED and the assigned membership. Confirmation requires the assigned membership and an IN_PROGRESS task.
+- Confirmation quantity is bounded by remaining planned quantity. Confirmation is request-ID idempotent and rejects replay with a changed payload. Serial-tracked confirmation moves exactly one selected serial per confirmation; non-serial confirmation rejects serial IDs.
+- Confirmation posts paired source/destination TRANSFER legs through inventory posting, inserts confirmation evidence, updates cumulative confirmed quantity and line status, and completes the task only when all lines are COMPLETED. Confirmation, posting, line/task state and audit use the transactional service boundary.
+- No cancellation or rework/compensation command was identified in the reviewed putaway service. Do not infer reversibility from the presence of CANCELLED line/task states alone.
+
+**Verification boundary:** MySQL integration source includes positive movement and serial-specific putaway behavior, partial confirmation leaving the task IN_PROGRESS, and foreign-tenant task/line and serial reference rejection with side-effect assertions. This focused review did not certify HTTP permission/serialization, all rollback points, destination capacity policy, concurrency of competing confirmations, cancellation/reversal, or full reconciliation across receipt/putaway/inventory projections.
+
+**CAP-005 remains IN PROGRESS.** Receiving and putaway source behavior is now documented. Remaining verification and product decisions include partial receipt continuation, receipt correction/reversal, putaway cancellation/rework, and explicit route-level coverage. No runtime/schema change was made.
