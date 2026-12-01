@@ -106,6 +106,31 @@ class PlatformControlPlaneReadServiceMySqlIntegrationTest {
                 () -> reads.listTenants(0, 25, null));
     }
 
+    @Test
+    void inactivePersistedOperatorIsDeniedEvenWhenPermissionAssignmentExists() {
+        String operator = operator("inactive-operator@example.test", "SUSPENDED");
+        grant(operator, "PLATFORM_TENANT_READ");
+        authenticate(operator);
+        tenant("TENANT_INACTIVE_OPERATOR_DENIED", "ACTIVE");
+
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                () -> reads.listTenants(0, 25, null));
+    }
+
+
+    @Test
+    void unverifiedPersistedOperatorIsDeniedEvenWhenPermissionAssignmentExists() {
+        String operator = operator("unverified-operator@example.test", "ACTIVE");
+        grant(operator, "PLATFORM_TENANT_READ");
+        jdbc.update("UPDATE platform_operators SET email_verified_at = NULL WHERE public_id = ?", operator);
+        authenticate(operator);
+        tenant("TENANT_UNVERIFIED_OPERATOR_DENIED", "ACTIVE");
+
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                () -> reads.listTenants(0, 25, null));
+    }
+
+
     private void authenticate(String operatorPublicId) {
         PlatformAuthenticatedPrincipal principal = new PlatformAuthenticatedPrincipal(operatorPublicId);
         SecurityContextHolder.getContext().setAuthentication(
