@@ -527,3 +527,37 @@ Do not implement reservation release, shipment cancellation, short-pick compensa
 **Remaining verification/product gaps:** Define MIN_MAX stock basis (all physical on-hand vs AVAILABLE vs available quantity after reservations); test destination stock-status and reservation combinations; verify cancellation after partial completion leaves posted movements intentionally visible and operator guidance explains separate reversal; add route-level authenticated/negative permission coverage for mutation endpoints; verify all rollback/audit-failure and nested tenant-reference boundaries. No runtime/schema change was made.
 
 **CAP-007 replenishment remains IN PROGRESS.**
+
+
+### 5.14 CAP-008 operational reporting source, permission and query-scope audit (2026-12-01)
+
+**Evidence reviewed:** `WmsOperationalReportingService`, `WmsOperationalReportingController`, `WmsOperationalReportingTenantQueryScopeTest`, `WmsOperationalReportingHttpBoundaryTest`, and the MySQL cases `operationalSummarySeparatesAllSevenWorkflowAggregatesAcrossTenants` / `operationalSummaryIsReadOnlyAndStrictlyScopedToAuthenticatedTenant` in `WmsInventoryPostingMySqlIntegrationTest`. Cross-checked the current API reference, route-boundary review, and historical Stage 12 reporting acceptance contract.
+
+**Implemented reporting surface (source-confirmed):**
+- One tenant endpoint: `GET /api/wms/v1/tenants/current/reports/operational-summary`. Controller requires an authenticated `WmsAuthenticatedPrincipal` and passes it to the application service.
+- Service resolves persisted user + membership access, compares user/tenant/membership identifiers against the principal, and requires `WMS_OPERATIONAL_REPORT_READ` before querying.
+- Read-only transaction. Output includes a UTC generation timestamp, explicit `ALL_TENANT_DOCUMENTS_CURRENT_STATUS` scope, inventory position (on-hand, reserved, AVAILABLE quantity, distinct item count, warehouses with inventory), and status-count aggregates for inbound receipts, putaway tasks, outbound shipments, inter-warehouse transfers, replenishment tasks, stock counts, and inventory adjustments.
+- Each of the seven workflow table names comes from a fixed internal allowlist; each aggregation uses a tenant predicate and groups by current status. No client-supplied table/filter/order SQL is accepted.
+- Inventory aggregate is tenant-filtered. `onHandQty` sums all stock-status buckets; `reservedQty` is separate; `availableQty` sums only AVAILABLE bucket available quantity. The report is a current-position/status summary, not a historical date-window report.
+
+**Verification evidence:**
+- Unit query-scope test verifies the inventory aggregate and all seven workflow queries receive the resolved tenant ID.
+- MySQL tenant A/B test seeds different statuses across all seven workflow domains and verifies each tenant sees only its own one-document aggregate and expected status.
+- MySQL read-only test checks tenant-specific inventory values, confirms ledger row count does not change, checks timestamp/status-scope and seven response keys, and verifies missing `WMS_OPERATIONAL_REPORT_READ` is denied at service boundary.
+- HTTP boundary test verifies anonymous request returns 401 and reporting service is never invoked.
+- The current authenticated DAST workflow has run at PR-level, but its general API scan result is not equivalent to report-specific positive/negative permission and tenant-substitution coverage.
+
+**Confirmed feature-scope gaps / not implemented in the inspected reporting package:**
+- No dedicated report endpoints or report-specific query services were found beyond operational summary.
+- No inventory ledger/movement report, inventory aging/expiry report, receiving/putaway detail report, picking/packing/shipping throughput report, transfer discrepancy report, replenishment effectiveness report, stock-count variance report, adjustment history report, or productivity report endpoint was identified.
+- No report date range, warehouse/location/item/status filter contract, pagination, CSV/XLSX export, scheduled report delivery, saved report definition, or asynchronous report job was found in this package.
+- Do not treat the legacy dashboard endpoint as a WMS reporting substitute. Historical Stage 12 contract explicitly isolates legacy dashboard behavior and scopes the WMS operational summary to authoritative tenant WMS sources.
+
+**Verification / performance gaps:**
+- HTTP test covers unauthenticated denial only. No reporting-specific authenticated HTTP success, authenticated missing-permission HTTP denial, principal mismatch, or foreign-tenant filter substitution test was found. Service-level missing-permission and MySQL tenant A/B tests exist, so this is an HTTP-boundary verification gap, not evidence of a known authorization bypass.
+- Query-scope tests establish tenant predicates, but no representative EXPLAIN/query-plan, high-cardinality load, latency, or large-tenant aggregation benchmark was identified. Index suitability for `(tenant_id, status)` on every source and the `inventory_balances` aggregate remains to be measured rather than assumed.
+- Current summary has no time-window filters and reports all current tenant documents; this is explicit behavior, not a date-filter defect.
+
+**Scope decision boundary:** The Stage 12 architecture explicitly delivered this read-only operational summary and warned against unrestricted analytics expansion. Additional report catalogue, date semantics, filters, pagination, export, scheduling, retention, and performance targets require product prioritization and bounded design. This audit records likely feature gaps; it does not authorize building all reports or introducing a reporting warehouse/event platform.
+
+**CAP-008 remains IN PROGRESS.** No runtime or schema change was made.
