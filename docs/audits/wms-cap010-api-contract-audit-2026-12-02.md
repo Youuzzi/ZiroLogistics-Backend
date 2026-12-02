@@ -545,6 +545,42 @@ The platform `expiresAtUtc` field differs from the tenant-local business schedul
 4. Specify the platform `expiresAtUtc` wire format separately from tenant-local schedules; a UTC suffix alone is not an offset-bearing instant.
 5. Keep date-only lot fields separate from both instant and local date-time categories.
 
+#### 2.9 Pagination and collection-bound inventory (current source, 2026-12-02)
+
+The current controllers expose several incompatible list contracts. A fixed SQL `LIMIT` is a response cap, not pagination: unless the response includes a continuation/total contract, clients cannot discover whether more records exist.
+
+| Endpoint family | Request/default | Enforced bound | Response / continuation |
+|---|---|---|---|
+| `GET /inventory/balances`, `GET /inventory/ledger` | page=0, size=50 | page >= 0; size 1–200; safe offset | Page object with content/page/size/totalElements/totalPages |
+| `GET /items` | Opt-in: if either page or size is supplied, missing page defaults 0 and missing size 50 | page >= 0; size 1–100 | Page object with totals; if neither is supplied, legacy list capped at 500 |
+| `GET /warehouses` | Opt-in page/size; missing counterpart defaults 0/50 | page >= 0; size 1–100 | Page object with totals; if neither is supplied, legacy list capped at 200 |
+| `GET /warehouses/{warehousePublicId}/locations` | Opt-in page/size; missing counterpart defaults 0/50 | page >= 0; size 1–100 | Page object with totals; if neither is supplied, legacy nested list capped at 500 |
+| `GET /roles`, `GET /memberships/{membershipPublicId}/roles` | page=0, size=200 | page >= 0; size 1–200; safe offset | Bare list; no total/hasNext metadata |
+| `GET /stock-transfers` | page=0, size=200 | page >= 0; size 1–200; safe offset | Bare list; no total/hasNext metadata |
+| Platform `GET /operators`, `GET /tenants` | page=0, size=25; optional status | page 0–1,000,000; size 1–100; status allowlist | Page object with total count and total pages |
+
+#### Fixed-cap operational collections
+
+Current service source retains fixed-limit list reads (generally 200 rows) for inbound receipts, outbound shipments, putaway tasks, picking tasks, packing sessions, shipping queue, stock counts, inventory adjustments, replenishment rules and replenishment tasks. These routes do not accept page/size and return list responses without total/continuation metadata.
+
+Other inventory master-data collection caps include:
+- UOM catalogue: 200 rows (optional dimension filter).
+- Item categories: 500 rows.
+- Legacy item list: 500 rows; opt-in page endpoint is available with maximum page size 100.
+- Item identifiers: 200 rows per item.
+- Item UOM conversions: 200 rows per item.
+- Item lots: 500 rows per item (optional status filter).
+- Warehouse list: 200 rows in legacy mode; locations: 500 rows per warehouse in legacy mode.
+
+#### Pagination contract risks
+
+1. Fixed-limit arrays can silently truncate for tenants whose collection exceeds the cap; they have no `hasNext`, cursor, total count or continuation token.
+2. Role and transfer endpoints are bounded page reads but return bare arrays; clients cannot know total pages or distinguish a final short page from truncation without issuing another request.
+3. Opt-in item/warehouse/location pagination preserves legacy list response shape when page and size are both omitted. Supplying only one pagination parameter switches the response into a page object and defaults the other parameter; this response-shape switch must be explicit in frontend adapters.
+4. Page maximums are not global: inventory queries 200, role/transfer 200, platform 100, item/warehouse/location 100. Fixed legacy limits range from 200 to 500.
+5. New paginated query methods use endpoint-specific count and ordering logic. Before changing any list contract, verify that count predicates exactly match row filters, orderings are deterministic under ties, tenant predicates cover both query and count, and offset arithmetic cannot overflow.
+6. No blanket pagination rollout is authorized by this audit. Choose pagination or cursor semantics per endpoint after considering collection growth, stable ordering, response compatibility and expected client use.
+
 ## 3. Initial gap register
 
 | ID | Finding | Classification | Priority | Next evidence |
@@ -584,47 +620,11 @@ For each current controller mapping, record:
 
 ## 6. Next sequence
 
-1. Complete the effective route registry matrix for all 21 controllers / 145 source mapping annotations, including class-level prefixes, conditional activation, composed mappings and any runtime-only registrations.
-2. Reconcile endpoint-specific pagination defaults, maximums, stable ordering, filters and count semantics; explicitly distinguish unpaged capped lists from paged endpoints.
-3. Trace every exposed `LocalDateTime` / `LocalDate` field through DTO, persistence, worker and response; preserve UTC versus tenant-local semantics and raise an ADR for unresolved DST policy.
+1. Verify the effective Spring route registry for all 21 controllers / 145 source mapping annotations, including conditional activation, composed mappings and profile-specific behavior.
+2. Deep-check paginated query count/filter equivalence, stable ordering under ties, tenant predicates, offset safety and the compatibility switch between legacy arrays and page objects.
+3. Complete the temporal persistence/serialization trace for every event timestamp and date-only field; define the still-unresolved tenant-local schedule and DST contract without reinterpreting v1 values.
 4. Finish request identity and optimistic-version matrix per mutation: unique key scope, command fingerprint, replay versus conflict, concurrency behavior and transaction rollback evidence.
 5. Build route-specific HTTP success/error status and response-body matrix from current MockMvc tests and advice; identify endpoints with only service/MySQL evidence.
 6. Reconcile findings with CAP-001–009 gap registers and continue CAP-011/CAP-012 discovery without treating audit evidence as implementation closure.
 
 **CAP-010 remains IN PROGRESS.** This pass adds source-traced documentation only; no runtime behavior, schema, route, permission, or timestamp semantics were changed.
-
-### 2.9 Pagination and collection-bound inventory (current source, 2026-12-02)
-
-The current controllers expose several incompatible list contracts. A fixed SQL `LIMIT` is a response cap, not pagination: unless the response includes a continuation/total contract, clients cannot discover whether more records exist.
-
-| Endpoint family | Request/default | Enforced bound | Response / continuation |
-|---|---|---|---|
-| `GET /inventory/balances`, `GET /inventory/ledger` | page=0, size=50 | page >= 0; size 1–200; safe offset | Page object with content/page/size/totalElements/totalPages |
-| `GET /items` | Opt-in: if either page or size is supplied, missing page defaults 0 and missing size 50 | page >= 0; size 1–100 | Page object with totals; if neither is supplied, legacy list capped at 500 |
-| `GET /warehouses` | Opt-in page/size; missing counterpart defaults 0/50 | page >= 0; size 1–100 | Page object with totals; if neither is supplied, legacy list capped at 200 |
-| `GET /warehouses/{warehousePublicId}/locations` | Opt-in page/size; missing counterpart defaults 0/50 | page >= 0; size 1–100 | Page object with totals; if neither is supplied, legacy nested list capped at 500 |
-| `GET /roles`, `GET /memberships/{membershipPublicId}/roles` | page=0, size=200 | page >= 0; size 1–200; safe offset | Bare list; no total/hasNext metadata |
-| `GET /stock-transfers` | page=0, size=200 | page >= 0; size 1–200; safe offset | Bare list; no total/hasNext metadata |
-| Platform `GET /operators`, `GET /tenants` | page=0, size=25; optional status | page 0–1,000,000; size 1–100; status allowlist | Page object with total count and total pages |
-
-### Fixed-cap operational collections
-
-Current service source retains fixed-limit list reads (generally 200 rows) for inbound receipts, outbound shipments, putaway tasks, picking tasks, packing sessions, shipping queue, stock counts, inventory adjustments, replenishment rules and replenishment tasks. These routes do not accept page/size and return list responses without total/continuation metadata.
-
-Other inventory master-data collection caps include:
-- UOM catalogue: 200 rows (optional dimension filter).
-- Item categories: 500 rows.
-- Legacy item list: 500 rows; opt-in page endpoint is available with maximum page size 100.
-- Item identifiers: 200 rows per item.
-- Item UOM conversions: 200 rows per item.
-- Item lots: 500 rows per item (optional status filter).
-- Warehouse list: 200 rows in legacy mode; locations: 500 rows per warehouse in legacy mode.
-
-### Pagination contract risks
-
-1. Fixed-limit arrays can silently truncate for tenants whose collection exceeds the cap; they have no `hasNext`, cursor, total count or continuation token.
-2. Role and transfer endpoints are bounded page reads but return bare arrays; clients cannot know total pages or distinguish a final short page from truncation without issuing another request.
-3. Opt-in item/warehouse/location pagination preserves legacy list response shape when page and size are both omitted. Supplying only one pagination parameter switches the response into a page object and defaults the other parameter; this response-shape switch must be explicit in frontend adapters.
-4. Page maximums are not global: inventory queries 200, role/transfer 200, platform 100, item/warehouse/location 100. Fixed legacy limits range from 200 to 500.
-5. New paginated query methods use endpoint-specific count and ordering logic. Before changing any list contract, verify that count predicates exactly match row filters, orderings are deterministic under ties, tenant predicates cover both query and count, and offset arithmetic cannot overflow.
-6. No blanket pagination rollout is authorized by this audit. Choose pagination or cursor semantics per endpoint after considering collection growth, stable ordering, response compatibility and expected client use.
