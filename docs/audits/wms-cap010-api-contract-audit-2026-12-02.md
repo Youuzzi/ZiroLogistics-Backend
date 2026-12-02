@@ -598,6 +598,28 @@ Both `WmsSecurityConfiguration` and `PlatformSecurityConfiguration` configure Sp
 
 `WmsApiErrorContractTest` verifies generic MVC-probe mappings for 400, 403, 404, 409 and 500, including redaction; it does not exercise the full set of real workflow routes or the filter-chain 401 body. `PlatformControlPlaneExceptionHandlerTest` verifies selected 400, 405, 409, 415 and 500 envelope paths; it does not establish every platform route's exception mapping. The WMS API reference should state that its MVC-advice error body has no correlationId. The platform API reference should state its distinct advice body and generated correlation ID. Advice unit tests and source inspection alone are not endpoint-level HTTP proof.
 
+### 2.11 Controller registration and security-chain activation
+
+The 21 source controllers do not share one activation condition. Route registration and security-filter-chain activation are separate concerns.
+
+| Controller group | Count | Registration condition | Effective security boundary |
+|---|---:|---|---|
+| Tenant WMS operational/identity controllers other than public authentication | 19 | `@Profile("wms")`, `@Conditional(WmsHttpApiEnabledCondition)`, servlet web application; condition requires `wms.security.jwt.enabled=true` | WMS security chain is active when the same JWT property is true; all requests require authenticated access except the exact public POST allowlist |
+| Public authentication controller | 1 | `@Profile("wms")`, `@Conditional(WmsPublicAuthEndpointsEnabledCondition)`, servlet web application; requires both `wms.security.jwt.enabled=true` and `wms.security.http.auth-endpoints-enabled=true` | Security chain permits only the explicit public POST allowlist; this switch does not make all `/api/wms/**` routes public |
+| Platform control-plane controller | 1 | `@Profile("wms")`; controller source has no explicit JWT-property condition | Separate `PlatformSecurityConfiguration` is servlet/profile scoped and conditional on `wms.platform.security.jwt.enabled=true`; it has order 0 and matches `/api/platform/v1/**` |
+
+`WmsPasswordChangeController` uses `WmsHttpApiEnabledCondition`, not the public-auth condition. Its route therefore remains registered and JWT-protected when `wms.security.http.auth-endpoints-enabled=false`; `WmsPasswordChangeControllerHttpTest` explicitly verifies this. Invitation issuance and existing-account acceptance are also protected routes, while only new-user action-token acceptance is in the public POST allowlist.
+
+When the platform JWT chain is enabled, it takes precedence for `/api/platform/v1/**`. The WMS security configuration separately has a catch-all chain: with WMS JWT enabled it requires authentication; with WMS JWT disabled its fallback chain denies all requests. Platform application services additionally require a `PlatformAuthenticatedPrincipal` and re-evaluate persisted platform permissions, so route registration alone does not grant platform access.
+
+HTTP evidence: `PlatformControlPlaneHttpSecurityTest` verifies missing bearer and tenant-audience tokens are rejected, and a platform-audience token reaches a mocked read-service boundary. `PlatformSecurityFilterChainTest` verifies the platform matcher uses the platform decoder/converter and does not make tenant or unmatched routes public. These tests do not yet prove every property combination in a full runtime context, especially platform JWT disabled while WMS JWT is enabled, or persisted permission denial through actual HTTP+MySQL.
+
+#### Effective-route verification still required
+
+- Capture Spring's actual `RequestMappingHandlerMapping` registry from the full WMS runtime with the intended properties and profile, then compare the normalized method/path set against the 145 source mapping annotations.
+- Run a property matrix for WMS JWT off/on, public-auth switch off/on, and platform JWT off/on; assert route registration, selected filter chain, token audience and expected 401/403 behavior.
+- Verify the 21-controller source count against the active runtime registry; a source annotation count must not be presented as proof every route is registered or reachable in a given deployment.
+
 ## 3. Initial gap register
 
 | ID | Finding | Classification | Priority | Next evidence |
@@ -645,25 +667,3 @@ For each current controller mapping, record:
 6. Reconcile findings with CAP-001–009 gap registers and continue CAP-011/CAP-012 discovery without treating audit evidence as implementation closure.
 
 **CAP-010 remains IN PROGRESS.** This pass adds source-traced documentation only; no runtime behavior, schema, route, permission, or timestamp semantics were changed.
-
-### 2.11 Controller registration and security-chain activation
-
-The 21 source controllers do not share one activation condition. Route registration and security-filter-chain activation are separate concerns.
-
-| Controller group | Count | Registration condition | Effective security boundary |
-|---|---:|---|---|
-| Tenant WMS operational/identity controllers other than public authentication | 19 | `@Profile("wms")`, `@Conditional(WmsHttpApiEnabledCondition)`, servlet web application; condition requires `wms.security.jwt.enabled=true` | WMS security chain is active when the same JWT property is true; all requests require authenticated access except the exact public POST allowlist |
-| Public authentication controller | 1 | `@Profile("wms")`, `@Conditional(WmsPublicAuthEndpointsEnabledCondition)`, servlet web application; requires both `wms.security.jwt.enabled=true` and `wms.security.http.auth-endpoints-enabled=true` | Security chain permits only the explicit public POST allowlist; this switch does not make all `/api/wms/**` routes public |
-| Platform control-plane controller | 1 | `@Profile("wms")`; controller source has no explicit JWT-property condition | Separate `PlatformSecurityConfiguration` is servlet/profile scoped and conditional on `wms.platform.security.jwt.enabled=true`; it has order 0 and matches `/api/platform/v1/**` |
-
-`WmsPasswordChangeController` uses `WmsHttpApiEnabledCondition`, not the public-auth condition. Its route therefore remains registered and JWT-protected when `wms.security.http.auth-endpoints-enabled=false`; `WmsPasswordChangeControllerHttpTest` explicitly verifies this. Invitation issuance and existing-account acceptance are also protected routes, while only new-user action-token acceptance is in the public POST allowlist.
-
-When the platform JWT chain is enabled, it takes precedence for `/api/platform/v1/**`. The WMS security configuration separately has a catch-all chain: with WMS JWT enabled it requires authentication; with WMS JWT disabled its fallback chain denies all requests. Platform application services additionally require a `PlatformAuthenticatedPrincipal` and re-evaluate persisted platform permissions, so route registration alone does not grant platform access.
-
-HTTP evidence: `PlatformControlPlaneHttpSecurityTest` verifies missing bearer and tenant-audience tokens are rejected, and a platform-audience token reaches a mocked read-service boundary. `PlatformSecurityFilterChainTest` verifies the platform matcher uses the platform decoder/converter and does not make tenant or unmatched routes public. These tests do not yet prove every property combination in a full runtime context, especially platform JWT disabled while WMS JWT is enabled, or persisted permission denial through actual HTTP+MySQL.
-
-### Effective-route verification still required
-
-- Capture Spring's actual `RequestMappingHandlerMapping` registry from the full WMS runtime with the intended properties and profile, then compare the normalized method/path set against the 145 source mapping annotations.
-- Run a property matrix for WMS JWT off/on, public-auth switch off/on, and platform JWT off/on; assert route registration, selected filter chain, token audience and expected 401/403 behavior.
-- Verify the 21-controller source count against the active runtime registry; a source annotation count must not be presented as proof every route is registered or reachable in a given deployment.
