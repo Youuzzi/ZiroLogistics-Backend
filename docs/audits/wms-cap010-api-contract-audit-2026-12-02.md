@@ -494,6 +494,27 @@ Platform routes are source-traced here, but the current CAP-009 evidence still r
 - Platform control-plane routes need authenticated HTTP tests through the actual platform security chain, including persisted permission denial, MFA freshness, support-grant self-approval rejection and audit rollback. Existing mocked service tests do not replace this.
 - Platform pagination bounds/defaults and validation/error response schemas need an endpoint-specific contract matrix; controller records currently lack Bean Validation annotations.
 
+### 2.7 Packing — `WmsPackingManagementController`
+
+Prefix: `/api/wms/v1/tenants/current/packing-sessions`. Ten mappings:
+
+| Method + path | Permission | Request / contract |
+|---|---|---|
+| `GET /` | `WMS_PACKING_READ` | Session list |
+| `GET /{sessionPublicId}` | `WMS_PACKING_READ` | Session detail |
+| `POST /` | `WMS_PACKING_CREATE` | Shipment public ID and packing number required; optional notes |
+| `POST /{sessionPublicId}/ready` | `WMS_PACKING_READY` | Ready transition |
+| `POST /{sessionPublicId}/assign` | `WMS_PACKING_ASSIGN` | Membership public ID required |
+| `POST /{sessionPublicId}/start` | `WMS_PACKING_START` | Start transition |
+| `POST /{sessionPublicId}/packages` | `WMS_PACKING_PACKAGE` | Package number required; optional type, weight > 0 (4 decimals), dimensions > 0 (3 decimals), weight UOM |
+| `POST /{sessionPublicId}/packages/{packagePublicId}/lines` | `WMS_PACKING_PACKAGE` | UUID requestId, picking line number >= 1, quantity > 0 (4 decimals), optional up to 100 serial IDs and notes |
+| `POST /{sessionPublicId}/packages/{packagePublicId}/seal` | `WMS_PACKING_SEAL` | Seal transition |
+| `POST /{sessionPublicId}/complete` | `WMS_PACKING_COMPLETE` | Complete transition |
+
+Packing package-line insertion catches duplicate request UUID and rejects reuse; the current MySQL test `WmsOutboundShipmentMySqlIntegrationTest.duplicatePickingAndPackingRequestIdsCannotRepeatWorkflowEffects` asserts that repeated package-line command does not repeat workflow effects. Packing also requires picked quantities and sealed packages before shipment can become packed, preserves serial traceability, prevents packing the same serial twice, and rejects foreign/cross-session package and serial references without creating package evidence. These are MySQL service-level tests in the outbound integration suite; a dedicated packing controller HTTP test was not located in the inspected route inventory.
+
+The controller exposes a map/list response shape with Spring's default 200 for successful non-void commands. The public contract still needs route-level tests for status/error mapping, request ID reuse, package dimensions/UOM validation and nested parent-child authorization.
+
 ## 3. Initial gap register
 
 | ID | Finding | Classification | Priority | Next evidence |
@@ -533,32 +554,11 @@ For each current controller mapping, record:
 
 ## 6. Next sequence
 
-1. Recount current WMS controller mappings on `main` and reconcile the historical 20-controller/132-mapping inventory.
-2. Build the exact method/path/DTO/permission/response matrix, starting with authentication, inventory, and high-impact stock mutation commands.
-3. Extract exact collection bounds and verify lower/upper boundary plus stable ordering.
-4. Trace all `LocalDateTime` fields through DTO, persistence and worker code; raise an ADR for unresolved tenant-local/DST policy rather than guessing.
-5. Map command request IDs and optimistic versions to unique constraints and MySQL replay/conflict tests.
-6. Refresh the HTTP error semantics using current MockMvc tests and representative routes.
+1. Complete the effective route registry matrix for all 21 controllers / 145 source mapping annotations, including class-level prefixes, conditional activation, composed mappings and any runtime-only registrations.
+2. Reconcile endpoint-specific pagination defaults, maximums, stable ordering, filters and count semantics; explicitly distinguish unpaged capped lists from paged endpoints.
+3. Trace every exposed `LocalDateTime` / `LocalDate` field through DTO, persistence, worker and response; preserve UTC versus tenant-local semantics and raise an ADR for unresolved DST policy.
+4. Finish request identity and optimistic-version matrix per mutation: unique key scope, command fingerprint, replay versus conflict, concurrency behavior and transaction rollback evidence.
+5. Build route-specific HTTP success/error status and response-body matrix from current MockMvc tests and advice; identify endpoints with only service/MySQL evidence.
+6. Reconcile findings with CAP-001–009 gap registers and continue CAP-011/CAP-012 discovery without treating audit evidence as implementation closure.
 
-**CAP-010 remains IN PROGRESS.** This initial discovery records documentation-level gaps only; no runtime behavior, schema, route, permission, or timestamp semantics were changed.
-
-### 2.7 Packing — `WmsPackingManagementController`
-
-Prefix: `/api/wms/v1/tenants/current/packing-sessions`. Ten mappings:
-
-| Method + path | Permission | Request / contract |
-|---|---|---|
-| `GET /` | `WMS_PACKING_READ` | Session list |
-| `GET /{sessionPublicId}` | `WMS_PACKING_READ` | Session detail |
-| `POST /` | `WMS_PACKING_CREATE` | Shipment public ID and packing number required; optional notes |
-| `POST /{sessionPublicId}/ready` | `WMS_PACKING_READY` | Ready transition |
-| `POST /{sessionPublicId}/assign` | `WMS_PACKING_ASSIGN` | Membership public ID required |
-| `POST /{sessionPublicId}/start` | `WMS_PACKING_START` | Start transition |
-| `POST /{sessionPublicId}/packages` | `WMS_PACKING_PACKAGE` | Package number required; optional type, weight > 0 (4 decimals), dimensions > 0 (3 decimals), weight UOM |
-| `POST /{sessionPublicId}/packages/{packagePublicId}/lines` | `WMS_PACKING_PACKAGE` | UUID requestId, picking line number >= 1, quantity > 0 (4 decimals), optional up to 100 serial IDs and notes |
-| `POST /{sessionPublicId}/packages/{packagePublicId}/seal` | `WMS_PACKING_SEAL` | Seal transition |
-| `POST /{sessionPublicId}/complete` | `WMS_PACKING_COMPLETE` | Complete transition |
-
-Packing package-line insertion catches duplicate request UUID and rejects reuse; the current MySQL test `WmsOutboundShipmentMySqlIntegrationTest.duplicatePickingAndPackingRequestIdsCannotRepeatWorkflowEffects` asserts that repeated package-line command does not repeat workflow effects. Packing also requires picked quantities and sealed packages before shipment can become packed, preserves serial traceability, prevents packing the same serial twice, and rejects foreign/cross-session package and serial references without creating package evidence. These are MySQL service-level tests in the outbound integration suite; a dedicated packing controller HTTP test was not located in the inspected route inventory.
-
-The controller exposes a map/list response shape with Spring's default 200 for successful non-void commands. The public contract still needs route-level tests for status/error mapping, request ID reuse, package dimensions/UOM validation and nested parent-child authorization. 
+**CAP-010 remains IN PROGRESS.** This pass adds source-traced documentation only; no runtime behavior, schema, route, permission, or timestamp semantics were changed.
