@@ -19,6 +19,37 @@ This CAP is an audit, not an authorization to change v1 compatibility, introduce
 
 The documents are evidence of the recorded audit state, not proof that every statement still matches current `main`.
 
+### 1.1 Current controller source inventory (2026-12-02)
+
+A fresh recursive source-tree inspection of `main` found 21 production files named `*Controller.java`. All 21 were inspected for method-level `@GetMapping`, `@PostMapping`, `@PutMapping`, `@PatchMapping`, and `@DeleteMapping` annotations.
+
+| Controller | Mapping annotations |
+|---|---:|
+| `WmsInventoryAdjustmentController` | 8 |
+| `WmsRoleManagementController` | 9 |
+| `WmsInvitationController` | 3 |
+| `WmsInboundReceivingController` | 5 |
+| `WmsInventoryController` | 3 |
+| `WmsInventoryMasterDataController` | 21 |
+| `WmsOutboundShipmentController` | 6 |
+| `WmsPackingManagementController` | 10 |
+| `WmsPickingManagementController` | 6 |
+| `PlatformControlPlaneController` | 12 |
+| `WmsPutawayManagementController` | 7 |
+| `WmsReplenishmentPlanningController` | 6 |
+| `WmsReplenishmentTaskController` | 9 |
+| `WmsOperationalReportingController` | 1 |
+| `WmsAuthenticationController` | 6 |
+| `WmsPasswordChangeController` | 1 |
+| `WmsShippingManagementController` | 3 |
+| `WmsStockCountManagementController` | 11 |
+| `WmsTenantProfileController` | 2 |
+| `WmsInterWarehouseTransferController` | 6 |
+| `WmsWarehouseController` | 10 |
+| **Total** | **145** |
+
+This differs from the historical inventory (20 controllers / 132 annotations): current source has one additional controller and 13 additional method-mapping annotations. This is a source annotation count only. It is not a Spring runtime mapping dump, does not prove that conditional/profile-gated controllers are active in a given deployment, and does not yet normalize class-level prefixes, composed annotations, or full effective paths. The route-by-route contract matrix remains outstanding.
+
 ## 2. Confirmed documentation-level gaps
 
 ### API method/path/DTO contract
