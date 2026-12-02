@@ -119,3 +119,80 @@ For each current controller mapping, record:
 6. Refresh the HTTP error semantics using current MockMvc tests and representative routes.
 
 **CAP-010 remains IN PROGRESS.** This initial discovery records documentation-level gaps only; no runtime behavior, schema, route, permission, or timestamp semantics were changed.
+
+
+## 2.1 Source-to-route trace — authentication and inventory (2026-12-02)
+
+The following entries are source-traced from current `main`. Unless explicitly stated, success status is Spring's default for the controller return type (200); the HTTP tests below are the evidence boundary, not a claim that every branch is covered.
+
+### Authentication — `WmsAuthenticationController`
+
+Controller prefix: `/api/wms/v1/auth`. It is restricted to profile `wms`, servlet applications, and `WmsPublicAuthEndpointsEnabledCondition`. These endpoints are intentionally public-action flows; do not infer that the rest of the API is anonymous.
+
+| Method + path | Request contract | Response / status | Application boundary | Evidence |
+|---|---|---|---|---|
+| `POST /credentials` | `email` required, email format, max 254; `password` required, max 128 | `tenantSelectionToken`, selectable `memberships[]`; 200 | `WmsCredentialAuthenticationService.authenticate(email,password,remoteAddr,X-Forwarded-For)` | HTTP test verifies socket peer and forwarded header are passed to service |
+| `POST /tenant-selection` | `tenantSelectionToken` required max 8192; `membershipPublicId` required max 36 | `accessToken`, `tokenType=Bearer`; 200 | Dedicated tenant-selection decoder; requires `token_use=tenant_selection`, subject and credential-version claim before issuing access token | HTTP test verifies valid token exchange; invalid token maps to generic 401 |
+| `POST /password-reset-requests` | Email request (max 254) | `accepted:boolean`; 200 | `WmsPasswordManagementService.requestPasswordReset` | HTTP test verifies generic accepted response |
+| `POST /password-resets` | `actionToken` required max 512; `newPassword` required max 128 | Empty body; 204 | `WmsPasswordManagementService.completePasswordReset` | Route is source-confirmed; no direct completion test shown in this controller HTTP test |
+| `POST /email-verification-requests` | Email request (max 254) | `accepted:boolean`; 200 | `WmsEmailVerificationService.requestEmailVerification` | Route is source-confirmed; no direct test shown in this controller HTTP test |
+| `POST /email-verifications` | `actionToken` required max 512 | Empty body; 204 | `WmsEmailVerificationService.completeEmailVerification` | Route is source-confirmed; no direct completion test shown in this controller HTTP test |
+
+The authentication HTTP test class covers credential login, tenant selection and password-reset request. It does not, by itself, establish coverage for all six routes or the complete identity lifecycle. Credential login returns a tenant-selection token plus selectable memberships; access-token issuance is a separate exchange and is bound to the membership public ID supplied with the validated selection token.
+
+### Inventory — `WmsInventoryController`
+
+Controller prefix: `/api/wms/v1/tenants/current/inventory`, restricted to profile `wms`, `WmsHttpApiEnabledCondition`, and servlet applications. The controller extracts a `WmsAuthenticatedPrincipal` from Spring Authentication and passes it to the application service; effective permission enforcement is in the service, not expressed as controller annotations.
+
+| Method + path | Request contract | Response / status | Permission and service | Contract observations |
+|---|---|---|---|---|
+| `POST /postings` | `requestId:UUID`; `movementType` required max 40; `legs` 1–200; each leg requires warehouse/location/item public IDs (max 36) and quantity >= 0.0001; optional lot/serial/status fields; notes max 1000 | Map: movementGroupId, requestId, movementType, entryCount, entries; 200 | `WMS_INVENTORY_POST`; `WmsInventoryPostingService.post` | Transaction locks active tenant before resolving persisted membership and permission; movement-specific validation and tenant-scoped reference resolution precede balance/ledger writes |
+| `GET /balances` | Optional item/warehouse/location public IDs and stockStatus; `page=0`, `size=50` defaults | Page map: content, page, size, totalElements, totalPages; 200 | `WMS_INVENTORY_READ`; `WmsInventoryQueryService.balances` | Service max size 200; stable order `b.id`; stockStatus allowlist: AVAILABLE, QUARANTINED, DAMAGED, EXPIRED, BLOCKED |
+| `GET /ledger` | Optional item/warehouse/location public IDs and movementType; `page=0`, `size=50` defaults | Same page-map shape; 200 | `WMS_INVENTORY_LEDGER_READ`; `WmsInventoryQueryService.ledger` | Service max size 200; stable order `occurred_at DESC, id DESC`; movement type is allowlisted |
+
+Inventory query page validation is performed in the service: page >= 0, size 1–200, and page*size must fit the integer offset. The SQL is tenant-scoped and joins related item/warehouse/location rows with tenant consistency. The page response has no explicit `hasNext` or `hasPrevious` fields.
+
+Posting request IDs are not replay-idempotent in the observed implementation. A duplicate key during ledger insertion is converted to an `IllegalStateException` ("Inventory request ID has already been used"), which the WMS exception advice maps to 409 `REQUEST_CONFLICT`. The service returns the original result shape only for a successful new posting; no replay response was found in this trace. This distinction must be preserved in the contract: unique request identity / duplicate rejection is not the same as replay-safe idempotency.
+
+### Inventory master data — selected routes and pagination
+
+Controller prefix: `/api/wms/v1/tenants/current`; 21 method mappings are registered in the focused `@WebMvcTest` runtime-registry assertion. All these routes require a WMS authenticated principal and pass it to `WmsInventoryMasterDataService`, which resolves persisted membership context and checks operation-specific permissions.
+
+| Method + path | Permission | Contract / behavior |
+|---|---|---|
+| `GET /uoms?dimension=` | `WMS_UOM_CATALOG_READ` | Optional dimension filter; returns a list |
+| `GET /item-categories` | `WMS_ITEM_CATEGORY_READ` | Returns a list |
+| `POST /item-categories` | `WMS_ITEM_CATEGORY_MANAGE` | Category code 2–80, name 2–150, optional description max 500 and parent public ID max 36; returns map |
+| `PUT /item-categories/{categoryPublicId}` | `WMS_ITEM_CATEGORY_MANAGE` | Requires non-negative `expectedVersion` and nested category request |
+| `POST /item-categories/{categoryPublicId}/status` | `WMS_ITEM_CATEGORY_MANAGE` | Requires status and non-negative `expectedVersion` |
+| `GET /items` | `WMS_ITEM_READ` | Without page and size returns unpaged list; if either is supplied, defaults missing page to 0 and size to 50; controller bounds page >= 0 and size 1–100 |
+| `GET /items/{itemPublicId}` | `WMS_ITEM_READ` | Returns item map |
+| `POST /items` | `WMS_ITEM_CREATE` | Item request validates SKU/name, UOM, tracking method, stock/purchasable/sellable flags and minimum stock |
+| `PUT /items/{itemPublicId}` | `WMS_ITEM_UPDATE` | Requires non-negative `expectedVersion` and nested item request |
+| `POST /items/{itemPublicId}/status` | `WMS_ITEM_STATUS_MANAGE` | Requires status and non-negative `expectedVersion` |
+| `GET /items/lookup?identifierType=&value=` | `WMS_ITEM_READ` | Both query parameters required; returns item map |
+| `GET /items/{itemPublicId}/identifiers` | `WMS_ITEM_READ` | Returns list |
+| `POST /items/{itemPublicId}/identifiers` | `WMS_ITEM_IDENTIFIER_MANAGE` | Identifier type/value required; primary flag required |
+| `PUT /items/{itemPublicId}/identifiers/{identifierPublicId}` | `WMS_ITEM_IDENTIFIER_MANAGE` | Updates nested identifier |
+| `DELETE /items/{itemPublicId}/identifiers/{identifierPublicId}` | `WMS_ITEM_IDENTIFIER_MANAGE` | Removes nested identifier; void response |
+| `GET /items/{itemPublicId}/uom-conversions` | `WMS_ITEM_READ` | Returns list |
+| `POST /items/{itemPublicId}/uom-conversions` | `WMS_ITEM_UOM_CONVERSION_MANAGE` | Positive conversion factor, max 8 fractional digits |
+| `POST /items/{itemPublicId}/uom-conversions/deactivate` | `WMS_ITEM_UOM_CONVERSION_MANAGE` | Deactivates the specified conversion pair |
+| `GET /items/{itemPublicId}/lots?status=` | `WMS_LOT_READ` | Optional status filter; returns list |
+| `POST /items/{itemPublicId}/lots` | `WMS_LOT_MANAGE` | Lot number required; optional manufacture/received/expiry LocalDate values |
+| `POST /items/{itemPublicId}/lots/{lotPublicId}/status` | `WMS_LOT_MANAGE` | Requires status and non-negative expected version |
+
+The controller's item-list maximum is 100. The service also validates page offsets and has a configured maximum page size; that constant must be confirmed against the current service before publishing a final cross-layer pagination statement. The controller annotation and service limit are separate enforcement layers and should remain aligned.
+
+### Shared error behavior observed
+
+The current WMS exception advice maps authentication failures to 401 `AUTHENTICATION_FAILED`, authorization failures to 403 `ACCESS_DENIED`, not-found to 404 `RESOURCE_NOT_FOUND`, invalid action token and validation/argument failures to 400, unsupported media type to 415, conflict/illegal state/data integrity to 409 `REQUEST_CONFLICT`, and unexpected exceptions to 500 `INTERNAL_ERROR`. The public message is generic and does not expose exception details. These are advice-level mappings; each endpoint's actual path through the advice still requires HTTP evidence.
+
+### Evidence boundary and remaining work
+
+- `WmsAuthenticationControllerHttpTest` uses mocked application services and currently exercises three of six routes.
+- `WmsInventoryHttpAuthBoundaryTest` verifies the 21 master-data mappings are registered and that selected anonymous requests are denied without invoking mocked services; it also exercises authenticated item lookup and nested lot read forwarding.
+- The HTTP boundary test does not establish every authenticated permission denial through persisted membership state. The service-level permission and tenant resolution logic must be paired with service/MySQL evidence for each sensitive route.
+- `WmsInventoryPostingMySqlIntegrationTest` is present and wires the real posting/query services; its exact assertions still need route-to-query and request-ID replay/conflict mapping.
+- Query-service page-size limit is 200, whereas the item master-data HTTP list is capped at 100. These are different endpoint contracts, not a global pagination rule.
+- No complete HTTP success-status matrix or exhaustive DTO/error matrix has yet been established for the 21 master-data routes.
