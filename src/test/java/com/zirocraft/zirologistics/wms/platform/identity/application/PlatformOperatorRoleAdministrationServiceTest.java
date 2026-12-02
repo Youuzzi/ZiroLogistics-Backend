@@ -3,6 +3,7 @@ package com.zirocraft.zirologistics.wms.platform.identity.application;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zirocraft.zirologistics.wms.platform.authorization.application.PlatformPermissionEvaluator;
 import com.zirocraft.zirologistics.wms.platform.security.PlatformAuthenticatedPrincipal;
+import com.zirocraft.zirologistics.wms.security.application.WmsAuthenticatedPrincipal;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -71,6 +72,19 @@ class PlatformOperatorRoleAdministrationServiceTest {
                 .isInstanceOf(PlatformOperatorRoleAdministrationRejectedException.class);
 
         verifyNoInteractions(jdbc);
+    }
+
+    @Test
+    void rejectsWmsPrincipalBeforePermissionLookupOrDatabaseAccess() {
+        SecurityContextHolder.getContext().setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
+                new WmsAuthenticatedPrincipal("wms-user", 77L, "wms-tenant", 88L, "wms-membership",
+                        java.util.Set.of("PLATFORM_OPERATOR_ROLE_ASSIGN")), null, List.of()));
+
+        assertThatThrownBy(() -> service.assignRole(target, "PLATFORM_SUPPORT",
+                "Approved role assignment after access review", UUID.randomUUID().toString(), null))
+                .isInstanceOf(PlatformOperatorRoleAdministrationRejectedException.class);
+
+        verifyNoInteractions(permissions, jdbc);
     }
 
     @Test
