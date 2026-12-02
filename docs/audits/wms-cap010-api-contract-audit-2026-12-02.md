@@ -515,7 +515,7 @@ Packing package-line insertion catches duplicate request UUID and rejects reuse;
 
 The controller exposes a map/list response shape with Spring's default 200 for successful non-void commands. The public contract still needs route-level tests for status/error mapping, request ID reuse, package dimensions/UOM validation and nested parent-child authorization.
 
-#### 2.8 Temporal field classification — API DTOs and persistence (2026-12-02)
+### 2.8 Temporal field classification — API DTOs and persistence (2026-12-02)
 
 A fresh source search found four WMS business-scheduling fields and one platform expiry field represented as `LocalDateTime` at the HTTP boundary. The existing API reference mentions inbound expected-at, outbound scheduled-at and transfer scheduled-at, but omits putaway planned-at and the platform role-expiry field.
 
@@ -545,7 +545,7 @@ The platform `expiresAtUtc` field differs from the tenant-local business schedul
 4. Specify the platform `expiresAtUtc` wire format separately from tenant-local schedules; a UTC suffix alone is not an offset-bearing instant.
 5. Keep date-only lot fields separate from both instant and local date-time categories.
 
-#### 2.9 Pagination and collection-bound inventory (current source, 2026-12-02)
+### 2.9 Pagination and collection-bound inventory (current source, 2026-12-02)
 
 The current controllers expose several incompatible list contracts. A fixed SQL `LIMIT` is a response cap, not pagination: unless the response includes a continuation/total contract, clients cannot discover whether more records exist.
 
