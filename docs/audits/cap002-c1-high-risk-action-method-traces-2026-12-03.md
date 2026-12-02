@@ -113,4 +113,7 @@ The separate tenant MFA contract and current principal source materially constra
 - Factor lifecycle, replay protection, recovery-code persistence and password-reauthentication grant storage have implementation foundations, but end-to-end tenant enrollment, TOTP confirmation, recovery orchestration, step-up verification, transactional proof consumption and tenant MFA HTTP integration remain incomplete. MFA is disabled by default.
 - The platform operator MFA evaluator is a separate trust domain and cannot be reused as tenant-user assurance.
 
+
+- The current `MySqlWmsTenantMfaStepUpProofStorageAdapter.ALLOWED_PURPOSES` allowlist contains only `SINGLE_OPERATOR_ACTIVATION`, `SINGLE_OPERATOR_DEACTIVATION`, `SINGLE_OPERATOR_ROLE_SELECTION`, `TENANT_GOVERNANCE_ROLE_CHANGE`, `MFA_FACTOR_ENROLLMENT`, `MFA_FACTOR_REVOCATION`, and `MFA_FACTOR_RECOVERY`. No inventory, outbound, picking, putaway, or replenishment C1 action purpose is currently accepted by this persistence adapter.
+
 Therefore CAP002-C1-01 has two ordered dependencies: first complete tenant MFA orchestration and proof lifecycle; then consume the server-verifiable, purpose-bound, single-use proof inside each protected action transaction. Do not implement a placeholder boolean, JWT-only timestamp, or direct platform evaluator reuse. See `docs/security/tenant-mfa-and-step-up-authentication-contract.md` and the P0 tenant-MFA item in `docs/roadmap/backend-improvement-roadmap.md`.
