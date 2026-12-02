@@ -27,7 +27,7 @@ Inventory every Java temporal type, SQL temporal expression, migration default, 
 Do not infer instant semantics from `LocalDateTime` or `DATETIME(6)`.
 
 ### B. Tenant-local schedule contract
-Inbound `expectedAt`, outbound `scheduledAt`, and inter-warehouse transfer `scheduledAt` are currently `LocalDateTime` values. The v1 contract does not carry an offset or timezone and does not define DST gaps/overlaps. Keep API v1 unchanged while documenting this compatibility boundary.
+Inbound `expectedAt`, outbound `scheduledAt`, putaway `plannedAt`, and inter-warehouse transfer `scheduledAt` are currently `LocalDateTime` values. Platform operator role `expiresAtUtc` is a separate UTC-named `LocalDateTime` request field and needs an explicit UTC wire contract. The v1 contract does not carry an offset or timezone and does not define DST gaps/overlaps. Keep API v1 unchanged while documenting this compatibility boundary.
 
 Before introducing a versioned schedule contract, specify:
 - tenant IANA timezone source and snapshot behavior;
