@@ -66,6 +66,26 @@ public final class MySqlWmsTenantMfaFactorLifecycleAdapter
             if (userId == null) {
                 throw new IllegalStateException("Active tenant user is required");
             }
+
+            // A pending enrollment is usable only until its bounded expiry. Retire
+            // stale rows under the user lock so abandoned setup cannot permanently
+            // block a new enrollment; terminalization also erases encrypted seed data.
+            jdbc.update("""
+                    UPDATE wms_tenant_mfa_factors
+                    SET status = 'REVOKED',
+                        seed_nonce = NULL,
+                        encrypted_seed = NULL,
+                        encryption_key_version = NULL,
+                        pending_expires_at = NULL,
+                        revoked_at = ?,
+                        updated_at = ?
+                    WHERE user_id = ?
+                      AND status = 'PENDING'
+                      AND (pending_expires_at IS NULL OR pending_expires_at <= ?)
+                    """,
+                    Timestamp.from(createdAt), Timestamp.from(createdAt),
+                    userId, Timestamp.from(createdAt));
+
             Integer existing = jdbc.queryForObject("""
                     SELECT COUNT(*) FROM wms_tenant_mfa_factors
                     WHERE user_id = ? AND status IN ('PENDING', 'ACTIVE', 'LOCKED')
