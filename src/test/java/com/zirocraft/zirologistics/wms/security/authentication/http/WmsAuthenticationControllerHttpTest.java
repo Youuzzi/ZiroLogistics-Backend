@@ -117,9 +117,52 @@ class WmsAuthenticationControllerHttpTest {
 
         mockMvc.perform(post("/api/wms/v1/auth/password-reset-requests")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"person@example.test\"}"))
+                        .content("""
+                                {"email":"person@example.test"}
+                                """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accepted").value(true));
+    }
+
+    @Test
+    void passwordResetCompletionReturnsNoContentAndDelegatesActionToken() throws Exception {
+        mockMvc.perform(post("/api/wms/v1/auth/password-resets")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"actionToken":"opaque-reset-action-token","newPassword":"NewStrongPassword123"}
+                                """))
+                .andExpect(status().isNoContent());
+
+        verify(passwordManagement).completePasswordReset(
+                "opaque-reset-action-token", "NewStrongPassword123");
+    }
+
+    @Test
+    void emailVerificationRequestReturnsGenericAcceptedResponse() throws Exception {
+        when(emailVerification.requestEmailVerification("person@example.test"))
+                .thenReturn(EmailVerificationRequestResult.acceptedRequest());
+
+        mockMvc.perform(post("/api/wms/v1/auth/email-verification-requests")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"person@example.test"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accepted").value(true));
+
+        verify(emailVerification).requestEmailVerification("person@example.test");
+    }
+
+    @Test
+    void emailVerificationCompletionReturnsNoContentAndDelegatesActionToken() throws Exception {
+        mockMvc.perform(post("/api/wms/v1/auth/email-verifications")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"actionToken":"opaque-verification-action-token"}
+                                """))
+                .andExpect(status().isNoContent());
+
+        verify(emailVerification).completeEmailVerification("opaque-verification-action-token");
     }
 
     @Test
