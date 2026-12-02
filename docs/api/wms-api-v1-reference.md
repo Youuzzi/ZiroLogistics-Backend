@@ -69,9 +69,9 @@ Preserve existing keys, shapes, and success status codes. Do not assume all crea
 
 ## Error handling
 
-The WMS tenant API error body is `{code,message}` (no correlationId). Current advice mappings include:
+For exceptions handled by `WmsAuthenticationExceptionHandler`, the WMS tenant API error body is `{code,message}` (no correlationId). The resource-server filter chain separately uses Spring's `BearerTokenAuthenticationEntryPoint`; current HTTP boundary tests assert filter-chain 401 status but do not establish a JSON body for that path. Advice mappings include:
 - 400 `INVALID_REQUEST` for malformed/invalid input and `INVALID_ACTION_TOKEN` for rejected identity action tokens
-- 401 `AUTHENTICATION_FAILED` for unauthenticated/invalid credentials or tokens
+- 401 `AUTHENTICATION_FAILED` for credential/JWT exceptions that reach the MVC advice; filter-chain 401 body is not established by this contract
 - 403 `ACCESS_DENIED` for authorization denial
 - 404 `RESOURCE_NOT_FOUND` for confirmed missing tenant-scoped resources
 - 409 `REQUEST_CONFLICT` for workflow, version, or integrity conflicts
