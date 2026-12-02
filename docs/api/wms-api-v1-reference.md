@@ -81,7 +81,7 @@ Implement UI behavior from the actual endpoint contract and error code, not sole
 
 ## Pagination and list bounds
 
-Collection bounds and pagination vary by endpoint. Inventory balance and ledger endpoints use page/size bounds; warehouse and nested location collections now have opt-in pagination (maximum size 100); item master listing also has opt-in pagination (maximum size 100); selected transfer and role collections have their own bounded pagination. Other workflow list reads use endpoint-specific fixed limits where present. Do not assume every list shares the same query or response shape. Confirm the endpoint-specific contract before building infinite scroll, pagination controls, or filters.
+Collection bounds and pagination vary by endpoint. Inventory balances/ledger use page objects (default page 0, size 50; maximum size 200). Warehouse, nested location and item listing have opt-in page objects (maximum size 100); when both page and size are omitted, legacy capped arrays remain in effect (warehouse 200, locations 500, items 500). Role and stock-transfer lists accept page/size (default 0/200; maximum 200) but return bare arrays without totals. Platform operator/tenant reads are separate control-plane page objects (default 0/25; maximum 100). Many workflow lists remain fixed-cap arrays (commonly 200), while selected master-data lists are capped at 500. Fixed limits do not provide continuation metadata. Do not assume every list shares the same query or response shape or that a capped array is complete.
 
 ## Scheduling and time-zone limitation
 
