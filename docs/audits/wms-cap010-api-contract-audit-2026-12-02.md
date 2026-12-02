@@ -182,7 +182,7 @@ Controller prefix: `/api/wms/v1/tenants/current`; 21 method mappings are registe
 | `POST /items/{itemPublicId}/lots` | `WMS_LOT_MANAGE` | Lot number required; optional manufacture/received/expiry LocalDate values |
 | `POST /items/{itemPublicId}/lots/{lotPublicId}/status` | `WMS_LOT_MANAGE` | Requires status and non-negative expected version |
 
-The controller's item-list maximum is 100. The service also validates page offsets and has a configured maximum page size; that constant must be confirmed against the current service before publishing a final cross-layer pagination statement. The controller annotation and service limit are separate enforcement layers and should remain aligned.
+The controller's item-list maximum and the service's `MAX_PAGE_SIZE` are both 100. The controller rejects sizes outside 1–100 at HTTP binding, and the service independently validates page >= 0, size 1–100, and offset overflow. The two enforcement layers are aligned.
 
 ### Shared error behavior observed
 
