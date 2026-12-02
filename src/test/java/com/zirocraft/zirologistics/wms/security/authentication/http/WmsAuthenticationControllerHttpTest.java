@@ -117,7 +117,9 @@ class WmsAuthenticationControllerHttpTest {
 
         mockMvc.perform(post("/api/wms/v1/auth/password-reset-requests")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"person@example.test\"}"))
+                        .content("""
+                                {"email":"person@example.test"}
+                                """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accepted").value(true));
     }
