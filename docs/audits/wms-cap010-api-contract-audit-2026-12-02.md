@@ -677,6 +677,59 @@ Existing effective mapping evidence is limited: `WmsInventoryHttpAuthBoundaryTes
 - Run a property matrix for WMS JWT off/on, public-auth switch off/on, and platform JWT off/on; assert route registration, selected filter chain, token audience and expected 401/403 behavior.
 - Verify the 21-controller source count against the active runtime registry; a source annotation count must not be presented as proof every route is registered or reachable in a given deployment.
 
+### 2.12 Route success status and error-evidence matrix — focused pass (2026-12-02)
+
+This section records only statuses explicitly declared by current controller methods and the exception-advice tests inspected in this pass. A controller return type or advice unit test is source evidence; it is not proof that every route has an HTTP test for its success and failure branches.
+
+#### Platform control-plane success responses
+
+The current `PlatformControlPlaneController` declares these success statuses:
+
+| Route family | Methods | Success status | Response shape |
+|---|---|---:|---|
+| Operator list/detail | `GET /operators`, `GET /operators/{operatorPublicId}` | 200 | Service-provided object; list query defaults page=0, size=25 |
+| Tenant list/detail | `GET /tenants`, `GET /tenants/{tenantPublicId}` | 200 | Service-provided object; list query defaults page=0, size=25 |
+| Operator role assignment/revocation | `POST /operators/{id}/roles`, `DELETE /operators/{id}/roles/{roleCode}` | 204 | Empty body |
+| Tenant lifecycle transition | `POST /tenants/{id}/lifecycle-transitions` | 200 | Service-provided transition result |
+| Support grant request | `POST /support-grants` | 201 | `{grantPublicId}` |
+| Support grant approve/reject/revoke | `POST /support-grants/{id}/approve`, `/reject`, `/revoke` | 204 | Empty body |
+| Scoped support tenant metadata | `GET /tenants/{tenantId}/support-grants/{grantId}/metadata` | 200 | Typed tenant metadata record |
+
+These are explicit controller response declarations, not an assertion that each success branch has a current HTTP test. In particular, the platform HTTP security test uses mocked service boundaries; it must not be counted as proof of persisted permission checks or transactional success behavior.
+
+#### Advice and filter-chain error evidence
+
+| Boundary | Error case | Expected status/code/body | Evidence actually inspected | Limitation |
+|---|---|---|---|---|
+| WMS MVC advice | Invalid request / malformed JSON | 400, `INVALID_REQUEST`, `{code,message}` | `WmsApiErrorContractTest.workflowValidationFailureUsesStableBadRequestContract` and `malformedJsonUsesStableBadRequestContract` | Standalone probe controller, not a production route |
+| WMS MVC advice | Missing resource | 404, `RESOURCE_NOT_FOUND` | `missingTenantScopedResourceUsesStableNotFoundContract` | Standalone probe |
+| WMS MVC advice | Workflow/data conflict | 409, `REQUEST_CONFLICT` | `workflowStateConflictUsesStableConflictContract`, `integrityConflictUsesStableConflictContract` | Standalone probe |
+| WMS MVC advice | Access denied | 403, `ACCESS_DENIED` | `accessDeniedUsesStableForbiddenContract` | Standalone probe |
+| WMS MVC advice | Unexpected exception | 500, `INTERNAL_ERROR`; generic message, no internal details | `unexpectedFailureDoesNotLeakInternalDetails` | Standalone probe |
+| WMS resource-server filter | Missing/invalid bearer | 401 | Security-chain tests assert status | Not produced by MVC advice; JSON body is not asserted |
+| Platform MVC advice | Malformed payload / binding | 400, `INVALID_REQUEST`, `{code,message,correlationId}` | `PlatformControlPlaneExceptionHandlerTest.malformedHttpPayloadReturnsBadRequestEnvelope` and `mvcBindingAndContentFailuresHaveSpecificSafeStatuses` | Handler-level test, not a production route |
+| Platform MVC advice | Lifecycle/duplicate operation conflict | 409, `CONFLICT`, platform envelope | `lifecycleStateAndIdempotencyConflictsReturnConflictEnvelope` | Handler-level test |
+| Platform MVC advice | Unsupported method/media type | 405 `METHOD_NOT_ALLOWED`; 415 `UNSUPPORTED_MEDIA_TYPE` | `mvcBindingAndContentFailuresHaveSpecificSafeStatuses` | Handler-level test |
+| Platform MVC advice | Unexpected exception | 500, `INTERNAL_ERROR`, correlation ID and safe message | `unexpectedFailureReturnsNonDisclosingInternalErrorWithCorrelationId` | Handler-level test |
+| Platform resource-server filter | Missing/invalid bearer or wrong audience | 401 | `PlatformControlPlaneHttpSecurityTest` asserts rejection | Filter-chain response body is not established by advice tests |
+
+Important distinction: the WMS advice explicitly maps selected authentication exceptions to 401, while resource-server authentication failures are handled by Spring's `BearerTokenAuthenticationEntryPoint`. The same separation applies to Platform. Do not document one JSON envelope as guaranteed for all 401 responses. The inspected platform advice has no explicit 401 or 429 handler; platform filter-chain authentication remains a separate boundary.
+
+#### Optimistic-version route coverage — evidence classification
+
+Source-level `expectedVersion` requirements are present on selected tenant/master-data/role operations, and the replenishment task transition uses a conditional expected-status/version update. This does not establish uniform coverage across all mutations.
+
+| Operation family | Source contract | HTTP / MySQL stale-write evidence status |
+|---|---|---|
+| Tenant profile update | Required non-negative `expectedVersion`; service compares loaded JPA version before save | HTTP test verifies request DTO forwarding; stale-version HTTP response and concurrent MySQL stale-update outcome are not established by that assertion |
+| Warehouse update/status | Required version; service compares and uses tenant/resource/version-qualified update | Controller test inventory proves selected transport cases; a dedicated stale-version HTTP assertion and concurrent stale-write result were not identified in the focused evidence reviewed here |
+| Item/category/lot versioned update/status | Service checks current version and conditional SQL update | Route-specific stale-version status/body and per-resource concurrent MySQL evidence remain to be mapped |
+| Role update/deactivate/permission replacement | Tenant lock plus expected-version comparison; conditional writes for update/deactivate; permission replacement serialized under tenant lock | Full concurrent stale-version and conflict-response matrix remains to be mapped |
+| Replenishment rule update | Service checks expected version before mutation | Route-specific stale-version HTTP assertion and concurrent MySQL test mapping remain open |
+| Replenishment task transitions | Expected status/version included in conditional transition for the inspected confirmation path | Do not generalize the confirmation test to release/assign/start/cancel or other commands without inspecting each path |
+
+The WMS advice maps `IllegalStateException` to 409, which is the source-level mapping used by several stale-version checks. That mapping alone does not prove a given stale request reaches the advice with no partial mutation or audit side effect. The next implementation-grade test slice should assert: stale request returns the documented 409 envelope; persisted business row/version is unchanged; no audit row or downstream inventory side effect is written; and a concurrent MySQL race yields at most one successful update.
+
 ## 3. Initial gap register
 
 | ID | Finding | Classification | Priority | Status | Next evidence |
