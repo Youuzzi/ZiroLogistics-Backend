@@ -252,7 +252,7 @@ Prefix: `/api/wms/v1/tenants/current/putaway-tasks`. Seven mappings:
 | `POST /{taskPublicId}/start` | `WMS_PUTAWAY_START` | Starts task |
 | `POST /{taskPublicId}/lines/{linePublicId}/confirm` | `WMS_PUTAWAY_CONFIRM` | UUID requestId and confirmed quantity > 0 (4 decimal places); optional serial IDs (max 100) and notes |
 
-Confirm delegates to inventory posting with movement `TRANSFER` and workflow permission `WMS_PUTAWAY_CONFIRM`. `WmsPickingPutawayHttpBoundaryTest` rejects anonymous putaway list/create requests before invoking the mocked service. The existing MySQL test `WmsPutawayManagementMySqlIntegrationTest.tenantCannotReadForeignPutawayTaskOrItsNestedLines` proves foreign task/nested-line read denial; confirmation atomicity, source/destination constraints and capacity/race behavior remain outside that test's evidence.
+Confirm delegates to inventory posting with movement `TRANSFER` and workflow permission `WMS_PUTAWAY_CONFIRM`. `WmsPickingPutawayHttpBoundaryTest` rejects anonymous putaway list/create requests before invoking the mocked service. `WmsPutawayManagementMySqlIntegrationTest` provides MySQL evidence for partial confirmation, same-request replay without duplicate movement, changed-quantity reuse rejection, over-confirmation rejection, selected serial movement, foreign task/line denial, and foreign serial rejection without task/audit side effects. It does not establish the full authenticated HTTP status/body contract or every source/destination capacity/race branch.
 
 #### Picking — `WmsPickingManagementController`
 
@@ -267,7 +267,7 @@ Prefix: `/api/wms/v1/tenants/current/picking-tasks`. Six mappings:
 | `POST /{taskPublicId}/start` | `WMS_PICKING_START` | Starts task |
 | `POST /{taskPublicId}/lines/{lineNumber}/confirm` | `WMS_PICKING_CONFIRM` | Line number >= 1; UUID requestId; quantity > 0 (4 decimal places); staging location required; optional up to 100 serial IDs and notes |
 
-Picking confirmation posts a paired `TRANSFER` movement from source bucket to staging using the workflow permission `WMS_PICKING_CONFIRM`. `WmsPickingPutawayHttpBoundaryTest` rejects anonymous picking list/create requests before invoking the mocked service. Existing outbound MySQL integration evidence includes tenant isolation for picking task detail and reservation-preserving rejection of selected foreign shipment/customer/item references; authenticated picking HTTP and full confirmation/replay response tests remain open.
+Picking confirmation posts a paired `TRANSFER` movement from source bucket to staging using the workflow permission `WMS_PICKING_CONFIRM`. `WmsPickingPutawayHttpBoundaryTest` rejects anonymous picking list/create requests before invoking the mocked service. `WmsOutboundShipmentMySqlIntegrationTest` proves reservation consumption and atomic move to staging, selected tenant isolation, rejection of mixed-tenant serial IDs without state change, and duplicate picking request IDs cannot repeat workflow effects. Authenticated picking HTTP status/body and changed-payload retry contract remain open.
 
 #### Shipping — `WmsShippingManagementController`
 
@@ -300,9 +300,9 @@ The existing `WmsInterWarehouseTransferControllerHttpTest` covers anonymous reje
 
 | Controller | Direct HTTP test evidence located | MySQL / service evidence located | Current limit |
 |---|---|---|---|
-| Outbound shipment | `WmsInboundOutboundHttpAuthBoundaryTest` covers anonymous list/create/allocation rejection and no service invocation | `WmsOutboundShipmentMySqlIntegrationTest` | HTTP test is auth-only; MySQL covers selected tenant/reference/allocation and workflow effects |
-| Putaway | `WmsPickingPutawayHttpBoundaryTest` covers anonymous list/create rejection and no service invocation | `WmsPutawayManagementMySqlIntegrationTest` | HTTP test is auth-only; MySQL case proves foreign task/nested-line read denial, not full confirm matrix |
-| Picking | `WmsPickingPutawayHttpBoundaryTest` covers anonymous list/create rejection and no service invocation | `WmsOutboundShipmentMySqlIntegrationTest` | HTTP test is auth-only; MySQL covers selected tenant isolation and duplicate command behavior |
+| Outbound shipment | `WmsInboundOutboundHttpAuthBoundaryTest` covers anonymous list/create/allocation rejection and no service invocation | `WmsOutboundShipmentMySqlIntegrationTest` | HTTP test is auth-only; MySQL covers allocation, reservation, tenant boundaries, release concurrency and workflow effects |
+| Putaway | `WmsPickingPutawayHttpBoundaryTest` covers anonymous list/create rejection and no service invocation | `WmsPutawayManagementMySqlIntegrationTest` | HTTP test is auth-only; MySQL covers partial/replayed confirmation, serial movement, over-confirmation and tenant boundaries |
+| Picking | `WmsPickingPutawayHttpBoundaryTest` covers anonymous list/create rejection and no service invocation | `WmsOutboundShipmentMySqlIntegrationTest` | HTTP test is auth-only; MySQL covers atomic reservation consumption, serial tenant isolation and duplicate-command rejection |
 | Shipping | `WmsAdjustmentShippingHttpBoundaryTest` covers anonymous list/ship rejection and no service invocation | `WmsOutboundShipmentMySqlIntegrationTest.shippingAuditFailureRollsBackFinalIssueAndShipmentTransition` | HTTP test is auth-only; duplicate ship request and authenticated payload/status contract remain open |
 | Transfer | `WmsInterWarehouseTransferControllerHttpTest` plus `WmsInterWarehouseTransferHttpAuthBoundaryTest` (all six routes) | Transfer service tests and selected cases in outbound MySQL integration test | HTTP covers anonymous rejection plus selected pagination/body validation; authenticated persisted-permission and full command error mapping remain open |
 
@@ -397,7 +397,7 @@ Additional task route: `POST /replenishment-tasks/{taskPublicId}/cancel` require
 
 Confirmation moves inventory using `TRANSFER`; serial-tracked confirmations split the request into deterministic per-serial posting request IDs. Confirmation rejects quantities above the remaining planned amount and validates serial identity count against whole-unit quantity. Reversal is explicitly separated by `WMS_REPLENISHMENT_CONFIRMATION_REVERSE`, requires an independent actor from the original confirmation, and rejects an already reversed confirmation. These rules are sensitive to the persisted confirmation and inventory ledger state.
 
-HTTP boundary evidence: `WmsReplenishmentHttpBoundaryTest` rejects anonymous rule list/detail and task list/detail requests before invoking the mocked services; it does not exercise mutation routes. Existing `WmsReplenishmentPlanningMySqlIntegrationTest` covers tenant-boundary cases for manual task read/create and represented resources. `WmsReplenishmentConcurrencyMySqlIntegrationTest` exercises concurrency conflicts. Exact HTTP status/body for version conflict, duplicate request ID and reversal rejection still needs route-level proof.
+HTTP boundary evidence: `WmsReplenishmentHttpBoundaryTest` rejects anonymous rule list/detail and task list/detail requests before invoking the mocked services; it does not exercise mutation routes. `WmsReplenishmentPlanningMySqlIntegrationTest` covers min/max and manual planning, one-open-task concurrency under rule lock, persisted permission denial, optimistic-version tenant scope, partial confirmation and one-time atomic reversal, stock-count freeze interaction, over-plan rejection, serial-specific movement/reversal and foreign-tenant resource rejection. `WmsReplenishmentConcurrencyMySqlIntegrationTest` adds concurrency-conflict coverage. Exact HTTP status/body for version conflict, duplicate request ID and reversal rejection still needs route-level proof.
 
 #### Operational reporting — `WmsOperationalReportingController`
 
