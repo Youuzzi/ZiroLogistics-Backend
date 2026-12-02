@@ -300,13 +300,13 @@ The existing `WmsInterWarehouseTransferControllerHttpTest` covers anonymous reje
 
 | Controller | Direct HTTP test evidence located | MySQL / service evidence located | Current limit |
 |---|---|---|---|
-| Outbound shipment | No dedicated controller HTTP test located in the inspected route-test inventory | `WmsOutboundShipmentMySqlIntegrationTest` | Selected tenant/reference/allocation cases only |
-| Putaway | No dedicated controller HTTP test located in the inspected route-test inventory | `WmsPutawayManagementMySqlIntegrationTest` | Foreign task/nested-line read case only |
-| Picking | No dedicated controller HTTP test located in the inspected route-test inventory | `WmsOutboundShipmentMySqlIntegrationTest` | Selected tenant-isolation cases only |
-| Shipping | No dedicated controller HTTP test located in the inspected route-test inventory | Service source delegates to inventory posting | Dedicated HTTP and MySQL ship-command evidence still to identify |
-| Transfer | `WmsInterWarehouseTransferControllerHttpTest` | Transfer service tests and selected cases in outbound MySQL integration test | HTTP coverage limited to selected validation/auth boundaries |
+| Outbound shipment | `WmsInboundOutboundHttpAuthBoundaryTest` covers anonymous list/create/allocation rejection and no service invocation | `WmsOutboundShipmentMySqlIntegrationTest` | HTTP test is auth-only; MySQL covers selected tenant/reference/allocation and workflow effects |
+| Putaway | `WmsPickingPutawayHttpBoundaryTest` covers anonymous list/create rejection and no service invocation | `WmsPutawayManagementMySqlIntegrationTest` | HTTP test is auth-only; MySQL case proves foreign task/nested-line read denial, not full confirm matrix |
+| Picking | `WmsPickingPutawayHttpBoundaryTest` covers anonymous list/create rejection and no service invocation | `WmsOutboundShipmentMySqlIntegrationTest` | HTTP test is auth-only; MySQL covers selected tenant isolation and duplicate command behavior |
+| Shipping | `WmsAdjustmentShippingHttpBoundaryTest` covers anonymous list/ship rejection and no service invocation | `WmsOutboundShipmentMySqlIntegrationTest.shippingAuditFailureRollsBackFinalIssueAndShipmentTransition` | HTTP test is auth-only; duplicate ship request and authenticated payload/status contract remain open |
+| Transfer | `WmsInterWarehouseTransferControllerHttpTest` plus `WmsInterWarehouseTransferHttpAuthBoundaryTest` (all six routes) | Transfer service tests and selected cases in outbound MySQL integration test | HTTP covers anonymous rejection plus selected pagination/body validation; authenticated persisted-permission and full command error mapping remain open |
 
-The phrase "not located" means not found in the inspected current test inventory; it is not proof that no differently named or indirect test exists. Next evidence pass should inspect the complete source tree/test names and add tests only where a concrete contract gap remains.
+These combined HTTP boundary tests prove selected anonymous requests are rejected before mocked services are invoked. They do not constitute authenticated endpoint-to-database integration tests or prove every route's request/response contract. Add tests only where a concrete route-specific gap is demonstrated.
 
 
 ### 2.4 Request identity, retry and transactional evidence (2026-12-02)
