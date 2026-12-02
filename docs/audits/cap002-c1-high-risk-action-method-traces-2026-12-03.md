@@ -1,8 +1,8 @@
 # CAP-002 — C1 High-Risk Action Method Traces
 
-**Date:** 2026-12-03  
-**Status:** IN PROGRESS — five C1 action families traced through service methods; authenticated HTTP permission matrix and action-time MFA remain unproven.  
-**Baseline:** `main` after PR #516.  
+**Date:** 2026-12-03
+**Status:** IN PROGRESS — five C1 action families traced through service methods; authenticated HTTP permission matrix and action-time MFA remain unproven.
+**Baseline:** `main` after PR #516.
 **Scope:** Source-backed method-level trace for direct inventory posting, outbound allocation/reservation, picking confirmation, putaway confirmation, and replenishment confirmation. This is a bounded review, not a complete authorization certification.
 
 ## 1. Executive findings
