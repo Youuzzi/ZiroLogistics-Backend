@@ -668,6 +668,8 @@ HTTP/property evidence: `WmsHttpSecurityDisabledTest` verifies the WMS chain den
 
 The previous shorthand that the WMS catch-all denies all platform requests whenever the platform chain is disabled was too broad. It is true only when WMS JWT is also disabled. With WMS JWT enabled, the catch-all requires authentication rather than denying every request. The service-layer principal-type checks are therefore security-critical for this configuration and must remain mandatory even if a future controller-level authorization layer is added.
 
+The existing `PlatformSupportGrantAccessEvaluatorTest.rejectsMissingPlatformAuthenticationAndMalformedIdentifiers` proves rejection when authentication is absent, but it does not supply a `WmsAuthenticatedPrincipal` as a negative fixture. The read-service, role-administration, lifecycle and support-grant unit tests reviewed here establish positive platform-principal paths and selected permission denials, but do not explicitly prove that a WMS principal is rejected before any permission lookup, SQL, mutation or audit write. Add this principal-type negative case to the service-level test matrix; keep it distinct from persisted permission-denial tests.
+
 Existing effective mapping evidence is limited: `WmsInventoryHttpAuthBoundaryTest.runtimeRegistryExposesAllTwentyOneInventoryMasterDataMappings` inspects Spring's `RequestMappingHandlerMapping` but only for the 21 inventory master-data mappings in a `@WebMvcTest` slice. It is not a full WMS runtime registry and does not verify the 145 method-level annotations across all controllers. No full-runtime route dump has been captured in this audit.
 #### Effective-route verification still required
 
