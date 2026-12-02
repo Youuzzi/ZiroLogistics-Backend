@@ -103,3 +103,14 @@ A further authorization contract is implicit in the service call graph: outbound
 - Do not remove the `WMS_INVENTORY_RESERVE` check or alter role grants until the intended permission composition is approved and tests establish the desired least-privilege contract.
 - Do not implement MFA by trusting a client-supplied boolean or request field. The proof must be server-verifiable and bound to the authenticated principal/session.
 - CAP-002 remains IN PROGRESS.
+
+## 6. Tenant MFA prerequisite — orchestration is not ready
+
+The separate tenant MFA contract and current principal source materially constrain remediation:
+
+- `WmsAuthenticatedPrincipal` contains user, tenant, membership, credential version and permission codes; it carries no authoritative step-up proof or MFA assurance.
+- The ordinary tenant access token does not provide authoritative MFA assurance. Do not treat a client-supplied flag or a copied platform MFA claim as tenant proof.
+- Factor lifecycle, replay protection, recovery-code persistence and password-reauthentication grant storage have implementation foundations, but end-to-end tenant enrollment, TOTP confirmation, recovery orchestration, step-up verification, transactional proof consumption and tenant MFA HTTP integration remain incomplete. MFA is disabled by default.
+- The platform operator MFA evaluator is a separate trust domain and cannot be reused as tenant-user assurance.
+
+Therefore CAP002-C1-01 has two ordered dependencies: first complete tenant MFA orchestration and proof lifecycle; then consume the server-verifiable, purpose-bound, single-use proof inside each protected action transaction. Do not implement a placeholder boolean, JWT-only timestamp, or direct platform evaluator reuse. See `docs/security/tenant-mfa-and-step-up-authentication-contract.md` and the P0 tenant-MFA item in `docs/roadmap/backend-improvement-roadmap.md`.
