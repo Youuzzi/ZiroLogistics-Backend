@@ -42,7 +42,7 @@ Controller DTOs do not accept actor IDs. Services derive the actor from `Platfor
 ## 2. Authentication and route security
 
 - `PlatformSecurityConfiguration` is ordered at `@Order(0)`, matches `/api/platform/v1/**`, is stateless and bearer-token-only, and requires authentication for every route.
-- It is conditional on `wms.platform.security.jwt.enabled=true`; default is false. When disabled, the WMS catch-all security chain denies requests rather than exposing platform routes.
+- It is conditional on `wms.platform.security.jwt.enabled=true`; default is false. When disabled, requests fall through to the WMS catch-all chain: if `wms.security.jwt.enabled=false`, that chain denies all requests; if WMS JWT is enabled, it requires a WMS bearer token. In the latter mixed-property case, platform application services must reject the non-platform principal and re-evaluate persisted platform permissions. This service-layer boundary is source-confirmed, but the mixed-property path still needs end-to-end HTTP+MySQL negative tests.
 - Platform JWT uses a separate decoder/configuration, issuer, audience, key ID and token-purpose profile. Converter rechecks active/verified operator state and credential version. Principal is tenant-free and receives no authorities.
 - Repository source cannot prove deployed platform and tenant private keys are distinct or correctly rotated; deployment secret references require separate operational verification.
 - `PlatformCredentialAuthenticationService` normalizes platform email, checks password/ACTIVE/verified state, uses dummy verification for unknown users and malformed hashes, and conditionally records successful authentication against current credential version.
