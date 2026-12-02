@@ -79,6 +79,34 @@ class MySqlWmsTenantMfaFactorLifecycleAdapterIntegrationTest {
     }
 
     @Test
+    void reenrollmentRetiresExpiredPendingFactorAndErasesItsEncryptedSeed() {
+        String user = insertUser("ACTIVE");
+        UUID expiredFactor = UUID.randomUUID();
+        UUID replacementFactor = UUID.randomUUID();
+        Instant startedAt = Instant.parse("2026-11-27T09:00:00Z");
+        long expiredId = adapter.createPendingFactor(user, expiredFactor, "v1",
+                new byte[12], new byte[36], startedAt, startedAt.plusSeconds(300));
+
+        Instant retryAt = startedAt.plusSeconds(301);
+        long replacementId = adapter.createPendingFactor(user, replacementFactor, "v1",
+                new byte[12], new byte[36], retryAt, retryAt.plusSeconds(300));
+
+        assertEquals("REVOKED", status(expiredId));
+        assertNull(jdbc.queryForObject(
+                "SELECT encrypted_seed FROM wms_tenant_mfa_factors WHERE id = ?",
+                byte[].class, expiredId));
+        assertNull(jdbc.queryForObject(
+                "SELECT seed_nonce FROM wms_tenant_mfa_factors WHERE id = ?",
+                byte[].class, expiredId));
+        assertEquals(retryAt, jdbc.queryForObject(
+                "SELECT revoked_at FROM wms_tenant_mfa_factors WHERE id = ?",
+                java.sql.Timestamp.class, expiredId).toInstant());
+        assertEquals("PENDING", status(replacementId));
+        assertTrue(adapter.findPendingFactor(user, expiredFactor, retryAt).isEmpty());
+        assertTrue(adapter.findPendingFactor(user, replacementFactor, retryAt).isPresent());
+    }
+
+    @Test
     void rejectsExpiredPendingFactorAndInactiveUser() {
         String user = insertUser("ACTIVE");
         UUID expired = UUID.randomUUID();
