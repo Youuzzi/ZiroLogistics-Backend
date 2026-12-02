@@ -39,7 +39,7 @@ Authentication and identity adapters also use dedicated request/response records
 - Quantity inputs in the inspected outbound, transfer and replenishment request records use `BigDecimal`, positive/non-negative validation as appropriate, and `@Digits(integer = 15, fraction = 4)`.
 - Workflow commands expose optimistic version values as `Long` where the transition requires an expected version.
 - Idempotent commands expose UUID request identifiers in request records.
-- `scheduledAt` is represented as `LocalDateTime` in inspected outbound and transfer request records. A `LocalDateTime` has no UTC offset or zone; API reference documentation must state the intended interpretation explicitly. No automatic conversion to a different Java time type is made in this WP.
+- Inbound `expectedAt`, outbound `scheduledAt`, putaway `plannedAt`, and inter-warehouse transfer `scheduledAt` are represented as `LocalDateTime` in their request records. A `LocalDateTime` has no UTC offset or zone; API reference documentation must state the intended interpretation explicitly. No automatic conversion to a different Java time type is made in this WP.
 
 These are representative source observations, not a claim that every field across every controller has identical constraints.
 
