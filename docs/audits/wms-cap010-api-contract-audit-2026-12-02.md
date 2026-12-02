@@ -581,6 +581,19 @@ Other inventory master-data collection caps include:
 5. New paginated query methods use endpoint-specific count and ordering logic. Before changing any list contract, verify that count predicates exactly match row filters, orderings are deterministic under ties, tenant predicates cover both query and count, and offset arithmetic cannot overflow.
 6. No blanket pagination rollout is authorized by this audit. Choose pagination or cursor semantics per endpoint after considering collection growth, stable ordering, response compatibility and expected client use.
 
+### 2.10 HTTP error advice and response-envelope differences
+
+The current WMS tenant API and platform control-plane API do not share one error envelope.
+
+| API boundary | Advice scope | Status / code mapping | Body shape |
+|---|---|---|---|
+| WMS tenant HTTP API | `WmsAuthenticationExceptionHandler`, highest precedence, base package `com.zirocraft.zirologistics.wms`, active for profile `wms` when `WmsHttpApiEnabledCondition` is true | 400 `INVALID_REQUEST` or `INVALID_ACTION_TOKEN`; 401 `AUTHENTICATION_FAILED`; 403 `ACCESS_DENIED`; 404 `RESOURCE_NOT_FOUND`; 409 `REQUEST_CONFLICT`; 415 `UNSUPPORTED_MEDIA_TYPE`; 500 `INTERNAL_ERROR` | `{code,message}` |
+| Platform control-plane API | `PlatformControlPlaneExceptionHandler`, assignable to `PlatformControlPlaneController`, profile `wms` | 400 `INVALID_REQUEST`; 403 `FORBIDDEN`; 404 `NOT_FOUND`; 405 `METHOD_NOT_ALLOWED`; 409 `CONFLICT`; 415 `UNSUPPORTED_MEDIA_TYPE`; 500 `INTERNAL_ERROR` | `{code,message,correlationId}` |
+
+WMS advice maps `IllegalStateException` and data-integrity violations to 409. Platform advice maps the specific lifecycle-rejection and duplicate-key exceptions to 409; it does not declare a generic `IllegalStateException` handler. Platform authorization failures are intentionally mapped to a generic 403 response. These differences are source-confirmed and should not be normalized without an explicit compatibility decision.
+
+The WMS API reference should state that its common error body has no correlationId. The platform API reference should state its distinct error body and generated correlation ID. The exact exception-to-status path still needs route-level tests for every route family; advice source inspection alone is not endpoint-level HTTP proof.
+
 ## 3. Initial gap register
 
 | ID | Finding | Classification | Priority | Next evidence |
@@ -628,16 +641,3 @@ For each current controller mapping, record:
 6. Reconcile findings with CAP-001–009 gap registers and continue CAP-011/CAP-012 discovery without treating audit evidence as implementation closure.
 
 **CAP-010 remains IN PROGRESS.** This pass adds source-traced documentation only; no runtime behavior, schema, route, permission, or timestamp semantics were changed.
-
-### 2.10 HTTP error advice and response-envelope differences
-
-The current WMS tenant API and platform control-plane API do not share one error envelope.
-
-| API boundary | Advice scope | Status / code mapping | Body shape |
-|---|---|---|---|
-| WMS tenant HTTP API | `WmsAuthenticationExceptionHandler`, highest precedence, base package `com.zirocraft.zirologistics.wms`, active for profile `wms` when `WmsHttpApiEnabledCondition` is true | 400 `INVALID_REQUEST` or `INVALID_ACTION_TOKEN`; 401 `AUTHENTICATION_FAILED`; 403 `ACCESS_DENIED`; 404 `RESOURCE_NOT_FOUND`; 409 `REQUEST_CONFLICT`; 415 `UNSUPPORTED_MEDIA_TYPE`; 500 `INTERNAL_ERROR` | `{code,message}` |
-| Platform control-plane API | `PlatformControlPlaneExceptionHandler`, assignable to `PlatformControlPlaneController`, profile `wms` | 400 `INVALID_REQUEST`; 403 `FORBIDDEN`; 404 `NOT_FOUND`; 405 `METHOD_NOT_ALLOWED`; 409 `CONFLICT`; 415 `UNSUPPORTED_MEDIA_TYPE`; 500 `INTERNAL_ERROR` | `{code,message,correlationId}` |
-
-WMS advice maps `IllegalStateException` and data-integrity violations to 409. Platform advice maps the specific lifecycle-rejection and duplicate-key exceptions to 409; it does not declare a generic `IllegalStateException` handler. Platform authorization failures are intentionally mapped to a generic 403 response. These differences are source-confirmed and should not be normalized without an explicit compatibility decision.
-
-The WMS API reference should state that its common error body has no correlationId. The platform API reference should state its distinct error body and generated correlation ID. The exact exception-to-status path still needs route-level tests for every route family; advice source inspection alone is not endpoint-level HTTP proof.
