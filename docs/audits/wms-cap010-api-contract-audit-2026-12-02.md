@@ -772,6 +772,17 @@ The HTTP test does not prove stale expectedVersion returns 409. However, the sep
 - No change to the runtime API is proposed by this audit. The immediate implementation-grade test candidates are the three uncovered public-auth routes, authenticated password-change success/failure, and tenant-profile stale-version HTTP + MySQL behavior.
 - Keep the public anonymous authentication/action-token endpoints distinct from the authenticated password-change endpoint. Disabling public auth endpoints must not silently remove password change from an otherwise enabled JWT-protected API.
 
+### 2.14 Optimistic-version test evidence — tenant profile versus warehouse (2026-12-02)
+
+A focused recheck of the MySQL integration fixtures refines the earlier version-coverage classification:
+
+- **Tenant profile:** `WmsTenantProfileMySqlIntegrationTest.updatesOnlyCurrentTenantProfileAndWritesTransactionalAuditEvent` uses the real WMS service and MySQL 8.4. It verifies the successful update increments version 0→1, a subsequent request with stale version 0 throws `WmsTenantProfileConflictException`, and the tenant audit-event count remains one. This is sequential stale-write/service evidence. It does not prove a simultaneous two-writer race or the HTTP 409 response body.
+- **Warehouse/location:** `WmsWarehouseTenantIsolationMySqlIntegrationTest` proves tenant A/B list/detail isolation, page bounds and tenant-scoped page results, foreign-parent rejection, cross-warehouse parent rejection, and hierarchy-cycle rejection without changing the parent link. It passes expectedVersion 0 for location update calls, but those cases fail because the supplied parent reference is invalid or creates a cycle; they are not stale-version conflict tests. No warehouse update/status stale-version MySQL assertion was identified in this fixture.
+- **Role management:** the reviewed `WmsRoleManagementServiceTest` evidence establishes permission/tenant mismatch denial and bounded pagination. It is not a MySQL concurrent stale-version test. The service's tenant-row lock and role version checks remain source-confirmed; transaction/race behavior requires a dedicated MySQL test.
+- **Replenishment rules/tasks:** source confirms rule update/deactivate version checks and conditional task transitions. Existing MySQL planning/concurrency tests are strong evidence for task command concurrency and duplicate requests, but should not be counted as stale-version coverage for every rule/task mutation unless the assertion explicitly submits an outdated version and checks the persisted row/audit state.
+
+Consequently, tenant-profile stale-version evidence is stronger than the earlier summary stated, while warehouse, role and replenishment route coverage remains incomplete. Keep these evidence categories separate: source guard, unit/service test, sequential MySQL stale request, concurrent MySQL race, and HTTP status/body test.
+
 ## 3. Initial gap register
 
 | ID | Finding | Classification | Priority | Status | Next evidence |
