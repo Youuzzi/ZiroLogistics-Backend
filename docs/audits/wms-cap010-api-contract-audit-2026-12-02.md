@@ -629,14 +629,14 @@ HTTP/property evidence: `WmsHttpSecurityDisabledTest` verifies the WMS chain den
 
 ## 3. Initial gap register
 
-| ID | Finding | Classification | Priority | Next evidence |
-|---|---|---|---|---|
-| CAP010-F01 | Complete method/path/request/response/permission matrix is absent from the current API reference | Documentation + verification gap | P1 | Recount current controller mappings and trace every mapping to DTO/service |
-| CAP010-F02 | Collection defaults/maxima/order/filter/count behavior is inconsistent and not centrally inventoried | Verification/documentation gap | P1 | Extract exact bounds from current controllers/services/SQL and test boundaries |
-| CAP010-F03 | Scheduling `LocalDateTime` tenant timezone and DST semantics are unresolved | Product/architecture decision | P0 for scheduling integration | Record approved interpretation and trace persistence, API, workers and UI |
-| CAP010-F04 | Command idempotency and optimistic-version contracts are not consolidated per route | Verification/documentation gap | P1 | Map request IDs/version fields to unique constraints and MySQL replay/conflict tests |
-| CAP010-F05 | Error response contract is based partly on historical audit evidence | Verification gap | P1 | Exercise representative current HTTP validation/auth/not-found/conflict/unexpected paths |
-| CAP010-F06 | API compatibility/change policy is not attached to every contract entry | Governance gap | P2 | Add versioning/change classification to endpoint register |
+| ID | Finding | Classification | Priority | Status | Next evidence |
+|---|---|---|---|---|---|
+| CAP010-F01 | Consolidated public method/path/request/response/permission matrix remains absent; source trace now covers all 21 controllers / 145 mappings but runtime registry and complete response/error matrix remain unverified | Documentation + verification gap | P1 | PARTIALLY CLOSED | Compare normalized source mappings with full-runtime RequestMappingHandlerMapping and complete success/error DTO/status per route |
+| CAP010-F02 | Collection defaults/maxima have an initial source inventory; count/filter/order equivalence, stable tie ordering and all fixed-cap truncation behavior remain unverified | Verification/documentation gap | P1 | PARTIALLY CLOSED | Deep-check SQL row/count predicates, tenant filters, ordering, offset boundaries and fixed-list caps |
+| CAP010-F03 | Scheduling `LocalDateTime` tenant timezone/DST semantics and platform UTC-expiry wire format are unresolved | Product/architecture decision | P0 for scheduling integration | OPEN | Record approved interpretation and trace persistence, API, workers and UI; preserve current v1 values pending decision |
+| CAP010-F04 | Request ID behavior is traced for several high-risk workflows, but all mutation scopes, command fingerprints, replay semantics and optimistic-version contracts are not consolidated | Verification/documentation gap | P1 | PARTIALLY CLOSED | Map every mutation requestId/version field to unique constraints, transaction boundaries and MySQL retry/conflict tests |
+| CAP010-F05 | Current WMS/platform advice envelopes and selected tests are inventoried; filter-chain 401 bodies and route-specific exception/status paths remain unverified | Verification gap | P1 | PARTIALLY CLOSED | Exercise representative current HTTP validation/auth/not-found/conflict/unexpected paths through real route and security chains |
+| CAP010-F06 | API compatibility/change policy is not attached to every contract entry | Governance gap | P2 | OPEN | Add versioning/change classification to endpoint register |
 
 ## 4. Audit protocol
 
