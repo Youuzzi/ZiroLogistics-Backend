@@ -24,6 +24,7 @@ The following open PRs were checked against their exact head commits on 2026-12-
 | #501 | Authenticated operational-summary route test | Backend CI, CodeQL and authenticated DAST green | Not merged; does not add report catalogue, filters, exports or analytics capabilities |
 | #503 | CAP-010 API contract documentation audit | Backend CI, CodeQL and authenticated DAST green | Not merged; docs-only audit |
 | #504 | CAP-011 worker/operations documentation audit | Draft; no workflow runs reported for current head | Not merged; docs-only audit |
+| #506 | Inventory master-data anonymous HTTP auth matrix (14 additional route tests) | No workflow runs/checks reported for current head | Not merged; test-only evidence, not yet on main |
 
 Do not describe these open-PR checks as current-main verification. Recheck the exact PR head and required checks before any merge.
 
