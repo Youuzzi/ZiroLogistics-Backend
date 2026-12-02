@@ -9,7 +9,7 @@
 
 1. Tenant profile update, repeatable provisioning, and first-install platform bootstrap now share `WmsTenantLocalePolicy` for region-based timezone identifiers (plus explicit `UTC`) and supported ISO-4217 currency codes. PR #290 implemented this parity and added unit/MySQL integration coverage.
 2. Fixed-offset timezone values such as `+07:00` and unknown currency codes such as `ZZZ` are rejected by the shared policy. Bootstrap integration tests verify rejection occurs before user/tenant writes.
-3. WMS business scheduling fields such as inbound `expectedAt`, outbound `scheduledAt`, and inter-warehouse transfer `scheduledAt` are represented as `LocalDateTime`. This type contains neither an offset nor a timezone. The API reference itself records that business-local interpretation remains unresolved.
+3. WMS business scheduling fields such as inbound `expectedAt`, outbound `scheduledAt`, putaway `plannedAt`, and inter-warehouse transfer `scheduledAt` are represented as `LocalDateTime`. This type contains neither an offset nor a timezone. The API reference itself records that business-local interpretation remains unresolved.
 4. The WMS schema uses MySQL `DATETIME(6)` for timestamps. Source code writes some lifecycle timestamps using `UTC_TIMESTAMP(6)`, while V1 defaults many `created_at` / `updated_at` fields with `CURRENT_TIMESTAMP(6)`. Hibernate is configured with `hibernate.jdbc.time_zone=UTC`, but that property alone does not prove every SQL session's MySQL timezone or every direct SQL timestamp expression is UTC.
 5. WMS quantity inputs commonly use `DECIMAL(19,4)` / `BigDecimal` with scale 4 and `RoundingMode.UNNECESSARY`. These are inventory quantities, not monetary amounts. Tenant `default_currency` exists, but this audit did not establish a complete money model, currency-specific scale policy, FX policy, or rounding policy.
 6. The repository needs one explicit temporal contract before frontend integration and before adding scheduled jobs, SLA calculations, tenant-local reporting boundaries, or financial modules.
@@ -24,7 +24,9 @@
 - `wms-api-v1-reference.md`: explicitly notes that some scheduled fields use `LocalDateTime` without timezone/offset and their business-local interpretation remains unresolved.
 - `WmsInboundReceivingController` / `WmsInboundReceivingService`: inbound `expectedAt` is a `LocalDateTime`; persisted as `expected_at`.
 - `WmsOutboundShipmentController` / `WmsOutboundShipmentService`: outbound `scheduledAt` is a `LocalDateTime`; persisted as `scheduled_at`.
+- `WmsPutawayManagementController` / `WmsPutawayManagementService`: putaway `plannedAt` is a `LocalDateTime`; persisted as `planned_at`.
 - `WmsInterWarehouseTransferController` / `WmsInterWarehouseTransferService`: transfer `scheduledAt` is a `LocalDateTime`; persisted as `scheduled_at`.
+- `PlatformControlPlaneController`: operator role `expiresAtUtc` is a `LocalDateTime`; service compares it with `UTC_TIMESTAMP(6)` and persists to `platform_operator_roles.expires_at`.
 - `UserEntity` and `TenantEntity`: audit and identity timestamps include `LocalDateTime` mappings.
 - `WmsOperationalReportingService`: report generation timestamp is selected with `UTC_TIMESTAMP(6)` and exposed as `generatedAtUtc`.
 
@@ -128,7 +130,7 @@ Do not treat an unqualified `LocalDateTime` as a globally comparable instant. AP
 | Canonical timezone validation | Implemented: shared `WmsTenantLocalePolicy` used by bootstrap, provisioning, and profile updates |
 | Canonical currency validation | Implemented: shared `WmsTenantLocalePolicy` validates supported ISO-4217 codes across all three entry points |
 | Bootstrap rejection-before-write | Covered by MySQL integration tests for fixed-offset timezone and unknown currency |
-| Scheduled inbound/outbound/transfer API types | Verified: LocalDateTime |
+| Scheduled inbound/outbound/putaway/transfer API types | Verified: LocalDateTime |
 | Business-local schedule contract | Unresolved in API reference |
 | Database timestamp storage | DATETIME(6) in reviewed V1 schema |
 | UTC Hibernate setting | Present |

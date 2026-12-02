@@ -1,7 +1,7 @@
 # ZiroLogistics WMS v1 API Reference
 
-**API prefix:** `/api/wms/v1`  
-**Checkpoint:** Backend documentation refresh dated 2026-11-27.  
+**API prefix:** `/api/wms/v1`
+**Checkpoint:** Backend documentation refresh dated 2026-11-27.
 **Status:** Compatibility-oriented reference. Endpoint families are inventoried, but this document does not claim that every workflow is fully implemented, end-to-end verified, or production-ready.
 
 ## Runtime and API boundary
@@ -69,23 +69,26 @@ Preserve existing keys, shapes, and success status codes. Do not assume all crea
 
 ## Error handling
 
-The WMS error contract provides machine-readable codes and generic messages. The current convention includes:
-- 400 for invalid request/validation input
-- 401 for unauthenticated requests
-- 403 for authorization denial
-- 404 for confirmed missing tenant-scoped resources
-- 409 for workflow, version, or integrity conflicts
-- 500 for unexpected server failures with redacted public messages
+For exceptions handled by `WmsAuthenticationExceptionHandler`, the WMS tenant API error body is `{code,message}` (no correlationId). The resource-server filter chain separately uses Spring's `BearerTokenAuthenticationEntryPoint`; current HTTP boundary tests assert filter-chain 401 status but do not establish a JSON body for that path. Advice mappings include:
+- 400 `INVALID_REQUEST` for malformed/invalid input and `INVALID_ACTION_TOKEN` for rejected identity action tokens
+- 401 `AUTHENTICATION_FAILED` for credential/JWT exceptions that reach the MVC advice; filter-chain 401 body is not established by this contract
+- 403 `ACCESS_DENIED` for authorization denial
+- 404 `RESOURCE_NOT_FOUND` for confirmed missing tenant-scoped resources
+- 409 `REQUEST_CONFLICT` for workflow, version, or integrity conflicts
+- 415 `UNSUPPORTED_MEDIA_TYPE` for unsupported request content types
+- 500 `INTERNAL_ERROR` for unexpected server failures with redacted public messages
+
+The platform control-plane API under `/api/platform/v1` has a separate advice and error body `{code,message,correlationId}`; do not assume it shares the WMS tenant error envelope.
 
 Implement UI behavior from the actual endpoint contract and error code, not solely from status codes. Never display internal exception messages as user-facing text.
 
 ## Pagination and list bounds
 
-Collection bounds and pagination vary by endpoint. Inventory balance and ledger endpoints use page/size bounds; warehouse and nested location collections now have opt-in pagination (maximum size 100); item master listing also has opt-in pagination (maximum size 100); selected transfer and role collections have their own bounded pagination. Other workflow list reads use endpoint-specific fixed limits where present. Do not assume every list shares the same query or response shape. Confirm the endpoint-specific contract before building infinite scroll, pagination controls, or filters.
+Collection bounds and pagination vary by endpoint. Inventory balances/ledger use page objects (default page 0, size 50; maximum size 200). Warehouse, nested location and item listing have opt-in page objects (maximum size 100); when both page and size are omitted, legacy capped arrays remain in effect (warehouse 200, locations 500, items 500). Role and stock-transfer lists accept page/size (default 0/200; maximum 200) but return bare arrays without totals. Platform operator/tenant reads are separate control-plane page objects (default 0/25; maximum 100). Many workflow lists remain fixed-cap arrays (commonly 200), while selected master-data lists are capped at 500. Fixed limits do not provide continuation metadata. Do not assume every list shares the same query or response shape or that a capped array is complete.
 
 ## Scheduling and time-zone limitation
 
-Inbound expected-at, outbound scheduled-at, and transfer scheduled-at fields currently use `LocalDateTime` in the inspected contracts. This type carries no offset or timezone. The tenant-local interpretation, DST gap/overlap policy, and conversion/storage semantics are not yet finalized.
+Inbound `expectedAt`, outbound `scheduledAt`, putaway `plannedAt`, and inter-warehouse transfer `scheduledAt` fields currently use `LocalDateTime` in the inspected request contracts. This type carries no offset or timezone. The tenant-local interpretation, DST gap/overlap policy, and conversion/storage semantics are not yet finalized. The fields are persisted into timezone-free MySQL `DATETIME(6)` columns without attaching an offset.
 
 **Frontend must not silently treat these values as UTC instants.** Scheduling UI integration is blocked on an explicit backend contract decision or a clearly agreed temporary interpretation recorded with the implementation.
 
