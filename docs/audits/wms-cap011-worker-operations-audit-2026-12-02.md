@@ -134,6 +134,18 @@ The deployment review narrows the operational findings:
 
 Update the initial gap register with these more specific repository-backed facts. External monitoring, secret manager, production orchestration, NTP and SMTP provider controls remain explicitly unverified rather than declared absent globally.
 
+## 6C. Outbox retention and retry scheduling — follow-up (2026-12-02)
+
+The V4 outbox schema has a claim index on `(status, available_at, id)` and a recipient/type/created index. The inspected production adapter implements enqueue, claim, mark-sent, retry and stale-lease recovery only. No purge/archive/retention API, scheduled cleanup task, provider delivery-status field, or administrative dead-letter inspection/replay path was found.
+
+Operational consequences:
+- `SENT` and `DEAD_LETTER` rows accumulate unless an external retention process exists. No retention duration or archive policy is specified in the migration or worker configuration.
+- The schema retains encrypted payload ciphertext, recipient email, purpose, timestamps and opaque error code. Encryption protects payload contents, but recipient metadata remains personal data and still needs retention/access policy.
+- Retry delay is deterministic exponential backoff capped at the configured maximum; no jitter is applied. Multiple messages failing during the same SMTP outage can therefore become eligible together and create a retry burst when the provider recovers.
+- There is no provider message identifier or delivery/bounce status in the schema; `SENT` means the SMTP send call returned and the database state was updated, not that the recipient mailbox accepted or displayed the message.
+
+Add retention, privacy review and jittered retry as explicit design decisions; do not add destructive cleanup or bulk replay behavior in this audit PR.
+
 ## 7. CAP-011 initial gap register
 
 | ID | Finding | Priority | Evidence / next verification |
