@@ -252,7 +252,7 @@ Prefix: `/api/wms/v1/tenants/current/putaway-tasks`. Seven mappings:
 | `POST /{taskPublicId}/start` | `WMS_PUTAWAY_START` | Starts task |
 | `POST /{taskPublicId}/lines/{linePublicId}/confirm` | `WMS_PUTAWAY_CONFIRM` | UUID requestId and confirmed quantity > 0 (4 decimal places); optional serial IDs (max 100) and notes |
 
-Confirm delegates to inventory posting with movement `TRANSFER` and workflow permission `WMS_PUTAWAY_CONFIRM`. The existing MySQL test `WmsPutawayManagementMySqlIntegrationTest.tenantCannotReadForeignPutawayTaskOrItsNestedLines` proves foreign task/nested-line read denial; it is not evidence for confirmation atomicity, source/destination constraints or capacity/race behavior.
+Confirm delegates to inventory posting with movement `TRANSFER` and workflow permission `WMS_PUTAWAY_CONFIRM`. `WmsPickingPutawayHttpBoundaryTest` rejects anonymous putaway list/create requests before invoking the mocked service. The existing MySQL test `WmsPutawayManagementMySqlIntegrationTest.tenantCannotReadForeignPutawayTaskOrItsNestedLines` proves foreign task/nested-line read denial; confirmation atomicity, source/destination constraints and capacity/race behavior remain outside that test's evidence.
 
 #### Picking — `WmsPickingManagementController`
 
@@ -267,7 +267,7 @@ Prefix: `/api/wms/v1/tenants/current/picking-tasks`. Six mappings:
 | `POST /{taskPublicId}/start` | `WMS_PICKING_START` | Starts task |
 | `POST /{taskPublicId}/lines/{lineNumber}/confirm` | `WMS_PICKING_CONFIRM` | Line number >= 1; UUID requestId; quantity > 0 (4 decimal places); staging location required; optional up to 100 serial IDs and notes |
 
-Picking confirmation posts a paired `TRANSFER` movement from source bucket to staging using the workflow permission `WMS_PICKING_CONFIRM`. Existing outbound MySQL integration evidence includes tenant isolation for picking task detail and reservation-preserving rejection of selected foreign shipment/customer/item references; direct picking HTTP and full confirmation/replay tests were not located in the route test inventory.
+Picking confirmation posts a paired `TRANSFER` movement from source bucket to staging using the workflow permission `WMS_PICKING_CONFIRM`. `WmsPickingPutawayHttpBoundaryTest` rejects anonymous picking list/create requests before invoking the mocked service. Existing outbound MySQL integration evidence includes tenant isolation for picking task detail and reservation-preserving rejection of selected foreign shipment/customer/item references; authenticated picking HTTP and full confirmation/replay response tests remain open.
 
 #### Shipping — `WmsShippingManagementController`
 
@@ -279,7 +279,7 @@ Prefix: `/api/wms/v1/tenants/current/shipping`. Three mappings:
 | `GET /{shipmentPublicId}` | `WMS_SHIPPING_READ` | Detail |
 | `POST /{shipmentPublicId}/ship` | `WMS_SHIPPING_SHIP` | UUID requestId; optional carrier partner ID (max 36), tracking number (max 120), notes (max 1000) |
 
-Shipping delegates to inventory posting with movement `ISSUE` and `WMS_SHIPPING_SHIP`. The HTTP request ID is the posting command identity; source review must not be interpreted as proving replay-safe idempotency. No dedicated shipping controller HTTP test was found in the route test inventory reviewed for this audit.
+Shipping delegates to inventory posting with movement `ISSUE` and `WMS_SHIPPING_SHIP`. The HTTP request ID is the posting command identity; source review must not be interpreted as proving replay-safe idempotency. `WmsAdjustmentShippingHttpBoundaryTest` rejects anonymous shipping list/ship requests before invoking the mocked service; authenticated ship payload, duplicate request behavior and response mapping remain unverified.
 
 #### Inter-warehouse transfer — `WmsInterWarehouseTransferController`
 
@@ -436,7 +436,7 @@ Prefix: `/api/wms/v1/tenants/current`. Nine mappings:
 | `POST /memberships/{membershipPublicId}/roles/{rolePublicId}` | `WMS_MEMBERSHIP_ROLE_MANAGE` | Assign role; no body |
 | `DELETE /memberships/{membershipPublicId}/roles/{rolePublicId}` | `WMS_MEMBERSHIP_ROLE_MANAGE` | Remove role; no body |
 
-Service methods independently resolve the persisted tenant membership and required permission. Role update, deactivation and permission replacement use optimistic versions. The service checks protected owner-role/assignment constraints; route permission alone is not the full RBAC invariant. `WmsRoleManagementControllerHttpTest` covers anonymous rejection, default/explicit pagination, page-bound rejection, role-create validation and a generic forbidden response without leaking details. This is a mocked HTTP boundary; persisted RBAC behavior remains service/MySQL evidence.
+Service methods independently resolve the persisted tenant membership and required permission. Role update, deactivation and permission replacement use optimistic versions. The service checks protected owner-role/assignment constraints; route permission alone is not the full RBAC invariant. `WmsRoleManagementHttpAuthBoundaryTest` rejects anonymous requests on all nine role routes before service invocation. `WmsRoleManagementControllerHttpTest` covers default/explicit pagination, page-bound rejection, role-create validation and a generic forbidden response without leaking details. These are mocked HTTP boundaries; persisted RBAC behavior remains service/MySQL evidence.
 
 #### Tenant invitation and acceptance — `WmsInvitationController`
 
@@ -452,7 +452,7 @@ Invitation issuance locks the tenant and serializes resend operations for the sa
 
 #### Password change — `WmsPasswordChangeController`
 
-Route: `POST /api/wms/v1/auth/password-changes`. Requires authenticated WMS principal; request requires currentPassword and newPassword (each max 128); response is 204. Password change invalidates previously issued access tokens through credential-version change and revokes outstanding password-reset tokens. Existing MySQL evidence includes `WmsPasswordManagementMySqlIntegrationTest.passwordChangeInvalidatesPreviouslyIssuedAccessTokenWithoutWaitingForExpiry` and `passwordChangeRevokesOutstandingResetTokens`. No dedicated password-change controller HTTP test was located in the inspected route inventory; the service persistence behavior is stronger than a controller-only mock but does not establish every HTTP error mapping.
+Route: `POST /api/wms/v1/auth/password-changes`. Requires authenticated WMS principal; request requires currentPassword and newPassword (each max 128); response is 204. Password change invalidates previously issued access tokens through credential-version change and revokes outstanding password-reset tokens. Existing MySQL evidence includes `WmsPasswordManagementMySqlIntegrationTest.passwordChangeInvalidatesPreviouslyIssuedAccessTokenWithoutWaitingForExpiry` and `passwordChangeRevokesOutstandingResetTokens`. `WmsPasswordChangeControllerHttpTest` verifies the route remains registered when anonymous auth endpoints are disabled and rejects an unauthenticated request with 401. It does not exercise an authenticated password-change payload, service forwarding, validation or the 204 success response.
 
 #### Tenant profile — `WmsTenantProfileController`
 
