@@ -730,6 +730,48 @@ Source-level `expectedVersion` requirements are present on selected tenant/maste
 
 The WMS advice maps `IllegalStateException` to 409, which is the source-level mapping used by several stale-version checks. That mapping alone does not prove a given stale request reaches the advice with no partial mutation or audit side effect. The next implementation-grade test slice should assert: stale request returns the documented 409 envelope; persisted business row/version is unchanged; no audit row or downstream inventory side effect is written; and a concurrent MySQL race yields at most one successful update.
 
+### 2.13 Identity and tenant-profile HTTP contract — focused recheck (2026-12-02)
+
+This pass re-opened the production controllers and their MockMvc tests rather than relying only on the earlier route summary.
+
+#### Public authentication endpoints — six source mappings
+
+Controller prefix: `/api/wms/v1/auth`. Registration requires the `wms` profile, servlet web application and `WmsPublicAuthEndpointsEnabledCondition` (WMS JWT enabled plus public auth endpoint switch enabled). Request DTOs use Jakarta validation before service invocation.
+
+| Method + path | Request validation | Success contract | HTTP evidence in `WmsAuthenticationControllerHttpTest` |
+|---|---|---|---|
+| `POST /credentials` | `email`: nonblank, email format, max 254; `password`: nonblank, max 128 | 200; `{tenantSelectionToken,memberships[]}` | Verified: response fields and socket peer / forwarded header passed to throttle-aware authentication service |
+| `POST /tenant-selection` | token nonblank max 8192; membership public ID nonblank max 36 | 200; `{accessToken,tokenType:"Bearer"}` | Verified: valid token exchange; separate test verifies invalid JWT maps to 401 `AUTHENTICATION_FAILED` with generic message |
+| `POST /password-reset-requests` | email nonblank, valid email, max 254 | 200; `{accepted:boolean}` | Verified: generic accepted response |
+| `POST /password-resets` | action token nonblank max 512; new password nonblank max 128 | 204; empty body | No direct completion-route assertion found in this HTTP test |
+| `POST /email-verification-requests` | email nonblank, valid email, max 254 | 200; `{accepted:boolean}` | No direct route assertion found in this HTTP test |
+| `POST /email-verifications` | action token nonblank max 512 | 204; empty body | No direct completion-route assertion found in this HTTP test |
+
+The test class therefore exercises four behavioral cases across three routes (credentials, tenant selection including invalid token, and password-reset request), not all six endpoints. The email verification request and both completion flows still need direct HTTP assertions for validation, success status/body, invalid/expired/consumed token handling, and absence of unintended state changes. The tenant-selection controller additionally validates `token_use=tenant_selection`, nonblank subject and credential-version claim before issuing the access token; membership binding and token-purpose separation remain security-critical service/decoder contract details.
+
+#### Authenticated password change — one source mapping
+
+`POST /api/wms/v1/auth/password-changes` accepts `currentPassword` and `newPassword`, both nonblank and max 128 characters. It extracts `WmsAuthenticatedPrincipal.userPublicId`, delegates to `WmsPasswordManagementService.changePassword`, and explicitly returns 204 with no body. It is gated by `WmsHttpApiEnabledCondition`, not the public-auth switch.
+
+`WmsPasswordChangeControllerHttpTest` proves the mapping remains registered when `wms.security.http.auth-endpoints-enabled=false`, and proves an anonymous request receives 401. It does not currently assert an authenticated successful change, validation failures, incorrect current password, password policy rejection, credential-version increment/token invalidation, or persistence rollback. The 204 status is source-confirmed, but successful HTTP execution is not yet test-confirmed.
+
+#### Current tenant profile — two source mappings
+
+Prefix: `/api/wms/v1/tenants/current/profile`; gated by the WMS JWT HTTP API condition. The controller obtains the tenant identity exclusively from the authenticated `WmsAuthenticatedPrincipal`; it does not accept a tenant selector in the path or request DTO.
+
+| Method + path | Request / response | Success status | HTTP test evidence |
+|---|---|---:|---|
+| `GET /` | No request body; response fields: publicId, tenantCode, legalName, displayName, status, timezone, defaultCurrency, version | 200 | Verified authenticated current-tenant read; anonymous 401; tests verify tenant selectors in headers/query are ignored and internal IDs/secrets are not exposed |
+| `PUT /` | legalName nonblank max 200; displayName nonblank max 150; timezone nonblank max 60; defaultCurrency nonblank exactly 3 chars; expectedVersion required and >= 0; returns same profile response shape | 200 | Verified request DTO forwarding including expectedVersion, selected fields and tenant-selector injection ignored; invalid currency returns 400 `INVALID_REQUEST` without service interaction; anonymous mutation returns 401 |
+
+The HTTP test does not prove stale expectedVersion returns 409, nor that the persisted tenant row/version and audit state remain unchanged on stale or concurrent updates. The test's successful update path mocks the application service, so it establishes transport mapping and DTO forwarding, not MySQL persistence or transaction behavior. Add a real-service MySQL stale-version test and a route-level assertion for the 409 envelope before treating optimistic concurrency as fully verified.
+
+#### Consolidated evidence boundary
+
+- Authentication and profile HTTP tests are `@WebMvcTest` slices with mocked application services. They prove controller binding, response serialization, selected security behavior and service forwarding; they do not prove the underlying database transaction.
+- No change to the runtime API is proposed by this audit. The immediate implementation-grade test candidates are the three uncovered public-auth routes, authenticated password-change success/failure, and tenant-profile stale-version HTTP + MySQL behavior.
+- Keep the public anonymous authentication/action-token endpoints distinct from the authenticated password-change endpoint. Disabling public auth endpoints must not silently remove password change from an otherwise enabled JWT-protected API.
+
 ## 3. Initial gap register
 
 | ID | Finding | Classification | Priority | Status | Next evidence |
