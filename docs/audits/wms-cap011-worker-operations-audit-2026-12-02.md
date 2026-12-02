@@ -181,4 +181,3 @@ Add retention, privacy review and jittered retry as explicit design decisions; d
 - Do not claim exactly-once email delivery.
 - Do not add a dead-letter replay endpoint or broad operator permission as an audit-only change.
 - Runtime instrumentation, worker topology, and any new operational permissions should be handled in separately scoped implementation PRs with explicit tests and security review.
-
