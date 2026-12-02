@@ -515,6 +515,36 @@ Packing package-line insertion catches duplicate request UUID and rejects reuse;
 
 The controller exposes a map/list response shape with Spring's default 200 for successful non-void commands. The public contract still needs route-level tests for status/error mapping, request ID reuse, package dimensions/UOM validation and nested parent-child authorization.
 
+#### 2.8 Temporal field classification — API DTOs and persistence (2026-12-02)
+
+A fresh source search found four WMS business-scheduling fields and one platform expiry field represented as `LocalDateTime` at the HTTP boundary. The existing API reference mentions inbound expected-at, outbound scheduled-at and transfer scheduled-at, but omits putaway planned-at and the platform role-expiry field.
+
+| API field | Route / DTO | Java type | Persistence / current source behavior | Contract gap |
+|---|---|---|---|---|
+| `expectedAt` | `POST /inbound-receipts`, `CreateReceiptRequest` | `LocalDateTime` | Bound directly into `inbound_receipts.expected_at DATETIME(6)` | No offset/timezone; tenant-local interpretation and DST policy unspecified |
+| `scheduledAt` | `POST /outbound-shipments`, `CreateShipmentRequest` | `LocalDateTime` | Bound directly into `outbound_shipments.scheduled_at DATETIME(6)` | No offset/timezone; tenant-local interpretation and DST policy unspecified |
+| `plannedAt` | `POST /putaway-tasks`, `CreateTaskRequest` | `LocalDateTime` | Bound directly into `putaway_tasks.planned_at DATETIME(6)` | Same ambiguity; not currently listed in the public API scheduling limitation |
+| `scheduledAt` | `POST /stock-transfers`, `CreateTransferRequest` | `LocalDateTime` | Bound directly into `stock_transfers.scheduled_at DATETIME(6)` | No offset/timezone; tenant-local interpretation and DST policy unspecified |
+| `expiresAtUtc` | `POST /api/platform/v1/operators/{operatorPublicId}/roles`, `RoleAssignmentRequest` | `LocalDateTime` | Compared with MySQL `UTC_TIMESTAMP(6)` and bound into `platform_operator_roles.expires_at DATETIME(6)` | Name and comparison imply UTC wall-clock, but JSON value carries no offset and no explicit serializer/parser policy is declared |
+
+The four WMS schedule values are passed directly from request DTO to JDBC insert into timezone-free `DATETIME(6)` columns. The application config and pooled MySQL session UTC setting are important for SQL-generated timestamps, but they do not attach a timezone to these client-supplied wall-clock values. Do not claim that the DB session setting converts or resolves these schedule values.
+
+The platform `expiresAtUtc` field differs from the tenant-local business schedules: the service compares it against `UTC_TIMESTAMP(6)` and stores the value in a UTC-named field. This is evidence of an intended UTC wall-clock convention, but not a full instant contract because the HTTP type remains `LocalDateTime`. The contract should either explicitly document an exact UTC wall-clock wire format and reject offset-bearing inputs, or move to an offset/instant type only through a versioned compatibility decision. No runtime change is proposed in this audit.
+
+#### Date-only and tenant business-date fields
+
+- Inventory lot `manufactureDate`, `receivedDate`, and `expiryDate` use `LocalDate`. These are calendar dates, not instants; validation rejects expiry before manufacture. API documentation should preserve date-only serialization (ISO `YYYY-MM-DD`) without UTC conversion.
+- Replenishment task numbering/business date now resolves the tenant's persisted IANA timezone through `WmsTenantBusinessDate.today(timezone, clock)`. `WmsTenantBusinessDateTest.resolvesSameInstantToDifferentTenantLocalBusinessDates` proves that one instant can map to different tenant-local dates (Asia/Jakarta versus Pacific/Auckland). This is a tenant-local date, not an event timestamp.
+- Current source calls the shared tenant business-date resolver from both replenishment planning and task services. The older JVM-default `LocalDate.now()` risk is not confirmed in these current paths.
+
+#### Temporal contract conclusions
+
+1. Keep the existing v1 scheduled fields unchanged until an explicit compatibility decision is approved; do not reinterpret them as UTC instants in clients.
+2. Extend the documented scheduling limitation to include putaway `plannedAt`.
+3. Specify a tenant-local zone-resolution rule for expected/scheduled/planned values, including DST gap rejection, overlap disambiguation, and behavior when tenant timezone changes.
+4. Specify the platform `expiresAtUtc` wire format separately from tenant-local schedules; a UTC suffix alone is not an offset-bearing instant.
+5. Keep date-only lot fields separate from both instant and local date-time categories.
+
 ## 3. Initial gap register
 
 | ID | Finding | Classification | Priority | Next evidence |
@@ -562,33 +592,3 @@ For each current controller mapping, record:
 6. Reconcile findings with CAP-001–009 gap registers and continue CAP-011/CAP-012 discovery without treating audit evidence as implementation closure.
 
 **CAP-010 remains IN PROGRESS.** This pass adds source-traced documentation only; no runtime behavior, schema, route, permission, or timestamp semantics were changed.
-
-### 2.8 Temporal field classification — API DTOs and persistence (2026-12-02)
-
-A fresh source search found four WMS business-scheduling fields and one platform expiry field represented as `LocalDateTime` at the HTTP boundary. The existing API reference mentions inbound expected-at, outbound scheduled-at and transfer scheduled-at, but omits putaway planned-at and the platform role-expiry field.
-
-| API field | Route / DTO | Java type | Persistence / current source behavior | Contract gap |
-|---|---|---|---|---|
-| `expectedAt` | `POST /inbound-receipts`, `CreateReceiptRequest` | `LocalDateTime` | Bound directly into `inbound_receipts.expected_at DATETIME(6)` | No offset/timezone; tenant-local interpretation and DST policy unspecified |
-| `scheduledAt` | `POST /outbound-shipments`, `CreateShipmentRequest` | `LocalDateTime` | Bound directly into `outbound_shipments.scheduled_at DATETIME(6)` | No offset/timezone; tenant-local interpretation and DST policy unspecified |
-| `plannedAt` | `POST /putaway-tasks`, `CreateTaskRequest` | `LocalDateTime` | Bound directly into `putaway_tasks.planned_at DATETIME(6)` | Same ambiguity; not currently listed in the public API scheduling limitation |
-| `scheduledAt` | `POST /stock-transfers`, `CreateTransferRequest` | `LocalDateTime` | Bound directly into `stock_transfers.scheduled_at DATETIME(6)` | No offset/timezone; tenant-local interpretation and DST policy unspecified |
-| `expiresAtUtc` | `POST /api/platform/v1/operators/{operatorPublicId}/roles`, `RoleAssignmentRequest` | `LocalDateTime` | Compared with MySQL `UTC_TIMESTAMP(6)` and bound into `platform_operator_roles.expires_at DATETIME(6)` | Name and comparison imply UTC wall-clock, but JSON value carries no offset and no explicit serializer/parser policy is declared |
-
-The four WMS schedule values are passed directly from request DTO to JDBC insert into timezone-free `DATETIME(6)` columns. The application config and pooled MySQL session UTC setting are important for SQL-generated timestamps, but they do not attach a timezone to these client-supplied wall-clock values. Do not claim that the DB session setting converts or resolves these schedule values.
-
-The platform `expiresAtUtc` field differs from the tenant-local business schedules: the service compares it against `UTC_TIMESTAMP(6)` and stores the value in a UTC-named field. This is evidence of an intended UTC wall-clock convention, but not a full instant contract because the HTTP type remains `LocalDateTime`. The contract should either explicitly document an exact UTC wall-clock wire format and reject offset-bearing inputs, or move to an offset/instant type only through a versioned compatibility decision. No runtime change is proposed in this audit.
-
-### Date-only and tenant business-date fields
-
-- Inventory lot `manufactureDate`, `receivedDate`, and `expiryDate` use `LocalDate`. These are calendar dates, not instants; validation rejects expiry before manufacture. API documentation should preserve date-only serialization (ISO `YYYY-MM-DD`) without UTC conversion.
-- Replenishment task numbering/business date now resolves the tenant's persisted IANA timezone through `WmsTenantBusinessDate.today(timezone, clock)`. `WmsTenantBusinessDateTest.resolvesSameInstantToDifferentTenantLocalBusinessDates` proves that one instant can map to different tenant-local dates (Asia/Jakarta versus Pacific/Auckland). This is a tenant-local date, not an event timestamp.
-- Current source calls the shared tenant business-date resolver from both replenishment planning and task services. The older JVM-default `LocalDate.now()` risk is not confirmed in these current paths.
-
-### Temporal contract conclusions
-
-1. Keep the existing v1 scheduled fields unchanged until an explicit compatibility decision is approved; do not reinterpret them as UTC instants in clients.
-2. Extend the documented scheduling limitation to include putaway `plannedAt`.
-3. Specify a tenant-local zone-resolution rule for expected/scheduled/planned values, including DST gap rejection, overlap disambiguation, and behavior when tenant timezone changes.
-4. Specify the platform `expiresAtUtc` wire format separately from tenant-local schedules; a UTC suffix alone is not an offset-bearing instant.
-5. Keep date-only lot fields separate from both instant and local date-time categories.
