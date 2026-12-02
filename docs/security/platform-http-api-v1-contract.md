@@ -98,6 +98,8 @@ Use a stable JSON error envelope:
 - `correlationId`: request correlation identifier;
 - `fieldErrors`: optional bounded validation errors.
 
+Current implementation snapshot (source review 2026-12-02): `PlatformControlPlaneExceptionHandler.ApiError` currently serializes `code`, `message`, and `correlationId`. It does **not** serialize `fieldErrors`; the optional fieldErrors item above remains a target-contract proposal, not an implemented response field. The advice currently maps 400, 403, 404, 405, 409, 415, and 500. It does not itself map 401 or 429; those outcomes must be verified at the platform security-filter / abuse-control boundary before claiming the full recommended matrix is implemented.
+
 Recommended HTTP mapping:
 - 400 malformed UUID, invalid enum, invalid field or invalid confirmation;
 - 401 missing/invalid platform authentication;
