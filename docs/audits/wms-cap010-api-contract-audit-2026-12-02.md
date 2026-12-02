@@ -427,7 +427,7 @@ Rule scope is tenant-local active warehouse, stock item and distinct source/dest
 
 ### Replenishment task and confirmation — `WmsReplenishmentTaskController`
 
-Seven task routes plus confirmation reversal:
+Eight task routes plus one confirmation-reversal route:
 
 | Method + path | Permission | Request / contract |
 |---|---|---|
@@ -440,7 +440,7 @@ Seven task routes plus confirmation reversal:
 | `POST /replenishment-tasks/{taskPublicId}/confirm` | `WMS_REPLENISHMENT_TASK_CONFIRM` | UUID requestId, lineNumber, quantity > 0 (4 decimals), optional serial IDs and notes |
 | `POST /replenishment-confirmations/{confirmationPublicId}/reverse` | `WMS_REPLENISHMENT_CONFIRMATION_REVERSE` | UUID requestId and optional notes |
 
-Additional task route: `POST /replenishment-tasks/{taskPublicId}/cancel` requires `WMS_REPLENISHMENT_TASK_CANCEL`, version and a non-empty reason (max 1000). The controller therefore exposes eight task/confirmation routes in total, not seven.
+Additional task route: `POST /replenishment-tasks/{taskPublicId}/cancel` requires `WMS_REPLENISHMENT_TASK_CANCEL`, version and a non-empty reason (max 1000). The controller exposes eight task routes plus the separate confirmation-reversal route.
 
 Confirmation moves inventory using `TRANSFER`; serial-tracked confirmations split the request into deterministic per-serial posting request IDs. Confirmation rejects quantities above the remaining planned amount and validates serial identity count against whole-unit quantity. Reversal is explicitly separated by `WMS_REPLENISHMENT_CONFIRMATION_REVERSE`, requires an independent actor from the original confirmation, and rejects an already reversed confirmation. These rules are sensitive to the persisted confirmation and inventory ledger state.
 
