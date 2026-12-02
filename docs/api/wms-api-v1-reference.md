@@ -69,13 +69,16 @@ Preserve existing keys, shapes, and success status codes. Do not assume all crea
 
 ## Error handling
 
-The WMS error contract provides machine-readable codes and generic messages. The current convention includes:
-- 400 for invalid request/validation input
-- 401 for unauthenticated requests
-- 403 for authorization denial
-- 404 for confirmed missing tenant-scoped resources
-- 409 for workflow, version, or integrity conflicts
-- 500 for unexpected server failures with redacted public messages
+The WMS tenant API error body is `{code,message}` (no correlationId). Current advice mappings include:
+- 400 `INVALID_REQUEST` for malformed/invalid input and `INVALID_ACTION_TOKEN` for rejected identity action tokens
+- 401 `AUTHENTICATION_FAILED` for unauthenticated/invalid credentials or tokens
+- 403 `ACCESS_DENIED` for authorization denial
+- 404 `RESOURCE_NOT_FOUND` for confirmed missing tenant-scoped resources
+- 409 `REQUEST_CONFLICT` for workflow, version, or integrity conflicts
+- 415 `UNSUPPORTED_MEDIA_TYPE` for unsupported request content types
+- 500 `INTERNAL_ERROR` for unexpected server failures with redacted public messages
+
+The platform control-plane API under `/api/platform/v1` has a separate advice and error body `{code,message,correlationId}`; do not assume it shares the WMS tenant error envelope.
 
 Implement UI behavior from the actual endpoint contract and error code, not solely from status codes. Never display internal exception messages as user-facing text.
 
