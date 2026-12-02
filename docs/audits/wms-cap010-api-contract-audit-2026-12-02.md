@@ -266,3 +266,91 @@ The service distinguishes RECORD, REVIEW and APPROVE permissions. Its internal r
 - Direct `POST /inventory/postings` uses `WMS_INVENTORY_POST`; transfer-dispatch/receipt and adjustment movements are blocked from that generic route and must use their dedicated workflow entry points.
 
 This establishes a meaningful separation between a generic inventory posting capability and workflow-specific posting authority. It is source-level evidence; remaining MySQL/HTTP verification must still establish that every route rejects missing/foreign references without partial ledger, balance, serial, reservation, or audit side effects.
+
+
+## 2.3 Source-to-route trace — outbound, putaway, picking, shipping and transfer (2026-12-02)
+
+### Outbound shipment — `WmsOutboundShipmentController`
+
+Prefix: `/api/wms/v1/tenants/current/outbound-shipments`. Six mappings:
+
+| Method + path | Permission | Request / contract |
+|---|---|---|
+| `GET /` | `WMS_OUTBOUND_SHIPMENT_READ` | Tenant-scoped list |
+| `GET /{shipmentPublicId}` | `WMS_OUTBOUND_SHIPMENT_READ` | Detail |
+| `POST /` | `WMS_OUTBOUND_SHIPMENT_CREATE` | Warehouse/customer IDs required; optional customer address; document number required; optional external reference, shipment type, notes |
+| `POST /{shipmentPublicId}/lines` | `WMS_OUTBOUND_SHIPMENT_UPDATE` | Item public ID and requested quantity > 0 (4 decimal places) |
+| `POST /{shipmentPublicId}/lines/{linePublicId}/allocations` | `WMS_OUTBOUND_SHIPMENT_ALLOCATE` | 1–100 allocation rows; each requires location and quantity > 0; optional lot and up to 100 serial IDs |
+| `POST /{shipmentPublicId}/release` | `WMS_OUTBOUND_SHIPMENT_RELEASE` | State transition; no request body |
+
+Shipment creation, line addition, allocation and release are separate commands. Allocation and release are not direct inventory posting routes; picking confirmation moves stock to staging using `TRANSFER`, while shipping is the inventory issue boundary. Existing MySQL evidence proves selected cross-tenant shipment/picking/packing reads and foreign warehouse/customer/item rejection without changing state/reservations, plus foreign nested shipment-line and mixed-tenant serial allocation rejection. It does not prove every route transition or every nested identifier combination.
+
+### Putaway — `WmsPutawayManagementController`
+
+Prefix: `/api/wms/v1/tenants/current/putaway-tasks`. Seven mappings:
+
+| Method + path | Permission | Request / contract |
+|---|---|---|
+| `GET /` | `WMS_PUTAWAY_READ` | List |
+| `GET /{taskPublicId}` | `WMS_PUTAWAY_READ` | Detail |
+| `POST /` | `WMS_PUTAWAY_CREATE` | Receipt public ID, task number, 1–200 task lines; each line requires receipt-line and destination-location IDs, planned quantity > 0 (4 decimal places), optional lot, up to 100 serial IDs and notes |
+| `POST /{taskPublicId}/ready` | `WMS_PUTAWAY_CREATE` | Marks task ready |
+| `POST /{taskPublicId}/assign` | `WMS_PUTAWAY_ASSIGN` | Membership public ID required |
+| `POST /{taskPublicId}/start` | `WMS_PUTAWAY_START` | Starts task |
+| `POST /{taskPublicId}/lines/{linePublicId}/confirm` | `WMS_PUTAWAY_CONFIRM` | UUID requestId and confirmed quantity > 0 (4 decimal places); optional serial IDs (max 100) and notes |
+
+Confirm delegates to inventory posting with movement `TRANSFER` and workflow permission `WMS_PUTAWAY_CONFIRM`. The existing MySQL test `WmsPutawayManagementMySqlIntegrationTest.tenantCannotReadForeignPutawayTaskOrItsNestedLines` proves foreign task/nested-line read denial; it is not evidence for confirmation atomicity, source/destination constraints or capacity/race behavior.
+
+### Picking — `WmsPickingManagementController`
+
+Prefix: `/api/wms/v1/tenants/current/picking-tasks`. Six mappings:
+
+| Method + path | Permission | Request / contract |
+|---|---|---|
+| `GET /` | `WMS_PICKING_READ` | List |
+| `GET /{taskPublicId}` | `WMS_PICKING_READ` | Detail |
+| `POST /` | `WMS_PICKING_CREATE` | Shipment public ID and task number required; optional priority and notes |
+| `POST /{taskPublicId}/assign` | `WMS_PICKING_ASSIGN` | Membership public ID required |
+| `POST /{taskPublicId}/start` | `WMS_PICKING_START` | Starts task |
+| `POST /{taskPublicId}/lines/{lineNumber}/confirm` | `WMS_PICKING_CONFIRM` | Line number >= 1; UUID requestId; quantity > 0 (4 decimal places); staging location required; optional up to 100 serial IDs and notes |
+
+Picking confirmation posts a paired `TRANSFER` movement from source bucket to staging using the workflow permission `WMS_PICKING_CONFIRM`. Existing outbound MySQL integration evidence includes tenant isolation for picking task detail and reservation-preserving rejection of selected foreign shipment/customer/item references; direct picking HTTP and full confirmation/replay tests were not located in the route test inventory.
+
+### Shipping — `WmsShippingManagementController`
+
+Prefix: `/api/wms/v1/tenants/current/shipping`. Three mappings:
+
+| Method + path | Permission | Request / contract |
+|---|---|---|
+| `GET /` | `WMS_SHIPPING_READ` | List |
+| `GET /{shipmentPublicId}` | `WMS_SHIPPING_READ` | Detail |
+| `POST /{shipmentPublicId}/ship` | `WMS_SHIPPING_SHIP` | UUID requestId; optional carrier partner ID (max 36), tracking number (max 120), notes (max 1000) |
+
+Shipping delegates to inventory posting with movement `ISSUE` and `WMS_SHIPPING_SHIP`. The HTTP request ID is the posting command identity; source review must not be interpreted as proving replay-safe idempotency. No dedicated shipping controller HTTP test was found in the route test inventory reviewed for this audit.
+
+### Inter-warehouse transfer — `WmsInterWarehouseTransferController`
+
+Prefix: `/api/wms/v1/tenants/current/stock-transfers`. Six mappings:
+
+| Method + path | Permission | Request / contract |
+|---|---|---|
+| `GET /` | `WMS_TRANSFER_READ` | Optional page/size; bounded page service path |
+| `GET /{transferPublicId}` | `WMS_TRANSFER_READ` | Detail |
+| `POST /` | `WMS_TRANSFER_CREATE` | UUID requestId; distinct source/destination warehouse IDs; document number and transfer type; 1–200 lines; each line has item, requested quantity > 0 and 1–200 allocations; each allocation has source/destination location, planned quantity > 0, optional lot and up to 200 serial IDs |
+| `POST /{transferPublicId}/release` | `WMS_TRANSFER_RELEASE` | UUID requestId |
+| `POST /{transferPublicId}/dispatch` | `WMS_TRANSFER_DISPATCH` | UUID requestId and 1–200 allocation quantities > 0; optional serial IDs (max 200) and notes |
+| `POST /{transferPublicId}/receive` | `WMS_TRANSFER_RECEIVE` | UUID requestId and 1–200 allocation rows; received/damaged/short quantities are non-negative (4 decimal places), with optional received/damaged/short serial ID lists (max 200 each) |
+
+The existing `WmsInterWarehouseTransferControllerHttpTest` covers anonymous rejection for the collection, bounded pagination forwarding, a stable 400 for size 201, empty transfer-line rejection and zero planned allocation rejection before service invocation. It does not prove authenticated forwarding/validation for release, dispatch and receive individually, nor persisted permission enforcement and full tenant isolation.
+
+### Route-test evidence matrix for this group
+
+| Controller | Direct HTTP test evidence located | MySQL / service evidence located | Current limit |
+|---|---|---|---|
+| Outbound shipment | No dedicated controller HTTP test located in the inspected route-test inventory | `WmsOutboundShipmentMySqlIntegrationTest` | Selected tenant/reference/allocation cases only |
+| Putaway | No dedicated controller HTTP test located in the inspected route-test inventory | `WmsPutawayManagementMySqlIntegrationTest` | Foreign task/nested-line read case only |
+| Picking | No dedicated controller HTTP test located in the inspected route-test inventory | `WmsOutboundShipmentMySqlIntegrationTest` | Selected tenant-isolation cases only |
+| Shipping | No dedicated controller HTTP test located in the inspected route-test inventory | Service source delegates to inventory posting | Dedicated HTTP and MySQL ship-command evidence still to identify |
+| Transfer | `WmsInterWarehouseTransferControllerHttpTest` | Transfer service tests and selected cases in outbound MySQL integration test | HTTP coverage limited to selected validation/auth boundaries |
+
+The phrase "not located" means not found in the inspected current test inventory; it is not proof that no differently named or indirect test exists. Next evidence pass should inspect the complete source tree/test names and add tests only where a concrete contract gap remains.
