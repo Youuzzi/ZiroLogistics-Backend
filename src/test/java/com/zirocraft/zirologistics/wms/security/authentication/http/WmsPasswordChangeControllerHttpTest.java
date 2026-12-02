@@ -102,6 +102,24 @@ class WmsPasswordChangeControllerHttpTest {
 
     @Test
     void invalidPasswordChangePayloadIsRejectedBeforeServiceInvocation() throws Exception {
+        Instant now = Instant.now();
+        Jwt jwt = Jwt.withTokenValue("valid-access-token")
+                .header("alg", "RS256")
+                .subject("user-public-id")
+                .issuedAt(now)
+                .expiresAt(now.plusSeconds(300))
+                .claim("mid", "membership-public-id")
+                .claim("token_use", "access")
+                .claim("cv", 0L)
+                .build();
+        WmsAuthenticatedPrincipal principal = new WmsAuthenticatedPrincipal(
+                "user-public-id", 10L, "tenant-public-id", 20L,
+                "membership-public-id", 0L, Set.of("IDENTITY_PASSWORD_CHANGE"));
+        when(accessJwtDecoder.decode("valid-access-token")).thenReturn(jwt);
+        when(authenticationConverter.convert(any(Jwt.class))).thenReturn(
+                new WmsJwtAuthenticationToken(principal, List.of(
+                        new SimpleGrantedAuthority("PERM_IDENTITY_PASSWORD_CHANGE"))));
+
         mockMvc.perform(post(ROUTE)
                         .header("Authorization", "Bearer valid-access-token")
                         .contentType(MediaType.APPLICATION_JSON)
