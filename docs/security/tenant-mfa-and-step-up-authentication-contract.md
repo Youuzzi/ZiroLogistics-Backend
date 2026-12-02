@@ -75,6 +75,8 @@ Enrollment must:
 6. Write a tenant audit event for enrollment completion; do not log the seed or recovery codes.
 7. Invalidate pending enrollment material on expiry, cancellation, repeated failures, or replacement.
 
+The persistence adapter now terminalizes an expired (or malformed expiry-less) `PENDING` factor under the active user's row lock before allowing a new enrollment. Terminalization changes it to `REVOKED` and erases its encrypted seed material; an unexpired pending factor, active factor, or locked factor continues to block another enrollment. This prevents an abandoned setup from permanently blocking reenrollment without introducing a new lifecycle status or rewriting V31.
+
 MFA must not become active merely because a user requested enrollment or scanned a QR code.
 
 ## 5. Step-up challenge and proof
