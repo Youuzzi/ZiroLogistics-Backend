@@ -1,8 +1,8 @@
 # CAP-002 — Permission-to-Action Crosswalk (Phase 1)
 
-**Date:** 2026-12-03  
-**Status:** IN PROGRESS — catalogue-to-route-family mapping established; per-method service/query/test proof remains incomplete.  
-**Baseline:** `main` after PR #515.  
+**Date:** 2026-12-03
+**Status:** IN PROGRESS — catalogue-to-route-family mapping established; per-method service/query/test proof remains incomplete.
+**Baseline:** `main` after PR #515.
 **Scope:** All 94 entries in `WmsTenantPermissionRiskRegistry`, mapped to the current tenant WMS controller/service families and the available evidence. This is a traceability baseline, not a security certification or authorization to change grants.
 
 ## 1. Executive result
