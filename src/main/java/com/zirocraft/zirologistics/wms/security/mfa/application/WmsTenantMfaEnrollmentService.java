@@ -121,7 +121,7 @@ public final class WmsTenantMfaEnrollmentService {
                     new WmsTenantTotpService.EncryptedSecret(
                             pending.encryptionKeyVersion(), pending.nonce(), pending.encryptedSeed()));
             try {
-                var matchedStep = totp.verify(seed, submittedCode, now);
+                var matchedStep = totp.verify(seed, submittedCode == null ? "" : submittedCode, now);
                 if (matchedStep.isEmpty()) {
                     return ConfirmationAttempt.rejected();
                 }
