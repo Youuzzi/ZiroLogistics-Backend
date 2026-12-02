@@ -83,7 +83,7 @@ public final class WmsTenantMfaEnrollmentService {
         UUID factorPublicId = UUID.randomUUID();
         byte[] seed = totp.generateSecret();
         try {
-            WmsTenantTotpService.EncryptedSecret encrypted = totp.encryptSecret(factorPublicId, seed);
+            WmsTenantTotpService.EncryptedSecret encrypted = totp.encryptSecret(userUuid(principal), seed);
             Instant createdAt = clock.instant();
             Instant expiresAt = createdAt.plus(PENDING_TTL);
             String provisioningUri = totp.provisioningUri(
@@ -117,7 +117,7 @@ public final class WmsTenantMfaEnrollmentService {
                     principal.userPublicId(), factorPublicId, now)
                     .orElseThrow(WmsTenantMfaReauthenticationRejectedException::new);
 
-            byte[] seed = totp.decryptSecret(factorPublicId,
+            byte[] seed = totp.decryptSecret(userUuid(principal),
                     new WmsTenantTotpService.EncryptedSecret(
                             pending.encryptionKeyVersion(), pending.nonce(), pending.encryptedSeed()));
             try {
@@ -153,6 +153,14 @@ public final class WmsTenantMfaEnrollmentService {
             throw new WmsTenantMfaReauthenticationRejectedException();
         }
         return new EnrollmentConfirmation(attempt.recoveryCodes(), now);
+    }
+
+    private static UUID userUuid(WmsAuthenticatedPrincipal principal) {
+        try {
+            return UUID.fromString(principal.userPublicId());
+        } catch (IllegalArgumentException invalidIdentity) {
+            throw new WmsTenantMfaReauthenticationRejectedException();
+        }
     }
 
     private List<String> generateRecoveryCodes() {
