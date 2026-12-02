@@ -1,7 +1,7 @@
 # ZiroLogistics WMS v1 API Reference
 
-**API prefix:** `/api/wms/v1`  
-**Checkpoint:** Backend documentation refresh dated 2026-11-27.  
+**API prefix:** `/api/wms/v1`
+**Checkpoint:** Backend documentation refresh dated 2026-11-27.
 **Status:** Compatibility-oriented reference. Endpoint families are inventoried, but this document does not claim that every workflow is fully implemented, end-to-end verified, or production-ready.
 
 ## Runtime and API boundary
