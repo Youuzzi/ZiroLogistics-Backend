@@ -95,6 +95,7 @@ A further authorization contract is implicit in the service call graph: outbound
 | CAP002-C1-03 | C1 action audit evidence exists in the reviewed transactional workflows, but no central risk-metadata policy consumes `auditRequired` | P1 | Decide whether audit remains workflow-owned or becomes a shared policy contract; preserve atomic rollback |
 | CAP002-C1-04 | C1 actions without a named SoD group have no documented threat-model disposition yet | P1 | Decide per action whether it is a commitment step requiring independent actor separation or an execution step protected by workflow controls |
 | CAP002-C1-05 | Authenticated HTTP permission denial/forwarding is incomplete, especially replenishment task mutations | P1 | Add real security-chain HTTP tests using persisted permissions for each mutation family |
+| CAP002-C1-06 | Generic direct posting can perform broad inventory movements without a workflow document if `WMS_INVENTORY_POST` is granted; canonical role policy currently keeps the permission unassigned | P0 | Preserve the no-grant boundary; explicitly threat-model and test every allowed direct movement before any future grant or template change |
 
 ## 5. Guardrails
 
@@ -115,5 +116,8 @@ The separate tenant MFA contract and current principal source materially constra
 
 
 - The current `MySqlWmsTenantMfaStepUpProofStorageAdapter.ALLOWED_PURPOSES` allowlist contains only `SINGLE_OPERATOR_ACTIVATION`, `SINGLE_OPERATOR_DEACTIVATION`, `SINGLE_OPERATOR_ROLE_SELECTION`, `TENANT_GOVERNANCE_ROLE_CHANGE`, `MFA_FACTOR_ENROLLMENT`, `MFA_FACTOR_REVOCATION`, and `MFA_FACTOR_RECOVERY`. No inventory, outbound, picking, putaway, or replenishment C1 action purpose is currently accepted by this persistence adapter.
+
+
+- **Direct-posting grant boundary:** `WMS_INVENTORY_POST` is not tenant-assignable, is excluded from the Tenant Owner template, and was not found in any of the 13 canonical system-role templates in `WmsTenantPermissionPolicy`. The direct `POST /inventory/postings` API is therefore not granted by the current canonical role model. This restriction is important: if explicitly granted, the generic API accepts a broad movement set (`RECEIPT`, `ISSUE`, intra-warehouse `TRANSFER`, `RETURN`, `DAMAGE`, `STATUS_CHANGE`, and `OPENING_BALANCE`) without requiring the corresponding inbound, outbound-shipping, return, or putaway business document. Structural validation and atomic ledger/audit writes do not replace workflow authorization or SoD. Keep this permission unavailable to ordinary operational templates unless a separately reviewed use case, step-up proof and compensating controls are approved.
 
 Therefore CAP002-C1-01 has two ordered dependencies: first complete tenant MFA orchestration and proof lifecycle; then consume the server-verifiable, purpose-bound, single-use proof inside each protected action transaction. Do not implement a placeholder boolean, JWT-only timestamp, or direct platform evaluator reuse. See `docs/security/tenant-mfa-and-step-up-authentication-contract.md` and the P0 tenant-MFA item in `docs/roadmap/backend-improvement-roadmap.md`.
