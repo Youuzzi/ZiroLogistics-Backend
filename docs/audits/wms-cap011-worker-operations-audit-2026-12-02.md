@@ -99,6 +99,41 @@ Alert/runbook topics:
 - Safe replay/requeue procedure with explicit operator authorization and audit evidence; do not bulk-reset DEAD_LETTER rows blindly.
 - Provider-side duplicate/acceptance ambiguity and user support handling.
 
+## 6A. Deployment, health and monitoring evidence — follow-up (2026-12-02)
+
+The deployment review narrows the operational findings:
+
+### Local Compose and runtime image
+
+- `compose.yml` defines only `mysql` and `backend`. MySQL has a container healthcheck; backend has no Compose healthcheck or readiness/liveness probe.
+- The backend environment block passes DB, Flyway, CORS and tenant JWT settings only. It does not pass `WMS_EMAIL_DELIVERY_ENABLED`, SMTP credentials, sender, action URL, retry/lease overrides, or the outbox encryption key-ring variables.
+- `application-wms.properties` defaults `WMS_EMAIL_DELIVERY_ENABLED=false`; therefore the checked-in local Compose deployment does not activate the email worker.
+- The Dockerfile builds the WMS runtime and runs Java as a non-root user. It defines no container healthcheck, process supervisor, explicit worker-only profile, or shutdown/drain wrapper.
+- The deployment folder currently contains the local Docker guide; no Kubernetes, Helm, ECS, Nomad or production orchestration manifest was found in the recursive repository tree. This only means production topology is not defined in this repository; it does not rule out external infrastructure configuration.
+- The local guide documents startup, logs, stop and disposable-volume reset. It is not an email-worker incident runbook and contains no dead-letter inspection/replay or SMTP recovery procedure.
+
+### Metrics and health endpoints
+
+- `pom.xml` includes Spring Web, Data JPA, Security, Resource Server, Validation and Mail starters, but no Spring Boot Actuator or Micrometer dependency was found.
+- No worker metrics, health indicator, queue-depth endpoint, readiness/liveness configuration, alert rules, dashboard definitions, or structured worker operational event sink was identified in the tracked repository.
+- Standard application logs remain available through container logs, but the worker intentionally suppresses provider exception contents and records only opaque error codes in outbox state. Without bounded counters and last-success signals, operators cannot distinguish idle polling from a failed poll solely through worker-specific telemetry.
+- Do not expose queue metadata or worker health through an unauthenticated endpoint. If instrumentation is added, expose only aggregate counts/ages and sanitized state, protect operational endpoints, and never label metrics with email, recipient, token, tenant secrets or provider exception text.
+
+### Shutdown and replica topology
+
+- No explicit `server.shutdown`, `spring.lifecycle.timeout-per-shutdown-phase`, worker lifecycle drain, or scheduler shutdown hook is configured in the inspected runtime properties/Dockerfile/Compose.
+- The scheduled method is synchronous and claims one message at a time. Spring scheduler lifecycle behavior may stop future invocations, but the repository does not establish a graceful policy for an in-flight SMTP call or the database transition after SMTP acceptance.
+- `SKIP LOCKED` and attempt-count fencing support concurrent replicas at the persistence layer. No deployment replica count, worker-only deployment, leader policy, NTP/clock-skew monitor or production readiness contract is present in the repository.
+
+## 6B. Refined operational risk notes
+
+1. **No total SMTP deadline:** SMTP connect/read/write timeouts are 5s/10s/10s by default, while the lease defaults to 2m. Configuration validation only checks lease > the maximum individual timeout. It does not bound the complete SMTP transaction, JVM pauses or scheduling delay.
+2. **Ambiguous send outcome:** `deliver` invokes SMTP then marks the row SENT. If SMTP accepts the message but `markSent` fails, the broad exception handler attempts to schedule a retry. If that transition succeeds, a later worker can send a duplicate; if the database remains unavailable, the exception escapes and stale lease recovery can later retry it. This is the concrete at-least-once duplicate window.
+3. **No worker health signal:** failures during stale recovery or claim occur outside the per-message delivery catch and can terminate the poll invocation. No dedicated counter, last-success timestamp or alert is present in repository configuration.
+4. **No deployment enablement evidence:** local Compose does not pass the worker's enablement or SMTP/key-ring variables. Production enablement and secret injection must be proven from the actual deployment system before the worker can be called production-operational.
+
+Update the initial gap register with these more specific repository-backed facts. External monitoring, secret manager, production orchestration, NTP and SMTP provider controls remain explicitly unverified rather than declared absent globally.
+
 ## 7. CAP-011 initial gap register
 
 | ID | Finding | Priority | Evidence / next verification |
