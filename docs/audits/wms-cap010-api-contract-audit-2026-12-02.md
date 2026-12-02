@@ -463,3 +463,82 @@ Existing `WmsOperationalReportingMySqlTenantIsolationTest.operationalInventorySu
 - Replenishment confirmation and reversal accept a UUID requestId and persist it on the confirmation row; duplicate-key reuse is converted to a state conflict. No replay response was identified in the service path reviewed.
 - Serial-tracked confirmation derives one deterministic inventory-posting UUID per serial from the client request ID and serial identity. This is an internal posting detail; clients should still send one stable requestId for the entire confirmation command.
 - Reversal requires an actor different from both the original membership and original user, and only one reversal may reference an original confirmation. The route contract should surface these business conflicts consistently, but dedicated HTTP tests are still missing from the inspected test inventory.
+
+
+## 2.6 Source-to-route trace — tenant identity, RBAC and platform control plane (2026-12-02)
+
+### Tenant role and membership RBAC — `WmsRoleManagementController`
+
+Prefix: `/api/wms/v1/tenants/current`. Nine mappings:
+
+| Method + path | Permission | Request / contract |
+|---|---|---|
+| `GET /roles?page=0&size=200` | `WMS_ROLE_READ` | Default page 0, size 200; returns tenant role page/list |
+| `POST /roles` | `WMS_ROLE_CREATE` | Role code 2–80, role name 2–120, optional description max 255 |
+| `PUT /roles/{rolePublicId}` | `WMS_ROLE_UPDATE` | Name/description plus non-negative expectedVersion |
+| `POST /roles/{rolePublicId}/deactivate` | `WMS_ROLE_DEACTIVATE` | Non-negative expectedVersion |
+| `GET /permissions` | `WMS_PERMISSION_CATALOG_READ` | Tenant permission catalogue |
+| `PUT /roles/{rolePublicId}/permissions` | `WMS_ROLE_PERMISSION_MANAGE` | Up to 100 permission codes (each max 120) and expectedVersion |
+| `GET /memberships/{membershipPublicId}/roles?page=0&size=200` | `WMS_MEMBERSHIP_ROLE_READ` | Default page 0, size 200 |
+| `POST /memberships/{membershipPublicId}/roles/{rolePublicId}` | `WMS_MEMBERSHIP_ROLE_MANAGE` | Assign role; no body |
+| `DELETE /memberships/{membershipPublicId}/roles/{rolePublicId}` | `WMS_MEMBERSHIP_ROLE_MANAGE` | Remove role; no body |
+
+Service methods independently resolve the persisted tenant membership and required permission. Role update, deactivation and permission replacement use optimistic versions. The service checks protected owner-role/assignment constraints; route permission alone is not the full RBAC invariant. `WmsRoleManagementControllerHttpTest` covers anonymous rejection, default/explicit pagination, page-bound rejection, role-create validation and a generic forbidden response without leaking details. This is a mocked HTTP boundary; persisted RBAC behavior remains service/MySQL evidence.
+
+### Tenant invitation and acceptance — `WmsInvitationController`
+
+Prefix: `/api/wms/v1/invitations`. Three mappings:
+
+| Method + path | Access | Request / response |
+|---|---|---|
+| `POST /` | Authenticated WMS principal + `WMS_IDENTITY_MEMBERSHIP_INVITE` | Email required, valid format, max 254; response `accepted=true`, `expiresAt` (200) |
+| `POST /acceptances` | Public action-token flow | Action token max 512, full name max 150, password max 128; no body (204) |
+| `POST /existing-account-acceptances` | Authenticated WMS principal; identity is taken from the authenticated user, not request body | Action token max 512; no body (204) |
+
+Invitation issuance locks the tenant and serializes resend operations for the same tenant/email, revokes outstanding invitations, and rejects inactive tenants or identities already holding a tenant membership. Acceptance is bound to the invitation token purpose and tenant. Existing-user acceptance must match the authenticated user identity. MySQL evidence `WmsInvitationAcceptanceMySqlIntegrationTest` verifies new-user acceptance creates verified identity and membership atomically, consumes the token, and does not implicitly assign any role; it also covers existing-user identity binding, wrong token purpose, password-reset token misuse, suspended tenant and suspended global user rejection. `WmsInvitationHttpAuthBoundaryTest` covers anonymous issuance/existing-user rejection and the public new-user token-acceptance boundary.
+
+### Password change — `WmsPasswordChangeController`
+
+Route: `POST /api/wms/v1/auth/password-changes`. Requires authenticated WMS principal; request requires currentPassword and newPassword (each max 128); response is 204. Password change invalidates previously issued access tokens through credential-version change and revokes outstanding password-reset tokens. Existing MySQL evidence includes `WmsPasswordManagementMySqlIntegrationTest.passwordChangeInvalidatesPreviouslyIssuedAccessTokenWithoutWaitingForExpiry` and `passwordChangeRevokesOutstandingResetTokens`. No dedicated password-change controller HTTP test was located in the inspected route inventory; the service persistence behavior is stronger than a controller-only mock but does not establish every HTTP error mapping.
+
+### Tenant profile — `WmsTenantProfileController`
+
+Prefix: `/api/wms/v1/tenants/current/profile`. Two mappings:
+
+| Method + path | Permission / access | Request / response |
+|---|---|---|
+| `GET /` | Authenticated current tenant membership | Tenant profile: publicId, tenantCode, legalName, displayName, status, timezone, defaultCurrency, version |
+| `PUT /` | `WMS_TENANT_PROFILE_UPDATE` | legalName max 200, displayName max 150, timezone max 60, three-character defaultCurrency and non-negative expectedVersion; returns updated profile |
+
+Tenant identity is derived from the authenticated principal. The HTTP tests explicitly verify tenant selectors in headers/query/body are ignored and that response data excludes internal tenant/membership/user IDs, password hash and database URL. The MySQL integration test verifies persisted permission denial, forged cross-tenant principal rejection, invalid profile rejection, transactional audit and version increment. This is a comparatively strong HTTP + MySQL evidence pair for the two profile routes.
+
+### Platform control plane — `PlatformControlPlaneController`
+
+Prefix: `/api/platform/v1`. Twelve mappings. The controller is under profile `wms`; authorization is re-evaluated by platform application services using persisted operator permissions. The controller DTO records do not carry Bean Validation annotations; request shape and policy checks are performed by service-level validation.
+
+| Method + path | Permission / scope | Request / response |
+|---|---|---|
+| `GET /operators?page=0&size=25&status=` | `PLATFORM_OPERATOR_READ` | Page defaults 0/25; optional status |
+| `GET /operators/{operatorPublicId}` | `PLATFORM_OPERATOR_READ` | Operator detail |
+| `GET /tenants?page=0&size=25&status=` | `PLATFORM_TENANT_READ` | Page defaults 0/25; optional status |
+| `GET /tenants/{tenantPublicId}` | `PLATFORM_TENANT_READ` | Tenant detail |
+| `POST /operators/{operatorPublicId}/roles` | `PLATFORM_OPERATOR_ROLE_ASSIGN` | roleCode, reason, operationRef, optional expiresAtUtc; 204 |
+| `DELETE /operators/{operatorPublicId}/roles/{roleCode}` | `PLATFORM_OPERATOR_ROLE_ASSIGN` | reason and operationRef; 204 |
+| `POST /tenants/{tenantPublicId}/lifecycle-transitions` | Action-specific `PLATFORM_TENANT_SUSPEND`, `PLATFORM_TENANT_REACTIVATE` or `PLATFORM_TENANT_CLOSE` | action, reason, operationRef, confirmation; 200 |
+| `POST /support-grants` | `PLATFORM_SUPPORT_GRANT_CREATE` | tenantPublicId, purpose, operationRef, startsAt, expiresAt, scopes; 201 with grantPublicId |
+| `POST /support-grants/{grantPublicId}/approve` | `PLATFORM_SUPPORT_GRANT_APPROVE` | reason and operationRef; 204 |
+| `POST /support-grants/{grantPublicId}/reject` | `PLATFORM_SUPPORT_GRANT_APPROVE` | reason and operationRef; 204 |
+| `POST /support-grants/{grantPublicId}/revoke` | `PLATFORM_SUPPORT_GRANT_REVOKE` | reason and operationRef; 204 |
+| `GET /tenants/{tenantPublicId}/support-grants/{grantPublicId}/metadata?operationRef=` | Approved grant scoped to `TENANT_METADATA_READ` | Tenant metadata only; 200 |
+
+Platform role administration requires active, verified actor and target operators; delegation ceiling applies; self-assignment and ordinary assignment/revocation of `PLATFORM_OWNER` are rejected. Tenant lifecycle uses canonical UUID operation references, a required reason and action-specific permission; audit is inserted transactionally only for a newly applied transition. Support grants require a future start, expiry after start and no more than the configured maximum grant window (four hours); requester cannot approve/reject their own grant. Metadata read is scoped through the approved grant and access audit in one transaction; only `TENANT_METADATA_READ` is currently consumed by the metadata reader.
+
+Platform routes are source-traced here, but the current CAP-009 evidence still records platform JWT/login/MFA lifecycle and a complete six-role permission matrix as incomplete. Therefore these routes must not be treated as proof that the platform control plane is deployable or enabled by default. No bootstrap owner account or credentials are created by this audit.
+
+### Identity/RBAC and platform route evidence gaps
+
+- Tenant role HTTP tests use mocked service boundaries; add persisted permission-denial and side-effect-free HTTP integration coverage for role assignment, permission replacement and owner-role protection.
+- Invitation HTTP tests cover key auth boundaries; add full route response/error contracts for invite issuance and token acceptance, including expired/replayed token mapping.
+- Password change has MySQL lifecycle evidence but no dedicated controller HTTP contract test located.
+- Platform control-plane routes need authenticated HTTP tests through the actual platform security chain, including persisted permission denial, MFA freshness, support-grant self-approval rejection and audit rollback. Existing mocked service tests do not replace this.
+- Platform pagination bounds/defaults and validation/error response schemas need an endpoint-specific contract matrix; controller records currently lack Bean Validation annotations.
