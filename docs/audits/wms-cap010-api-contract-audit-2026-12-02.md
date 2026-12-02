@@ -354,3 +354,36 @@ The existing `WmsInterWarehouseTransferControllerHttpTest` covers anonymous reje
 | Transfer | `WmsInterWarehouseTransferControllerHttpTest` | Transfer service tests and selected cases in outbound MySQL integration test | HTTP coverage limited to selected validation/auth boundaries |
 
 The phrase "not located" means not found in the inspected current test inventory; it is not proof that no differently named or indirect test exists. Next evidence pass should inspect the complete source tree/test names and add tests only where a concrete contract gap remains.
+
+
+## 2.4 Request identity, retry and transactional evidence (2026-12-02)
+
+The current MySQL tests demonstrate that `requestId` semantics are workflow-specific. Do not publish or implement a global retry policy based on the UUID field alone.
+
+| Workflow command | Existing evidence | Observed duplicate behavior | Contract status |
+|---|---|---|---|
+| Direct inventory posting | Inventory posting service + MySQL posting tests; duplicate request key maps to conflict in the source path reviewed | Duplicate request ID is rejected; no replay result established | Conflict-on-reuse observed |
+| Putaway confirmation | `WmsPutawayManagementMySqlIntegrationTest.retryingTheSamePutawayRequestReturnsOriginalConfirmationWithoutMovingStockAgain`; `reusingPutawayRequestIdWithDifferentQuantityIsRejectedWithoutAdditionalMovement` | Same command returns original confirmation; same ID with changed quantity is rejected without extra movement | Replay-safe for identical tested command; payload binding tested for quantity difference |
+| Picking confirmation | `WmsOutboundShipmentMySqlIntegrationTest.duplicatePickingAndPackingRequestIdsCannotRepeatWorkflowEffects` | Repeated same command throws; ledger and picked quantity remain unchanged | Duplicate rejection, not response replay |
+| Transfer dispatch / receive | `WmsOutboundShipmentMySqlIntegrationTest.duplicateDispatchAndReceiptRequestIdsCannotMoveTransferStockTwice` | Repeated dispatch and receive throw; balances and ledger counts remain unchanged | Duplicate rejection, not response replay |
+| Outbound shipment release | `WmsOutboundShipmentMySqlIntegrationTest.concurrentReleaseRequestsAllowOnlyOneShipmentStateTransition` | Two concurrent release attempts yield exactly one successful transition and one final RELEASED state | Concurrency/state-transition guard tested; no requestId-based replay contract |
+| Shipping final issue | `WmsOutboundShipmentMySqlIntegrationTest.shippingAuditFailureRollsBackFinalIssueAndShipmentTransition` | Audit failure rolls back final issue and shipment transition | Transaction rollback tested; duplicate shipping request semantics still need direct evidence |
+
+The tests above are service/MySQL evidence, not proof that each corresponding HTTP route exposes the same status/body mapping. The API contract matrix must keep separate columns for request identity, duplicate handling, replay response, transaction rollback, and HTTP error mapping.
+
+### Confirmed transactional workflow evidence
+
+- Putaway partial confirmations move stock from receiving to storage incrementally; task and line complete only after the planned quantity has moved. Over-confirmation is rejected without inventory movement.
+- Putaway confirmation rejects a foreign tenant line even when the task ID belongs to the caller's tenant; both tenants' balances and confirmation rows remain unchanged.
+- Picking consumes reservation and moves stock to staging atomically. The duplicate-command test proves no repeated ledger/picked-quantity effect.
+- Transfer supports partial dispatch and partial receipt, including good/damaged/short quantities and serial reconciliation. Duplicate dispatch/receipt commands do not repeat stock movement.
+- Outbound release has a concurrent two-request test proving only one state transition.
+- Shipping audit failure rolls back the final issue and shipment state transition.
+
+### Remaining retry-contract gaps
+
+1. Define whether every mutation endpoint is intentionally conflict-on-reuse or replay-safe; do not infer from presence of a UUID.
+2. For replay-safe endpoints, define the command fingerprint fields and behavior when the same key is reused with a changed path/body/actor.
+3. Add route-level tests for status/body on duplicate and changed-payload requests where HTTP behavior is part of the public contract.
+4. Add direct shipping duplicate-request evidence and verify whether a request ID is actually accepted as a client idempotency key or merely a unique posting identity.
+5. Inventory generic posting currently has duplicate-key conflict behavior; any future replay behavior requires an explicit compatibility decision and migration-safe persistence contract.
