@@ -157,6 +157,111 @@ class WmsInventoryHttpAuthBoundaryTest {
         verify(masterDataService).listLots(principal, "item-a", "ACTIVE");
     }
 
+    @Test void categoryUpdateRequiresAuthentication() throws Exception {
+        mockMvc.perform(put("/api/wms/v1/tenants/current/item-categories/category-a")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"expectedVersion\":0,\"category\":{\"code\":\"CAT-01\",\"name\":\"Category\"}}"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(masterDataService);
+    }
+
+    @Test void categoryStatusChangeRequiresAuthentication() throws Exception {
+        mockMvc.perform(post("/api/wms/v1/tenants/current/item-categories/category-a/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"INACTIVE\",\"expectedVersion\":0}"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(masterDataService);
+    }
+
+    @Test void itemCreationRequiresAuthentication() throws Exception {
+        mockMvc.perform(post("/api/wms/v1/tenants/current/items")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sku\":\"SKU-01\",\"name\":\"Item\",\"baseUomCode\":\"EA\",\"trackingMethod\":\"NONE\",\"stockItem\":true,\"purchasable\":true,\"sellable\":true,\"minimumStock\":0}"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(masterDataService);
+    }
+
+    @Test void itemStatusChangeRequiresAuthentication() throws Exception {
+        mockMvc.perform(post("/api/wms/v1/tenants/current/items/item-a/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"INACTIVE\",\"expectedVersion\":0}"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(masterDataService);
+    }
+
+    @Test void identifierListingRequiresAuthentication() throws Exception {
+        mockMvc.perform(get("/api/wms/v1/tenants/current/items/item-a/identifiers"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(masterDataService);
+    }
+
+    @Test void identifierCreationRequiresAuthentication() throws Exception {
+        mockMvc.perform(post("/api/wms/v1/tenants/current/items/item-a/identifiers")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":\"BARCODE\",\"value\":\"893000000001\",\"primary\":true}"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(masterDataService);
+    }
+
+    @Test void identifierUpdateRequiresAuthentication() throws Exception {
+        mockMvc.perform(put("/api/wms/v1/tenants/current/items/item-a/identifiers/identifier-a")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":\"BARCODE\",\"value\":\"893000000002\",\"primary\":true}"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(masterDataService);
+    }
+
+    @Test void identifierRemovalRequiresAuthentication() throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .delete("/api/wms/v1/tenants/current/items/item-a/identifiers/identifier-a"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(masterDataService);
+    }
+
+    @Test void uomConversionListingRequiresAuthentication() throws Exception {
+        mockMvc.perform(get("/api/wms/v1/tenants/current/items/item-a/uom-conversions"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(masterDataService);
+    }
+
+    @Test void uomConversionCreationRequiresAuthentication() throws Exception {
+        mockMvc.perform(post("/api/wms/v1/tenants/current/items/item-a/uom-conversions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fromUomCode\":\"EA\",\"toUomCode\":\"BOX\",\"factor\":12}"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(masterDataService);
+    }
+
+    @Test void uomConversionDeactivationRequiresAuthentication() throws Exception {
+        mockMvc.perform(post("/api/wms/v1/tenants/current/items/item-a/uom-conversions/deactivate")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fromUomCode\":\"EA\",\"toUomCode\":\"BOX\"}"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(masterDataService);
+    }
+
+    @Test void lotListingRequiresAuthentication() throws Exception {
+        mockMvc.perform(get("/api/wms/v1/tenants/current/items/item-a/lots"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(masterDataService);
+    }
+
+    @Test void lotCreationRequiresAuthentication() throws Exception {
+        mockMvc.perform(post("/api/wms/v1/tenants/current/items/item-a/lots")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"lotNumber\":\"LOT-01\"}"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(masterDataService);
+    }
+
+    @Test void lotStatusChangeRequiresAuthentication() throws Exception {
+        mockMvc.perform(post("/api/wms/v1/tenants/current/items/item-a/lots/lot-a/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"INACTIVE\",\"expectedVersion\":0}"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(masterDataService);
+    }
+
     private static UsernamePasswordAuthenticationToken authenticated(WmsAuthenticatedPrincipal principal) {
         return new UsernamePasswordAuthenticationToken(principal, null, List.of());
     }
