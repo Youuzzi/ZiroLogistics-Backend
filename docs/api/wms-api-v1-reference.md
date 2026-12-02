@@ -85,7 +85,7 @@ Collection bounds and pagination vary by endpoint. Inventory balance and ledger 
 
 ## Scheduling and time-zone limitation
 
-Inbound expected-at, outbound scheduled-at, and transfer scheduled-at fields currently use `LocalDateTime` in the inspected contracts. This type carries no offset or timezone. The tenant-local interpretation, DST gap/overlap policy, and conversion/storage semantics are not yet finalized.
+Inbound `expectedAt`, outbound `scheduledAt`, putaway `plannedAt`, and inter-warehouse transfer `scheduledAt` fields currently use `LocalDateTime` in the inspected request contracts. This type carries no offset or timezone. The tenant-local interpretation, DST gap/overlap policy, and conversion/storage semantics are not yet finalized. The fields are persisted into timezone-free MySQL `DATETIME(6)` columns without attaching an offset.
 
 **Frontend must not silently treat these values as UTC instants.** Scheduling UI integration is blocked on an explicit backend contract decision or a clearly agreed temporary interpretation recorded with the implementation.
 
