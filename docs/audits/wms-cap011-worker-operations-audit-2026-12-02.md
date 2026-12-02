@@ -159,6 +159,11 @@ Add retention, privacy review and jittered retry as explicit design decisions; d
 | CAP011-F07 | Cross-replica clock skew and lease recovery under long JVM pauses are not stress-tested | P1 | Add clock-skew/lease-expiry integration scenarios; define NTP/clock monitoring |
 | CAP011-F08 | External SMTP provider delivery/acceptance reconciliation and bounce handling not found | P2 | Decide whether provider webhooks, bounce processing or delivery-status support is required |
 | CAP011-F09 | Broader async inventory beyond current source scan and external schedulers is not certified | P2 | Re-scan all modules, deployment manifests, CI schedules and external worker infrastructure |
+| CAP011-F10 | No outbox retention/archive/purge policy found; SENT and DEAD_LETTER rows may accumulate and recipient metadata is retained | P1 | Define retention, privacy/legal basis, archive and secure deletion policy before production volume grows |
+| CAP011-F11 | Deterministic exponential retry has no jitter, so outage recovery can synchronize retry bursts | P2 | Add bounded jitter and deterministic-clock tests if retry load warrants it |
+| CAP011-F12 | No dead-letter read/replay operator workflow or audit-governed recovery path found | P1 | Design least-privilege operational workflow with review, dry-run, per-message audit and explicit replay semantics; no bulk reset |
+| CAP011-F13 | Local Compose does not pass worker enablement/SMTP/key-ring config; no production orchestration manifests are tracked | P1 | Verify actual production deployment and secret-manager configuration; define worker isolation/replicas/shutdown |
+| CAP011-F14 | No Actuator/Micrometer dependency or repository health/metrics/alert definitions found | P0 before production email enablement | Add secured aggregate health/metrics and operational alert rules, or provide verified external monitoring evidence |
 
 ## 8. Recommended execution order
 
