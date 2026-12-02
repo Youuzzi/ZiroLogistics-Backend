@@ -236,7 +236,7 @@ PR #519 adds the application-level enrollment orchestration on top of the existi
 - Grant consumption and insertion of the encrypted `PENDING` factor execute inside one required transaction. If factor creation fails, grant consumption rolls back with it.
 - The provisioning URI is returned only from the successful start call. It contains the TOTP secret and must be delivered only over an authenticated TLS channel; it must never be logged or persisted in plaintext.
 - Pending enrollment expires after ten minutes. The existing factor adapter enforces the same maximum.
-- The generated seed is cleared from its byte array on both success and failure paths. Encryption uses the random factor public identifier as authenticated associated data, and confirmation uses the same identifier to decrypt.
+- The generated seed is cleared from its byte array on both success and failure paths. Encryption binds the seed to the authenticated user's UUID as associated data, and confirmation re-resolves that same authenticated identity before decrypting.
 
 ### Confirmation and recovery codes
 
