@@ -12,10 +12,12 @@ This CAP is an audit, not an authorization to change v1 compatibility, introduce
 
 ## 1. Evidence reviewed
 
-- `docs/api/wms-api-v1-reference.md` — API prefix, endpoint families, authentication, compatibility, errors, pagination and scheduling limitations.
+- `docs/api/wms-api-v1-reference.md` and `docs/api/api-request-response-contract.md` — public v1 compatibility, DTO and time-field notes.
 - `docs/api/http-api-semantics.md` — historical status/error/request-limit/idempotency semantics; its recorded baseline is historical and must be refreshed.
-- `docs/audits/tenant-route-controller-inventory-2026-11-29.md` — prior source inventory of 20 controllers and 132 mapping annotations; explicitly not a runtime mapping dump or complete route-to-query verification.
-- `docs/audits/backend-capability-audit.md` — initial capability register and identified API/pagination/temporal gaps.
+- `docs/audits/tenant-route-controller-inventory-2026-11-29.md` — prior 20-controller/132-annotation inventory, compared with the current 21/145 source count below.
+- `docs/audits/wms-v1-collection-pagination-audit-2026-11-28.md`, `docs/audits/temporal-field-and-worker-inventory.md`, `docs/audits/tenant-locale-and-temporal-data-policy-audit.md`, and `docs/audits/temporal-consistency-implementation-plan.md` — pagination and temporal baselines rechecked against current source.
+- `docs/security/platform-http-api-v1-contract.md` — platform route and target error contract, reconciled against the current platform controller/advice.
+- Current controller, application-service, exception-advice, MockMvc and MySQL Testcontainers sources across identity, platform, master data, inventory and operational workflow route families.
 
 The documents are evidence of the recorded audit state, not proof that every statement still matches current `main`.
 
@@ -48,29 +50,29 @@ A fresh recursive source-tree inspection of `main` found 21 production files nam
 | `WmsWarehouseController` | 10 |
 | **Total** | **145** |
 
-This differs from the historical inventory (20 controllers / 132 annotations): current source has one additional controller and 13 additional method-mapping annotations. This is a source annotation count only. It is not a Spring runtime mapping dump, does not prove that conditional/profile-gated controllers are active in a given deployment, and does not yet normalize class-level prefixes, composed annotations, or full effective paths. The route-by-route contract matrix remains outstanding.
+This differs from the historical inventory (20 controllers / 132 annotations): current source has one additional controller and 13 additional method-mapping annotations. The source-to-route trace now records controller prefixes, method paths, request contracts, service permissions and available test evidence across all 21 controller families. This is still a source annotation count, not a Spring runtime mapping dump: conditional/profile-gated activation, composed annotations, and complete effective runtime paths remain to be verified.
 
 ## 2. Confirmed documentation-level gaps
 
 ### API method/path/DTO contract
-- The current API reference lists endpoint families, not every HTTP method, full path, path/query/body field, response shape, permission, or error.
-- The route inventory records controller mappings and injected services but does not trace every route through application service to SQL and persistence.
+- The public API reference still does not provide one consolidated method/path/DTO/permission/response/error matrix.
+- The CAP-010 audit now traces source-level routes for all 21 controllers, but not every route through SQL, persistence, runtime security filters and endpoint-specific HTTP tests.
 - The v1 response shape is intentionally heterogeneous. A universal response wrapper or blanket 201 conversion would be a compatibility change and is out of scope for routine cleanup.
 
 ### Pagination and collection bounds
-- The API reference records endpoint-specific behavior: inventory balance/ledger page-size bounds; opt-in pagination for warehouse/location and item master lists; selected transfer/role pagination; fixed limits on other workflow lists.
-- A complete route-by-route inventory of defaults, maximums, ordering stability, filters, count behavior and response metadata is not yet established.
+- The current-source pagination matrix now distinguishes inventory page objects, opt-in item/warehouse/location page objects, bare-array role/transfer pages, platform page objects, and fixed-cap operational/master-data arrays.
+- Deep verification of every count predicate, filter, stable ordering, offset boundary, truncation behavior and response metadata remains outstanding.
 - No generic pagination contract should be imposed until each route's existing clients and query semantics are traced.
 
 ### Temporal semantics
-- The API reference identifies inbound expected-at, outbound scheduled-at and transfer scheduled-at as `LocalDateTime` in inspected contracts.
-- The API reference explicitly says tenant-local interpretation, DST gap/overlap policy and conversion/storage semantics are not finalized.
+- The current source trace identifies inbound `expectedAt`, outbound `scheduledAt`, putaway `plannedAt`, and transfer `scheduledAt` as timezone-free `LocalDateTime` values persisted to `DATETIME(6)`, plus platform `expiresAtUtc` as a separate UTC-named `LocalDateTime`.
+- Tenant-local schedule/DST policy and the precise UTC wire contract for platform role expiry remain unresolved.
 - Frontend clients must not silently treat these values as UTC instants. Any contract change requires an explicit compatibility decision and temporal migration/worker impact review.
 
 ### Errors and idempotency
-- The historical HTTP semantics document records 400/401/403/404/409/500 conventions and command-specific request IDs, but its baseline is historical.
-- Idempotency is command-specific; POST does not imply idempotency. Key scope, payload conflict, replay response, and retention must be recorded per command.
-- Current error serialization and controller exception mapping must be revalidated on current `main`; do not infer route behavior from a global exception handler alone.
+- Current source confirms distinct WMS and platform error advice/envelopes; endpoint-specific exception-to-status behavior still needs HTTP proof.
+- Idempotency is command-specific; POST does not imply idempotency. Putaway, picking, transfer, inventory posting and replenishment do not all share the same duplicate/replay behavior.
+- Key scope, changed-payload behavior, replay response, concurrency and retention must be recorded per mutation; route behavior must not be inferred from advice source alone.
 
 ### 2.1 Source-to-route trace — authentication and inventory (2026-12-02)
 
