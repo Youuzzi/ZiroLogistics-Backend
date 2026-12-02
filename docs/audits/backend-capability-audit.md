@@ -576,3 +576,66 @@ Do not implement reservation release, shipment cancellation, short-pick compensa
 **Verification gaps:** existing HTTP tests cover anonymous rejection, tenant-principal rejection and platform-principal reachability, but do not constitute a complete persisted-permission/MFA denial matrix across route families. Controller tests mock service boundaries. Tenant lifecycle operation-reference idempotency/concurrency and audit cardinality need exact MySQL evidence. Deployment key separation cannot be proven from repository source.
 
 **Safety boundary:** no first operator, role grant, credential, platform JWT enablement, support-scope expansion or production secret change was performed. See [CAP-009 detailed audit](wms-platform-administration-cap009-audit-2026-12-01.md). CAP-009 remains IN PROGRESS.
+
+
+## 6. CAP remediation program — parallel execution register
+
+**Program decision:** CAP-009 and subsequent capability audits continue in parallel with remediation of evidence-backed gaps from CAP-001 through CAP-008. Completion of a later CAP is not a prerequisite for fixing an earlier CAP gap.
+
+### 6.1 Remediation rules
+
+Every remediation item must pass the following sequence:
+
+1. Revalidate the finding against the current `main` source, migrations, tests and current product contracts. Historical audit findings are leads, not proof that a gap still exists.
+2. Identify the root cause and affected domain boundaries, including tenant scope, authorization, transaction behavior, concurrency, audit and operational impact.
+3. Classify the work as a confirmed defect, missing capability, verification gap, documentation drift, or product decision required.
+4. Implement only when expected behavior is supported by an approved contract. Do not invent business semantics for cancellation, reversal, stock availability, reporting, or role grants.
+5. Add focused regression evidence at the correct layer. Prefer MySQL/Testcontainers for persistence, transaction and concurrency claims; HTTP tests must prove route-to-service behavior rather than merely mocked reachability.
+6. Update the relevant domain audit and this register in the same PR as source changes.
+7. Run required Backend CI, CodeQL, OSV and authenticated DAST checks. Investigate failures to root cause; do not treat blind reruns as remediation.
+8. Merge only after required checks pass and the PR head is verified unchanged.
+9. When another remediation or audit PR merges first, refresh the base, resolve documentation/source overlap deliberately, and rerun the required checks against the updated merge result.
+
+### 6.2 Parallel work lanes
+
+| Lane | Scope | Execution policy |
+|---|---|---|
+| A — Active capability audit | CAP-009, then CAP-010 onward | Continue source/test/contract audit and publish evidence-backed findings |
+| B — Earlier CAP remediation | CAP-001–008 | Revalidate and fix confirmed gaps in bounded, independently reviewable PRs |
+| C — Cross-cutting verification | Tenant isolation, authorization, temporal behavior, migrations, workers, observability | Reuse shared test infrastructure; avoid conflicting edits and duplicate coverage |
+
+### 6.3 CAP-001–008 remediation backlog
+
+The following are the current candidate workstreams. Their historical findings must be revalidated before implementation. A candidate is not considered committed scope until its acceptance contract is clear.
+
+| CAP | Candidate remediation | Initial priority | Current classification / guardrail |
+|---|---|---:|---|
+| CAP-001 | Keep the capability register, evidence links, status vocabulary and remediation traceability current | P0 | Governance work; never infer completion from file counts or merged audit-only PRs |
+| CAP-002 | Complete permission-risk-to-command traceability, tenant isolation and identity/membership lifecycle verification; resolve single-operator UMKM operating-profile gap | P0 | Mixed confirmed verification gaps and product/security decisions; do not weaken Owner or SoD restrictions without approval |
+| CAP-003 | Tenant-scoped supplier/customer/carrier management and master-data lifecycle | P1 | Candidate missing capability; first decide ownership contract and revalidate absence of application/API surfaces |
+| CAP-004 | Reservation release/reversal lifecycle, cancellation compensation, valuation/costing and negative-stock policy | P0 | High-integrity domain; business semantics and ledger invariants must be approved before implementation |
+| CAP-005 | Receiving edit/cancel/reversal, discrepancy, partial/over-receipt and lot/serial lifecycle | P0 | Distinguish missing commands from intentional immutable posted receipts; define compensation rules first |
+| CAP-006 | Putaway cancel/reopen/reversal, partial execution and movement invariants | P0 | Define safe state transitions and stock movement compensation before adding commands |
+| CAP-007 | Outbound/picking/packing/shipping cancellation and partial dispatch; transfer, count, adjustment and replenishment edge cases and HTTP authorization evidence | P0 | Multiple bounded workstreams; preserve four-eyes controls, tenant scope and posting invariants |
+| CAP-008 | Reporting catalogue, filters/date semantics, pagination/export and query performance | P1 | Product scope decision required; current operational summary is not evidence that every report is required |
+
+### 6.4 CAP-009 and later audit continuity
+
+CAP-009 remains IN PROGRESS. Its current detailed findings and safety boundaries remain in `wms-platform-administration-cap009-audit-2026-12-01.md`. Do not create the first Platform Owner, grant platform roles, enable platform JWT, expand support scopes, or change production credentials as part of routine remediation.
+
+CAP-010 onward remain audit candidates, not completed capabilities. New CAP findings must be added to the relevant audit section and linked to concrete source/test evidence.
+
+### 6.5 Remediation status ledger
+
+Use the following status vocabulary for each actionable finding:
+
+- `NEEDS_REVALIDATION` — historical finding not yet checked against current main.
+- `CONFIRMED` — current source/test evidence confirms the gap.
+- `DESIGN_REQUIRED` — expected behavior needs product/security decision.
+- `READY` — acceptance contract and implementation boundary are clear.
+- `IN_PROGRESS` — implementation or verification PR is open.
+- `BLOCKED` — dependency or explicit decision prevents safe implementation.
+- `VERIFIED` — implementation and required regression evidence are merged and rechecked on main.
+- `ACCEPTED_GAP` — explicitly deferred with documented rationale and owner.
+
+No CAP or finding may be marked COMPLETE solely because its audit document or a test-only PR was merged.
