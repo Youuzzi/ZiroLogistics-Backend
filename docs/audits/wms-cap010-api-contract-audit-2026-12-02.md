@@ -196,3 +196,73 @@ The current WMS exception advice maps authentication failures to 401 `AUTHENTICA
 - `WmsInventoryPostingMySqlIntegrationTest` is present and wires the real posting/query services; its exact assertions still need route-to-query and request-ID replay/conflict mapping.
 - Query-service page-size limit is 200, whereas the item master-data HTTP list is capped at 100. These are different endpoint contracts, not a global pagination rule.
 - No complete HTTP success-status matrix or exhaustive DTO/error matrix has yet been established for the 21 master-data routes.
+
+
+## 2.2 Source-to-route trace — receiving, stock count and inventory adjustment (2026-12-02)
+
+This pass extends the high-impact mutation trace from direct inventory posting into the workflows that legitimately create inventory movements. The controller delegates tenant and permission enforcement to its application service; the permission values below are read from the current service entry points.
+
+### Inbound receiving — `WmsInboundReceivingController`
+
+Prefix: `/api/wms/v1/tenants/current/inbound-receipts`. Five mappings:
+
+| Method + path | Permission | Request / result contract |
+|---|---|---|
+| `GET /` | `WMS_INBOUND_RECEIPT_READ` | Returns tenant-scoped receipt list |
+| `GET /{receiptPublicId}` | `WMS_INBOUND_RECEIPT_READ` | Returns receipt detail |
+| `POST /` | `WMS_INBOUND_RECEIPT_CREATE` | Warehouse, supplier, receiving location and document number required; receipt type required; optional supplier address, external reference, expected-at `LocalDateTime`, notes |
+| `POST /{receiptPublicId}/lines` | `WMS_INBOUND_RECEIPT_UPDATE` | Item public ID required; expected quantity > 0 with 4 decimal places; optional notes |
+| `POST /{receiptPublicId}/post` | `WMS_INBOUND_RECEIPT_POST` | Requires UUID requestId and 1–200 receipt lines; each line carries line public ID, received/accepted/rejected quantities, optional rejection reason, up to 200 lot allocations and up to 200 serial entries |
+
+The post command delegates accepted quantities to the inventory posting boundary using movement `RECEIPT` and workflow permission `WMS_INBOUND_RECEIPT_POST`. The inventory posting service validates the workflow-permission/movement pairing and applies the same tenant lock, persisted membership check, balance/ledger transaction and duplicate request-ID rejection. Rejected quantities are part of the receiving result but do not become available inventory through the posting legs. A duplicate posting request is conflict-rejected; no replay response was observed.
+
+Existing MySQL evidence `WmsInboundReceivingMySqlIntegrationTest.inboundReceiptsAndReferencesAreIsolatedAcrossTenants` proves selected A/B tenant isolation for receipt list/detail and foreign warehouse, supplier, location, item and receipt references with unchanged state on rejection. It does not prove every post/partial/rejection/lot/serial branch or every rollback boundary.
+
+### Inventory adjustment — `WmsInventoryAdjustmentController`
+
+Prefix: `/api/wms/v1/tenants/current`. Eight mappings:
+
+| Method + path | Permission | Contract |
+|---|---|---|
+| `GET /inventory-adjustments` | `WMS_INVENTORY_ADJUSTMENT_READ` | Tenant-scoped list |
+| `GET /inventory-adjustments/{adjustmentPublicId}` | `WMS_INVENTORY_ADJUSTMENT_READ` | Detail |
+| `POST /stock-counts/{countPublicId}/inventory-adjustments` | `WMS_INVENTORY_ADJUSTMENT_CREATE` | Creates adjustment from an approved count; document number required (max 60), optional notes (max 1000) |
+| `POST /inventory-adjustments/manual` | `WMS_INVENTORY_ADJUSTMENT_CREATE` | Manual reason-coded adjustment; document number, adjustment type, reason code/description required; 1–200 allocation rows with warehouse/location/item public IDs and quantity |
+| `POST /inventory-adjustments/{adjustmentPublicId}/submit` | `WMS_INVENTORY_ADJUSTMENT_SUBMIT` | Submit transition |
+| `POST /inventory-adjustments/{adjustmentPublicId}/approve` | `WMS_INVENTORY_ADJUSTMENT_APPROVE` | Approval notes optional, max 1000 |
+| `POST /inventory-adjustments/{adjustmentPublicId}/reject` | `WMS_INVENTORY_ADJUSTMENT_REJECT` | Rejection reason required, max 1000 |
+| `POST /inventory-adjustments/{adjustmentPublicId}/post` | `WMS_INVENTORY_ADJUSTMENT_POST` | Posts approved adjustment through inventory posting boundary |
+
+The service has a separate `postManual` entry point for approved manual adjustments; posting remains permission-gated and does not bypass active stock-count freezes. Inventory adjustment posting is linked to the underlying adjustment and, where applicable, stock-count context. The direct inventory posting endpoint does not accept adjustment movements; these must use the adjustment workflow.
+
+Evidence gap: this source trace identifies all eight methods and permissions, but does not yet establish the full HTTP response/status/error matrix, separation-of-duties rules for every approval path, or the complete MySQL rollback/idempotency behavior for each transition.
+
+### Stock count — `WmsStockCountManagementController`
+
+Prefix: `/api/wms/v1/tenants/current/stock-counts`. Eleven mappings:
+
+| Method + path | Permission | Contract |
+|---|---|---|
+| `GET /` | `WMS_STOCK_COUNT_READ` | List |
+| `GET /{countPublicId}` | `WMS_STOCK_COUNT_READ` | Detail |
+| `POST /` | `WMS_STOCK_COUNT_CREATE` | Warehouse, document number, count type/mode required; 1–100 location public IDs; optional notes |
+| `POST /{countPublicId}/plan` | `WMS_STOCK_COUNT_PLAN` | Planning transition |
+| `POST /{countPublicId}/start` | `WMS_STOCK_COUNT_START` | Starts count / snapshot workflow |
+| `POST /{countPublicId}/lines` | `WMS_STOCK_COUNT_RECORD` | Adds line with location/item public IDs, optional lot public ID and stock status |
+| `POST /{countPublicId}/lines/{linePublicId}/results` | `WMS_STOCK_COUNT_RECORD` | Records counted quantity (non-negative, 4 decimal places), optional serial IDs (max 500), notes max 1000 |
+| `POST /{countPublicId}/submit` | `WMS_STOCK_COUNT_SUBMIT` | Submit transition |
+| `POST /{countPublicId}/lines/{linePublicId}/review` | `WMS_STOCK_COUNT_REVIEW` | Reviews a line |
+| `POST /{countPublicId}/approve` | `WMS_STOCK_COUNT_APPROVE` | Approves count |
+| `POST /{countPublicId}/cancel` | `WMS_STOCK_COUNT_CANCEL` | Cancels count |
+
+The service distinguishes RECORD, REVIEW and APPROVE permissions. Its internal review/approval access snapshot treats either REVIEW or APPROVE as the reviewer capability for the relevant workflow checks; each public transition still resolves its own required permission. Count creation caps selected locations at 100. The service contains explicit plan/start/submit/review/approve/cancel state transitions and count-line/result recording.
+
+### Cross-workflow inventory boundary
+
+- Inbound receipt posting uses `WMS_INBOUND_RECEIPT_POST` with `RECEIPT`.
+- Putaway and picking use their own workflow permissions with `TRANSFER`.
+- Shipping uses `WMS_SHIPPING_SHIP` with `ISSUE`.
+- Replenishment confirmation/reversal use their dedicated workflow permissions with `TRANSFER`.
+- Direct `POST /inventory/postings` uses `WMS_INVENTORY_POST`; transfer-dispatch/receipt and adjustment movements are blocked from that generic route and must use their dedicated workflow entry points.
+
+This establishes a meaningful separation between a generic inventory posting capability and workflow-specific posting authority. It is source-level evidence; remaining MySQL/HTTP verification must still establish that every route rejects missing/foreign references without partial ledger, balance, serial, reservation, or audit side effects.
