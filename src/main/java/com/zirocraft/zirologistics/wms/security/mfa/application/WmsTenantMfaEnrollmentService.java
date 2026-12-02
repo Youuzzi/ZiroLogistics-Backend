@@ -82,12 +82,12 @@ public final class WmsTenantMfaEnrollmentService {
         Objects.requireNonNull(principal, "principal must not be null");
         UUID factorPublicId = UUID.randomUUID();
         byte[] seed = totp.generateSecret();
-        WmsTenantTotpService.EncryptedSecret encrypted = totp.encryptSecret(factorPublicId, seed);
-        Instant createdAt = clock.instant();
-        Instant expiresAt = createdAt.plus(PENDING_TTL);
-        String provisioningUri = totp.provisioningUri(
-                seed, principal.userPublicId(), ISSUER);
         try {
+            WmsTenantTotpService.EncryptedSecret encrypted = totp.encryptSecret(factorPublicId, seed);
+            Instant createdAt = clock.instant();
+            Instant expiresAt = createdAt.plus(PENDING_TTL);
+            String provisioningUri = totp.provisioningUri(
+                    seed, principal.userPublicId(), ISSUER);
             transaction.executeWithoutResult(status -> {
                 reauthentication.consume(principal, reauthenticationGrant,
                         WmsTenantMfaReauthenticationPurpose.MFA_FACTOR_ENROLLMENT);
