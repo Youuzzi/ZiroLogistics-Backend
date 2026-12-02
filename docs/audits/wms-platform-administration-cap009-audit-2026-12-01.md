@@ -174,3 +174,11 @@ Build one integration-test fixture using real platform authorization persistence
 - The MySQL integration test starts two service calls concurrently with the same tenant, SUSPEND action, operation reference, normalized reason, and actor reference.
 - It asserts one result is newly applied and the other is an idempotent replay, the tenant is SUSPENDED, the tenant version increments exactly once, and exactly one audit event exists for the operation reference.
 - This verifies the identical-request race under the MySQL-backed service transaction boundary. It does not establish ordering for conflicting concurrent payloads or inject failures at every audit/commit boundary.
+
+
+## 12. Persisted role-governance denial side-effect evidence
+
+- A new MySQL 8.4/Testcontainers integration test authenticates an active, verified platform operator with no persisted `PLATFORM_OPERATOR_ROLE_ASSIGN` grant.
+- It invokes both role assignment and role revocation through the actual `PlatformOperatorRoleAdministrationService`, using persisted target operators and roles.
+- Both operations must be denied. The test asserts the role-assignment row count is unchanged, the pre-existing target assignment remains active, the proposed assignment is absent, and no platform audit row is written for either operation reference.
+- This is persisted service-boundary evidence for role-governance denial and side-effect suppression. It is not yet an authenticated MockMvc route test; the HTTP security test still uses mocked application services and proves route authentication/delegation rather than persisted permission denial.
