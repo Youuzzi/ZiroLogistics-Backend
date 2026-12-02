@@ -387,3 +387,79 @@ The tests above are service/MySQL evidence, not proof that each corresponding HT
 3. Add route-level tests for status/body on duplicate and changed-payload requests where HTTP behavior is part of the public contract.
 4. Add direct shipping duplicate-request evidence and verify whether a request ID is actually accepted as a client idempotency key or merely a unique posting identity.
 5. Inventory generic posting currently has duplicate-key conflict behavior; any future replay behavior requires an explicit compatibility decision and migration-safe persistence contract.
+
+
+## 2.5 Source-to-route trace — warehouse, replenishment and reporting (2026-12-02)
+
+### Warehouse and location master data — `WmsWarehouseController`
+
+Prefix: `/api/wms/v1/tenants/current`. Ten mappings:
+
+| Method + path | Permission | Request / contract |
+|---|---|---|
+| `GET /warehouses` | `WMS_WAREHOUSE_READ` | Optional page >= 0 and size 1–100; if pagination is omitted, service list returns at most 200 rows ordered by warehouse code |
+| `POST /warehouses` | `WMS_WAREHOUSE_CREATE` | Code 2–64, name 2–150, country code exactly 2, timezone max 60; optional address/contact fields |
+| `GET /warehouses/{warehousePublicId}` | `WMS_WAREHOUSE_READ` | Detail |
+| `PUT /warehouses/{warehousePublicId}` | `WMS_WAREHOUSE_UPDATE` | Non-negative expectedVersion plus nested warehouse request |
+| `POST /warehouses/{warehousePublicId}/status` | `WMS_WAREHOUSE_STATUS_MANAGE` | Status max 30 and non-negative expectedVersion |
+| `GET /warehouses/{warehousePublicId}/locations` | `WMS_LOCATION_READ` | Optional page >= 0 and size 1–100; service also has an unpaged list path |
+| `POST /warehouses/{warehousePublicId}/locations` | `WMS_LOCATION_CREATE` | Code/name/type required; optional parent location, non-negative weight/volume capacity (4 decimals), UOM; pickable/receivable/mixed-SKU/mixed-lot flags and picking/putaway sequences required |
+| `GET /warehouses/{warehousePublicId}/locations/{locationPublicId}` | `WMS_LOCATION_READ` | Detail |
+| `PUT /warehouses/{warehousePublicId}/locations/{locationPublicId}` | `WMS_LOCATION_UPDATE` | Non-negative expectedVersion plus nested location request |
+| `POST /warehouses/{warehousePublicId}/locations/{locationPublicId}/status` | `WMS_LOCATION_STATUS_MANAGE` | Status and expectedVersion |
+
+Warehouse and location updates use optimistic version checks. The HTTP controller caps page size at 100; the service's unpaged warehouse query is a separate capped list path (LIMIT 200), not the paginated contract. Existing `WmsWarehouseControllerHttpTest` covers selected authentication, validation and principal-forwarding boundaries. Existing `WmsWarehouseTenantIsolationMySqlIntegrationTest.warehouseListAndDetailAreTenantScopedAndForeignLocationParentIsRejected` proves selected list/detail tenant isolation and foreign parent rejection; a complete route-by-route HTTP and MySQL matrix is not established.
+
+### Replenishment rules — `WmsReplenishmentPlanningController`
+
+Prefix: `/api/wms/v1/tenants/current/replenishment-rules`. Six mappings:
+
+| Method + path | Permission | Request / contract |
+|---|---|---|
+| `GET /` | `WMS_REPLENISHMENT_READ` | List |
+| `GET /{rulePublicId}` | `WMS_REPLENISHMENT_READ` | Detail |
+| `POST /` | `WMS_REPLENISHMENT_RULE_MANAGE` | Warehouse/item/source/destination location IDs, rule name/type required; minimumQty >= 0, replenishToQty > 0, optional maximumReplenishmentQty > 0, priority and notes |
+| `PUT /{rulePublicId}` | `WMS_REPLENISHMENT_RULE_MANAGE` | Version plus nested rule request |
+| `POST /{rulePublicId}/deactivate` | `WMS_REPLENISHMENT_RULE_MANAGE` | Version required |
+| `POST /{rulePublicId}/plan` | `WMS_REPLENISHMENT_RULE_MANAGE` plus `WMS_REPLENISHMENT_TASK_CREATE` | Optional requestedQty > 0 and notes; MANUAL requires requestedQty, MIN_MAX calculates from rule thresholds and rejects a supplied requestedQty |
+
+Rule scope is tenant-local active warehouse, stock item and distinct source/destination locations in the same warehouse. Update and deactivate use optimistic version checks. Planning locks the tenant and rejects creating another task while the rule already has an open task in DRAFT, READY, ASSIGNED or IN_PROGRESS. These are service-level invariants, not merely DTO validation.
+
+### Replenishment task and confirmation — `WmsReplenishmentTaskController`
+
+Seven task routes plus confirmation reversal:
+
+| Method + path | Permission | Request / contract |
+|---|---|---|
+| `GET /replenishment-tasks` | `WMS_REPLENISHMENT_READ` | List |
+| `GET /replenishment-tasks/{taskPublicId}` | `WMS_REPLENISHMENT_READ` | Detail |
+| `POST /replenishment-tasks` | `WMS_REPLENISHMENT_TASK_CREATE` | Warehouse ID and 1–100 lines; each line requires item/source/destination IDs and quantity > 0 (4 decimals), optional lot/notes |
+| `POST /replenishment-tasks/{taskPublicId}/release` | `WMS_REPLENISHMENT_TASK_RELEASE` | Version required |
+| `POST /replenishment-tasks/{taskPublicId}/assign` | `WMS_REPLENISHMENT_TASK_ASSIGN` | Version and assignee membership ID required |
+| `POST /replenishment-tasks/{taskPublicId}/start` | `WMS_REPLENISHMENT_TASK_START` | Version required |
+| `POST /replenishment-tasks/{taskPublicId}/confirm` | `WMS_REPLENISHMENT_TASK_CONFIRM` | UUID requestId, lineNumber, quantity > 0 (4 decimals), optional serial IDs and notes |
+| `POST /replenishment-confirmations/{confirmationPublicId}/reverse` | `WMS_REPLENISHMENT_CONFIRMATION_REVERSE` | UUID requestId and optional notes |
+
+Additional task route: `POST /replenishment-tasks/{taskPublicId}/cancel` requires `WMS_REPLENISHMENT_TASK_CANCEL`, version and a non-empty reason (max 1000). The controller therefore exposes eight task/confirmation routes in total, not seven.
+
+Confirmation moves inventory using `TRANSFER`; serial-tracked confirmations split the request into deterministic per-serial posting request IDs. Confirmation rejects quantities above the remaining planned amount and validates serial identity count against whole-unit quantity. Reversal is explicitly separated by `WMS_REPLENISHMENT_CONFIRMATION_REVERSE`, requires an independent actor from the original confirmation, and rejects an already reversed confirmation. These rules are sensitive to the persisted confirmation and inventory ledger state.
+
+Existing `WmsReplenishmentPlanningMySqlIntegrationTest` covers tenant-boundary cases for manual task read/create and represented resources. `WmsReplenishmentConcurrencyMySqlIntegrationTest` exercises concurrency conflicts. Dedicated controller HTTP tests for the rule and task controllers were not located in the inspected route test inventory. Exact HTTP status/body for version conflict, duplicate request ID and reversal rejection still needs route-level proof.
+
+### Operational reporting — `WmsOperationalReportingController`
+
+Prefix: `/api/wms/v1/tenants/current/reports`. One mapping:
+
+| Method + path | Permission | Response contract |
+|---|---|---|
+| `GET /operational-summary` | `WMS_OPERATIONAL_REPORT_READ` | `generatedAtUtc`, `statusScope=ALL_TENANT_DOCUMENTS_CURRENT_STATUS`, `inventoryPosition` (onHandQty, reservedQty, availableQty, distinctItemCount, warehousesWithInventoryCount), and `workflowDocumentsByStatus` grouped by workflow source/status |
+
+The service resolves persisted membership and compares user, tenant, membership and public IDs against the authenticated principal before checking the reporting permission. Inventory position is tenant-filtered. Workflow status counts are read from the configured workflow source tables for that tenant. The response is a current-state summary, not a historical as-of report or movement/aging/expiry report. `generatedAtUtc` is read from MySQL `UTC_TIMESTAMP(6)` and converted to an instant.
+
+Existing `WmsOperationalReportingMySqlTenantIsolationTest.operationalInventorySummaryIncludesOnlyTheAuthenticatedTenantsInventory` proves tenant A's summary excludes tenant B inventory. This does not prove every workflow count source, reporting permission-denial HTTP response, or historical report semantics. The controller exposes no query parameters, pagination or export contract.
+
+### Replenishment request identity and reversal caveats
+
+- Replenishment confirmation and reversal accept a UUID requestId and persist it on the confirmation row; duplicate-key reuse is converted to a state conflict. No replay response was identified in the service path reviewed.
+- Serial-tracked confirmation derives one deterministic inventory-posting UUID per serial from the client request ID and serial identity. This is an internal posting detail; clients should still send one stable requestId for the entire confirmation command.
+- Reversal requires an actor different from both the original membership and original user, and only one reversal may reference an original confirmation. The route contract should surface these business conflicts consistently, but dedicated HTTP tests are still missing from the inspected test inventory.
