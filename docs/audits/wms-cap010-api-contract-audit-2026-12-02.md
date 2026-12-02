@@ -492,7 +492,7 @@ Platform routes are source-traced here, but the current CAP-009 evidence still r
 
 - Tenant role HTTP tests use mocked service boundaries; add persisted permission-denial and side-effect-free HTTP integration coverage for role assignment, permission replacement and owner-role protection.
 - Invitation HTTP tests cover key auth boundaries; add full route response/error contracts for invite issuance and token acceptance, including expired/replayed token mapping.
-- Password change has MySQL lifecycle evidence but no dedicated controller HTTP contract test located.
+- `WmsPasswordChangeControllerHttpTest` verifies the route remains registered when anonymous auth endpoints are disabled and rejects an unauthenticated request with 401. It does not exercise an authenticated password-change payload, service forwarding, validation or the 204 success response.
 - Platform control-plane routes need authenticated HTTP tests through the actual platform security chain, including persisted permission denial, MFA freshness, support-grant self-approval rejection and audit rollback. Existing mocked service tests do not replace this.
 - Platform pagination bounds/defaults and validation/error response schemas need an endpoint-specific contract matrix; controller records currently lack Bean Validation annotations.
 
