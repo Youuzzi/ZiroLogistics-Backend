@@ -31,7 +31,7 @@
 - The reporting MySQL tenant-isolation integration test asserts the returned Java value is `Instant` and the serialized JSON timestamp ends in `Z`. This verifies the API representation for that tested path; it is not a global certification of every reporting timestamp or database session.
 
 ### Business schedule fields
-- Inbound `expectedAt`, outbound `scheduledAt`, and inter-warehouse transfer `scheduledAt` are API/database `LocalDateTime` fields.
+- Inbound `expectedAt`, outbound `scheduledAt`, putaway `plannedAt`, and inter-warehouse transfer `scheduledAt` are API/database `LocalDateTime` fields. Platform operator role `expiresAtUtc` is also exposed as `LocalDateTime` and compared to the UTC database clock.
 - The API contract currently does not specify timezone, offset, DST gap/overlap behavior, or whether these values represent tenant-local wall-clock schedules or instants. Do not change these fields to an instant representation without a compatibility decision.
 
 ## 2. Preliminary risk assessment
@@ -73,7 +73,7 @@ The preliminary findings above have been updated with the following merged chang
 
 ### Remaining verification boundaries
 
-- The above changes do not settle the tenant-local schedule contract for inbound, outbound, or inter-warehouse `LocalDateTime` fields.
+- The above changes do not settle the tenant-local schedule contract for inbound, outbound, putaway, or inter-warehouse `LocalDateTime` fields.
 - ORM `@CreationTimestamp`/`@UpdateTimestamp`, all `CURRENT_TIMESTAMP(6)` defaults, and all WMS SQL temporal expressions still require systematic review and targeted tests.
 - Worker multi-instance behavior, lease expiry during slow delivery, and broader timezone-skew stress remain unverified.
 - The audit remains preliminary and must not be represented as full temporal or production-runtime certification.
