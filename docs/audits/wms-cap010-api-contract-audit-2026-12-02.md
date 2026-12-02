@@ -591,6 +591,41 @@ Other inventory master-data collection caps include:
 5. New paginated query methods use endpoint-specific count and ordering logic. Before changing any list contract, verify that count predicates exactly match row filters, orderings are deterministic under ties, tenant predicates cover both query and count, and offset arithmetic cannot overflow.
 6. No blanket pagination rollout is authorized by this audit. Choose pagination or cursor semantics per endpoint after considering collection growth, stable ordering, response compatibility and expected client use.
 
+### 2.9.1 Pagination query parity and deterministic ordering (deeper source pass)
+
+The following checks were traced against the current main services (base commit 13b8988d):
+
+| Query family | Count/data predicate parity | Ordering evidence | Remaining limitation |
+|---|---|---|---|
+| Inventory balances | Count and row query share the same dynamically-built tenant/filter predicate and the same required item/warehouse/location joins. The row query adds only a left join to lots for projection. | `ORDER BY b.id` uses the balance row's unique surrogate key. | Count is currently read as Java `Integer`, unlike several other page queries using `Long`; very large result cardinality can overflow before serialization. |
+| Inventory ledger | Count and row query share the same tenant/filter predicate and the same required item/warehouse/location joins. Optional lot/serial/actor joins are projection-only. | `ORDER BY g.occurred_at DESC, g.id DESC` has an explicit unique tie-breaker. | Count is currently read as Java `Integer`; large-history cardinality needs a `Long` contract or a documented ceiling. |
+| Items (opt-in page) | Count is tenant-scoped; page query is also tenant-scoped. The inspected page method does not add a request filter that would diverge from the count. | `ORDER BY i.sku, i.id` has a unique tie-breaker. | Legacy array query sorts by SKU and is capped at 500; verify the tenant-unique SKU constraint before relying on SKU-only ordering as deterministic. |
+| Warehouses (opt-in page) | Count and page query both constrain `tenant_id` and have no additional request filter. | Page query uses `ORDER BY warehouse_code, id`; legacy array uses `warehouse_code` only. | Confirm the database uniqueness constraint for tenant + warehouse code; legacy ordering itself does not state a tie-breaker. |
+| Roles | Tenant predicate is applied to the returned rows; this endpoint does not issue a total-count query. | `ORDER BY is_system_role DESC, role_name, role_code`; role code is intended to be tenant-unique. | Bare-array pages expose no total/has-next metadata; verify uniqueness is enforced by the active schema, not just service pre-check. |
+| Stock transfers | Tenant predicate is applied to the returned rows; this endpoint does not issue a total-count query. | `ORDER BY created_at DESC, id DESC` has an explicit unique tie-breaker. | Bare-array pages expose no total/has-next metadata. |
+
+The item, warehouse, role and transfer services also bound page sizes and calculate offsets with widened arithmetic before passing a JDBC offset. Inventory balance/ledger use a bounded page helper with a safe offset check. This establishes source-level input bounds, not a performance guarantee: deep offsets can still become expensive, and no representative EXPLAIN/high-cardinality benchmark is part of this pass.
+
+The master-data fixed caps remain truncation boundaries rather than pagination: UOM 200, categories 500, legacy items 500, identifiers 200 per item, conversions 200 per item, and lots 500 per item. Several are ordered by a natural code/number only; deterministic tie behavior depends on the corresponding tenant-scoped uniqueness constraint. Do not claim a universal deterministic-order guarantee until those constraints and actual query plans have been checked together.
+
+### 2.9.2 Optimistic version contract — source-level evidence
+
+The current source has two distinct mechanisms which must not be conflated:
+
+1. JPA entities `TenantEntity`, `UserEntity`, `TenantMembershipEntity`, and `RoleEntity` declare Hibernate `@Version` fields.
+2. Several application services use direct `JdbcTemplate` writes. Those statements do not automatically invoke Hibernate's `@Version` handling; where optimistic concurrency is required, the service must compare the caller's expected version and include the version in the SQL update predicate (or provide an equivalent lock/serialization guarantee).
+
+Verified examples from current source:
+
+| Resource / operation | Version behavior | Evidence boundary |
+|---|---|---|
+| Tenant profile update | Request requires non-null, non-negative `expectedVersion`; service compares it with the loaded tenant entity version before saving. The entity has JPA `@Version`. | Source-level check is confirmed; verify the actual HTTP stale-write status/body and a concurrent MySQL update test before claiming endpoint-level concurrency proof. |
+| Warehouse update/status | Request supplies `expectedVersion`; service compares current version and executes tenant/public-ID/version-qualified SQL, incrementing `version` atomically. | Direct JDBC optimistic guard is source-confirmed; route-level stale-version response test remains to be inventoried. |
+| Item/category/lot update and status | Services compare current version and use tenant/resource/version-qualified SQL updates which increment version; zero updated rows becomes a version conflict. | Source-confirmed for the inspected update/status methods; do not infer that every nested master-data mutation has the same contract. |
+| Role update/deactivate/permission replacement | Update/deactivate compare `expectedVersion`; SQL increments role version. Permission replacement checks the supplied version and increments it as part of the permission-set change. | Verify whether every mutation's update predicate includes the version and whether tenant-row locking serializes concurrent writers; the permission-replacement update currently identifies the role by ID after the earlier version check. |
+| Replenishment task confirmation | SQL transition includes tenant, task ID, expected status and expected version; a row count other than one is a conflict. | Stronger atomic conditional-update pattern; command requestId semantics are separately documented in §2.4. |
+
+The JPA `@Version` declaration alone is not evidence that all SQL writes are optimistic-lock protected. In particular, any direct JDBC mutation of an entity table must be reviewed for explicit version comparison/increment, a documented pessimistic lock, or an intentional non-versioned append-only operation. The API reference should expose `expectedVersion` only on routes that actually require it, and document stale-write conflict semantics without assuming all WMS mutations share one version protocol.
 ### 2.10 HTTP error advice and response-envelope differences
 
 The current WMS tenant API and platform control-plane API do not share one error envelope.
