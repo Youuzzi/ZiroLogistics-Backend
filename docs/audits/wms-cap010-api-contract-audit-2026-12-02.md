@@ -169,7 +169,7 @@ Prefix: `/api/wms/v1/tenants/current/inbound-receipts`. Five mappings:
 
 The post command delegates accepted quantities to the inventory posting boundary using movement `RECEIPT` and workflow permission `WMS_INBOUND_RECEIPT_POST`. The inventory posting service validates the workflow-permission/movement pairing and applies the same tenant lock, persisted membership check, balance/ledger transaction and duplicate request-ID rejection. Rejected quantities are part of the receiving result but do not become available inventory through the posting legs. A duplicate posting request is conflict-rejected; no replay response was observed.
 
-Existing MySQL evidence `WmsInboundReceivingMySqlIntegrationTest.inboundReceiptsAndReferencesAreIsolatedAcrossTenants` proves selected A/B tenant isolation for receipt list/detail and foreign warehouse, supplier, location, item and receipt references with unchanged state on rejection. It does not prove every post/partial/rejection/lot/serial branch or every rollback boundary.
+HTTP boundary evidence: `WmsInboundOutboundHttpAuthBoundaryTest` rejects anonymous receipt list, create and post requests before the mocked receiving service is invoked. Existing MySQL evidence `WmsInboundReceivingMySqlIntegrationTest.inboundReceiptsAndReferencesAreIsolatedAcrossTenants` proves selected A/B tenant isolation for receipt list/detail and foreign warehouse, supplier, location, item and receipt references with unchanged state on rejection. It does not prove authenticated route forwarding for every command, every post/partial/rejection/lot/serial branch or every rollback boundary.
 
 #### Inventory adjustment — `WmsInventoryAdjustmentController`
 
@@ -188,7 +188,7 @@ Prefix: `/api/wms/v1/tenants/current`. Eight mappings:
 
 The service has a separate `postManual` entry point for approved manual adjustments; posting remains permission-gated and does not bypass active stock-count freezes. Inventory adjustment posting is linked to the underlying adjustment and, where applicable, stock-count context. The direct inventory posting endpoint does not accept adjustment movements; these must use the adjustment workflow.
 
-Evidence gap: this source trace identifies all eight methods and permissions, but does not yet establish the full HTTP response/status/error matrix, separation-of-duties rules for every approval path, or the complete MySQL rollback/idempotency behavior for each transition.
+HTTP boundary evidence: `WmsAdjustmentShippingHttpBoundaryTest` rejects anonymous adjustment list and manual-create requests before the mocked service is invoked. `WmsAdjustmentShippingTenantBoundaryTest` verifies selected foreign adjustment/shipment IDs are tenant-scoped at service level. `WmsStockCountMySqlIntegrationTest` also verifies adjustment read APIs are tenant-scoped. These tests do not yet establish authenticated route forwarding, the full HTTP response/status/error matrix, separation-of-duties for every approval path, or complete rollback/idempotency behavior for each transition.
 
 #### Stock count — `WmsStockCountManagementController`
 
@@ -208,7 +208,7 @@ Prefix: `/api/wms/v1/tenants/current/stock-counts`. Eleven mappings:
 | `POST /{countPublicId}/approve` | `WMS_STOCK_COUNT_APPROVE` | Approves count |
 | `POST /{countPublicId}/cancel` | `WMS_STOCK_COUNT_CANCEL` | Cancels count |
 
-The service distinguishes RECORD, REVIEW and APPROVE permissions. Its internal review/approval access snapshot treats either REVIEW or APPROVE as the reviewer capability for the relevant workflow checks; each public transition still resolves its own required permission. Count creation caps selected locations at 100. The service contains explicit plan/start/submit/review/approve/cancel state transitions and count-line/result recording.
+The service distinguishes RECORD, REVIEW and APPROVE permissions. Its internal review/approval access snapshot treats either REVIEW or APPROVE as the reviewer capability for the relevant workflow checks; each public transition still resolves its own required permission. Count creation caps selected locations at 100. The service contains explicit plan/start/submit/review/approve/cancel state transitions and count-line/result recording. `WmsStockCountPackingHttpBoundaryTest` rejects anonymous stock-count list/create requests before invoking the mocked service. `WmsStockCountMySqlIntegrationTest` provides stronger service/MySQL evidence for tenant isolation, location freezes, reservation blocking, audit events, blind-count visibility, recount and cross-workflow inventory reconciliation; it is not a full authenticated HTTP contract test.
 
 #### Cross-workflow inventory boundary
 
@@ -397,7 +397,7 @@ Additional task route: `POST /replenishment-tasks/{taskPublicId}/cancel` require
 
 Confirmation moves inventory using `TRANSFER`; serial-tracked confirmations split the request into deterministic per-serial posting request IDs. Confirmation rejects quantities above the remaining planned amount and validates serial identity count against whole-unit quantity. Reversal is explicitly separated by `WMS_REPLENISHMENT_CONFIRMATION_REVERSE`, requires an independent actor from the original confirmation, and rejects an already reversed confirmation. These rules are sensitive to the persisted confirmation and inventory ledger state.
 
-Existing `WmsReplenishmentPlanningMySqlIntegrationTest` covers tenant-boundary cases for manual task read/create and represented resources. `WmsReplenishmentConcurrencyMySqlIntegrationTest` exercises concurrency conflicts. Dedicated controller HTTP tests for the rule and task controllers were not located in the inspected route test inventory. Exact HTTP status/body for version conflict, duplicate request ID and reversal rejection still needs route-level proof.
+HTTP boundary evidence: `WmsReplenishmentHttpBoundaryTest` rejects anonymous rule list/detail and task list/detail requests before invoking the mocked services; it does not exercise mutation routes. Existing `WmsReplenishmentPlanningMySqlIntegrationTest` covers tenant-boundary cases for manual task read/create and represented resources. `WmsReplenishmentConcurrencyMySqlIntegrationTest` exercises concurrency conflicts. Exact HTTP status/body for version conflict, duplicate request ID and reversal rejection still needs route-level proof.
 
 #### Operational reporting — `WmsOperationalReportingController`
 
@@ -409,7 +409,7 @@ Prefix: `/api/wms/v1/tenants/current/reports`. One mapping:
 
 The service resolves persisted membership and compares user, tenant, membership and public IDs against the authenticated principal before checking the reporting permission. Inventory position is tenant-filtered. Workflow status counts are read from the configured workflow source tables for that tenant. The response is a current-state summary, not a historical as-of report or movement/aging/expiry report. `generatedAtUtc` is read from MySQL `UTC_TIMESTAMP(6)` and converted to an instant.
 
-Existing `WmsOperationalReportingMySqlTenantIsolationTest.operationalInventorySummaryIncludesOnlyTheAuthenticatedTenantsInventory` proves tenant A's summary excludes tenant B inventory. This does not prove every workflow count source, reporting permission-denial HTTP response, or historical report semantics. The controller exposes no query parameters, pagination or export contract.
+`WmsOperationalReportingHttpBoundaryTest` rejects anonymous summary requests before invoking the mocked service. Existing `WmsOperationalReportingMySqlTenantIsolationTest.operationalInventorySummaryIncludesOnlyTheAuthenticatedTenantsInventory` proves tenant A's summary excludes tenant B inventory. This does not prove every workflow count source, persisted permission-denial through the real HTTP path, or historical report semantics. The controller exposes no query parameters, pagination or export contract.
 
 #### Replenishment request identity and reversal caveats
 
@@ -513,7 +513,7 @@ Prefix: `/api/wms/v1/tenants/current/packing-sessions`. Ten mappings:
 | `POST /{sessionPublicId}/packages/{packagePublicId}/seal` | `WMS_PACKING_SEAL` | Seal transition |
 | `POST /{sessionPublicId}/complete` | `WMS_PACKING_COMPLETE` | Complete transition |
 
-Packing package-line insertion catches duplicate request UUID and rejects reuse; the current MySQL test `WmsOutboundShipmentMySqlIntegrationTest.duplicatePickingAndPackingRequestIdsCannotRepeatWorkflowEffects` asserts that repeated package-line command does not repeat workflow effects. Packing also requires picked quantities and sealed packages before shipment can become packed, preserves serial traceability, prevents packing the same serial twice, and rejects foreign/cross-session package and serial references without creating package evidence. These are MySQL service-level tests in the outbound integration suite; a dedicated packing controller HTTP test was not located in the inspected route inventory.
+Packing package-line insertion catches duplicate request UUID and rejects reuse; the current MySQL test `WmsOutboundShipmentMySqlIntegrationTest.duplicatePickingAndPackingRequestIdsCannotRepeatWorkflowEffects` asserts that repeated package-line command does not repeat workflow effects. Packing also requires picked quantities and sealed packages before shipment can become packed, preserves serial traceability, prevents packing the same serial twice, and rejects foreign/cross-session package and serial references without creating package evidence. These are MySQL service-level tests in the outbound integration suite. `WmsStockCountPackingHttpBoundaryTest` rejects anonymous packing list/create requests before invoking the mocked service. HTTP coverage is auth-boundary only; authenticated package/line/seal/complete request and response behavior remains unverified.
 
 The controller exposes a map/list response shape with Spring's default 200 for successful non-void commands. The public contract still needs route-level tests for status/error mapping, request ID reuse, package dimensions/UOM validation and nested parent-child authorization.
 
