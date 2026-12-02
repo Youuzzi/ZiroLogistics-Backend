@@ -1,7 +1,7 @@
 # CAP-010 — API Contract, Pagination and Temporal Semantics Audit
 
-**Date:** 2026-12-02  
-**Status:** IN PROGRESS — documentation baseline reviewed; controller/DTO/query trace and runtime contract verification remain open.  
+**Date:** 2026-12-02
+**Status:** IN PROGRESS — documentation baseline reviewed; controller/DTO/query trace and runtime contract verification remain open.
 **Scope:** WMS v1 HTTP method/path contracts, request/response DTOs, error mapping, collection bounds, idempotency/version semantics, and temporal interpretation.
 
 ## Executive result
