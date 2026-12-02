@@ -596,7 +596,7 @@ WMS advice maps `IllegalStateException` and data-integrity violations to 409. Pl
 
 Both `WmsSecurityConfiguration` and `PlatformSecurityConfiguration` configure Spring's `BearerTokenAuthenticationEntryPoint` for resource-server authentication. A filter-chain 401 (missing/invalid bearer token, including a tenant-audience token sent to the platform chain) is therefore not the same response path as an exception handled by either `@RestControllerAdvice`. Current HTTP boundary tests assert the 401 status but do not assert a JSON error body for this filter-chain path. Do not promise `{code,message}` or `{code,message,correlationId}` for every 401 until the security entry-point response is explicitly tested and documented.
 
-The WMS API reference should state that its common error body has no correlationId. The platform API reference should state its distinct error body and generated correlation ID. The exact exception-to-status path still needs route-level tests for every route family; advice source inspection alone is not endpoint-level HTTP proof.
+`WmsApiErrorContractTest` verifies generic MVC-probe mappings for 400, 403, 404, 409 and 500, including redaction; it does not exercise the full set of real workflow routes or the filter-chain 401 body. `PlatformControlPlaneExceptionHandlerTest` verifies selected 400, 405, 409, 415 and 500 envelope paths; it does not establish every platform route's exception mapping. The WMS API reference should state that its MVC-advice error body has no correlationId. The platform API reference should state its distinct advice body and generated correlation ID. Advice unit tests and source inspection alone are not endpoint-level HTTP proof.
 
 ## 3. Initial gap register
 
