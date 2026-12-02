@@ -3,6 +3,7 @@ package com.zirocraft.zirologistics.wms.platform.tenancy.application;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zirocraft.zirologistics.wms.platform.authorization.application.PlatformPermissionEvaluator;
 import com.zirocraft.zirologistics.wms.platform.security.PlatformAuthenticatedPrincipal;
+import com.zirocraft.zirologistics.wms.security.application.WmsAuthenticatedPrincipal;
 import com.zirocraft.zirologistics.wms.tenancy.application.WmsTenantLifecycleAction;
 import com.zirocraft.zirologistics.wms.tenancy.application.WmsTenantLifecycleResult;
 import com.zirocraft.zirologistics.wms.tenancy.application.WmsTenantLifecycleService;
@@ -86,6 +87,20 @@ class PlatformTenantLifecycleApplicationServiceTest {
     @Test
     void rejectsMissingOrNonPlatformAuthentication() {
         SecurityContextHolder.clearContext();
+
+        assertThatThrownBy(() -> service.transition(new PlatformTenantLifecycleRequest(
+                WmsTenantLifecycleAction.SUSPEND, tenantId,
+                "Verified operational reason for suspension", operationRef, null)))
+                .isInstanceOf(PlatformTenantLifecycleAccessDeniedException.class);
+
+        verifyNoInteractions(permissions, lifecycle, jdbc);
+    }
+
+    @Test
+    void rejectsWmsPrincipalBeforePermissionLookupLifecycleOrDatabaseAccess() {
+        SecurityContextHolder.getContext().setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
+                new WmsAuthenticatedPrincipal("wms-user", 77L, "wms-tenant", 88L, "wms-membership",
+                        java.util.Set.of("PLATFORM_TENANT_SUSPEND")), null, java.util.List.of()));
 
         assertThatThrownBy(() -> service.transition(new PlatformTenantLifecycleRequest(
                 WmsTenantLifecycleAction.SUSPEND, tenantId,
