@@ -1,0 +1,105 @@
+# CAP-002 — C1 High-Risk Action Method Traces
+
+**Date:** 2026-12-03  
+**Status:** IN PROGRESS — five C1 action families traced through service methods; authenticated HTTP permission matrix and action-time MFA remain unproven.  
+**Baseline:** `main` after PR #516.  
+**Scope:** Source-backed method-level trace for direct inventory posting, outbound allocation/reservation, picking confirmation, putaway confirmation, and replenishment confirmation. This is a bounded review, not a complete authorization certification.
+
+## 1. Executive findings
+
+Five C1 permissions in the registry are marked `freshMfaRequired=true`, `auditRequired=true`, and have no named SoD group:
+
+- `WMS_INVENTORY_POST`
+- `WMS_INVENTORY_RESERVE`
+- `WMS_OUTBOUND_SHIPMENT_ALLOCATE`
+- `WMS_PICKING_CONFIRM`
+- `WMS_PUTAWAY_CONFIRM`
+- `WMS_REPLENISHMENT_TASK_CONFIRM`
+
+The six codes above are all classified as C1 in `WmsTenantPermissionRiskRegistry`. The reviewed service paths do enforce operation-specific persisted permissions and write transactional audit evidence. However, the reviewed action methods do not invoke a fresh-MFA verifier or consume the risk-registry metadata. This is consistent with the bounded registry-consumer search recorded in the CAP-002 risk map; it is not a claim that no MFA logic exists anywhere in the repository.
+
+A further authorization contract is implicit in the service call graph: outbound allocation requires both `WMS_OUTBOUND_SHIPMENT_ALLOCATE` and `WMS_INVENTORY_RESERVE`; picking confirmation requires both `WMS_PICKING_CONFIRM` and `WMS_INVENTORY_RESERVE`, because picking calls the reservation service's `consume` method and that method uses the same permission gate as `reserve`. The current `SYS_OUTBOUND_OPERATOR` role template grants all of these permissions, so this is not currently a demonstrated role-template outage. It is an implicit service dependency that must be documented and tested explicitly.
+
+## 2. Method-level traces
+
+### 2.1 Direct inventory posting — `WMS_INVENTORY_POST`
+
+- **HTTP:** `POST /api/wms/v1/tenants/current/inventory/postings`
+- **Controller:** `WmsInventoryController.post` forwards the authenticated `WmsAuthenticatedPrincipal` and request command.
+- **Service:** `WmsInventoryPostingService.post` delegates to `postInternal(..., "WMS_INVENTORY_POST")`.
+- **Authorization:** `postInternal` resolves the live membership and checks the exact required permission. Tenant lock is acquired before permission resolution to serialize role/membership changes against posting.
+- **Persistence:** tenant-scoped warehouse/location/item/lot/serial resolution and locking; balance updates; immutable inventory-ledger inserts; serial transitions; `tenant_audit_events` write.
+- **Transaction:** `@Transactional`; balance, ledger, serial and audit changes share the transaction.
+- **Evidence:** `WmsInventoryPostingMySqlIntegrationTest.postsActualQuantitiesAndRejectsDuplicateRequestWithoutDoublePosting`, `auditFailureAfterInventoryLedgerWritesRollsBackTheEntirePosting`, `inventoryPostingWaitsForConcurrentPermissionRevocationBeforeResolvingAccess`, and cross-tenant reference denial tests.
+- **Gap:** the method checks `WMS_INVENTORY_POST` but does not demonstrate the registry's `freshMfaRequired` requirement at action time. Existing service tests cover permission revocation and audit rollback, but not an MFA-present/MFA-absent action contract or authenticated HTTP permission matrix.
+
+### 2.2 Outbound allocation — `WMS_OUTBOUND_SHIPMENT_ALLOCATE` + `WMS_INVENTORY_RESERVE`
+
+- **HTTP:** `POST /api/wms/v1/tenants/current/outbound-shipments/{shipmentPublicId}/lines/{linePublicId}/allocations`
+- **Controller:** `WmsOutboundShipmentController.allocate` forwards the principal and allocation command.
+- **Service:** `WmsOutboundShipmentService.allocate` checks `WMS_OUTBOUND_SHIPMENT_ALLOCATE`, requires a DRAFT shipment, and resolves the line under the tenant-owned shipment.
+- **Nested boundary:** for every allocation row it calls `WmsInventoryReservationService.reserve`, which independently checks `WMS_INVENTORY_RESERVE`.
+- **Persistence:** reservation locks tenant, warehouse, location, item, optional lot, serials and balance bucket; increments `inventory_balances.reserved_qty`. The outer service writes outbound allocation rows, serial links, line allocated quantity, and an outbound audit event.
+- **Transaction:** both service calls are transactional and participate in the outer allocation transaction; failures roll back reservation and shipment allocation together.
+- **Evidence:** `WmsOutboundShipmentMySqlIntegrationTest.partialAllocationReservesStockAndReleaseRequiresFullAllocation`, `overAllocationRollsBackReservationAndAllocationRows`, `outboundAllocationRejectsForeignTenantNestedShipmentLineWithoutReservingStock`, `outboundAllocationRejectsMixedTenantBulkSerialIdsAtomically`, and `WmsInventoryPostingMySqlIntegrationTest` reservation concurrency/race cases.
+- **Gap:** no identified test isolates the two permission gates (allocate present/reserve absent, and vice versa). The service contract currently requires both. The registry metadata marks both as fresh-MFA-required, but no action-time MFA check is shown in either method.
+
+### 2.3 Picking confirmation — `WMS_PICKING_CONFIRM` + implicit `WMS_INVENTORY_RESERVE`
+
+- **HTTP:** `POST /api/wms/v1/tenants/current/picking-tasks/{taskPublicId}/lines/{lineNumber}/confirm`
+- **Controller:** `WmsPickingManagementController.confirm` forwards the principal and validated request.
+- **Service:** `WmsPickingManagementService.confirm` checks `WMS_PICKING_CONFIRM`, verifies task state and assigned membership, locks the picking line and validates quantity, serial allocation and staging location.
+- **Nested boundary:** it calls `WmsInventoryReservationService.consume`; the shared reservation access resolver also checks `WMS_INVENTORY_RESERVE`. It then calls `WmsInventoryPostingService.postFromWorkflow(..., "WMS_PICKING_CONFIRM")`, which restricts the workflow permission to TRANSFER movement and rechecks that exact permission.
+- **Persistence:** picking confirmation, reserved quantity decrement, paired source/staging inventory posting, ledger, serial movement, picking task/line, outbound allocation/line/shipment progress, and audit evidence are updated inside the transaction.
+- **Evidence:** `WmsOutboundShipmentMySqlIntegrationTest.pickingConsumesReservationAndMovesStockToStagingAtomically`, `pickingRejectsMixedTenantSerialIdsWithoutChangingPickingOrInventoryState`, `duplicatePickingAndPackingRequestIdsCannotRepeatWorkflowEffects`. The fixture role deliberately grants both `WMS_PICKING_CONFIRM` and `WMS_INVENTORY_RESERVE`.
+- **Gap:** no negative test proves the intended permission contract when only one of those two permissions is present. This is an implicit dependency, not a demonstrated bypass. The action also lacks demonstrated fresh-MFA enforcement.
+
+### 2.4 Putaway confirmation — `WMS_PUTAWAY_CONFIRM`
+
+- **HTTP:** `POST /api/wms/v1/tenants/current/putaway-tasks/{taskPublicId}/lines/{linePublicId}/confirm`
+- **Controller:** `WmsPutawayManagementController.confirm` forwards the principal and validated confirmation command.
+- **Service:** `WmsPutawayManagementService.confirm` checks `WMS_PUTAWAY_CONFIRM`, validates assigned membership, task/line ownership, source receipt evidence, destination warehouse/location, serial selection and confirmation idempotency.
+- **Nested boundary:** inventory movement is delegated to `WmsInventoryPostingService.postFromWorkflow(..., "WMS_PUTAWAY_CONFIRM")`, which allows TRANSFER movement for this permission and rechecks the exact persisted permission.
+- **Persistence:** inventory balances/ledger/serial state, putaway confirmation, line/task quantities and status, and audit events are written in the transaction.
+- **Evidence:** `WmsPutawayManagementMySqlIntegrationTest.partialConfirmationsMoveStockAndCompleteTaskOnlyAfterPlannedQuantityIsMoved`, `retryingTheSamePutawayRequestReturnsOriginalConfirmationWithoutMovingStockAgain`, `overConfirmationIsRejectedWithoutPostingAnyInventoryMovement`, `serialTrackedPutawayMovesOnlyTheSelectedReceiptSerial`, and foreign-tenant line denial.
+- **Gap:** service-level workflow evidence exists, but no action-time fresh-MFA proof or complete authenticated HTTP permission-denial matrix was identified.
+
+### 2.5 Replenishment confirmation — `WMS_REPLENISHMENT_TASK_CONFIRM`
+
+- **HTTP:** `POST /api/wms/v1/tenants/current/replenishment-tasks/{taskPublicId}/confirm`
+- **Controller:** `WmsReplenishmentTaskController.confirm` forwards the principal and validated command.
+- **Service:** `WmsReplenishmentTaskService.confirm` checks `WMS_REPLENISHMENT_TASK_CONFIRM`, locks the active tenant, task and line, validates task state, remaining planned quantity and serial identity.
+- **Nested boundary:** calls `WmsInventoryPostingService.postFromWorkflow(..., "WMS_REPLENISHMENT_TASK_CONFIRM")`, which permits TRANSFER movement for this exact workflow permission and rechecks it.
+- **Persistence:** paired source/destination inventory posting, ledger/serial movement, confirmation record, task-line quantity/status, task status and tenant audit event are written in the transaction.
+- **Evidence:** `WmsReplenishmentConcurrencyMySqlIntegrationTest.simultaneousConfirmationsFromDifferentTasksCannotOversellSharedSourceBucket`, `simultaneousConfirmationsAgainstSameLineCannotExceedPlannedQuantity`, `duplicateReplenishmentConfirmationRequestCannotMoveStockTwice`, plus tenant-isolation coverage.
+- **Gap:** no action-time fresh-MFA proof. `WmsReplenishmentHttpBoundaryTest` has only unauthenticated list/detail rejection for task routes; authenticated mutation authorization/forwarding is not established by that boundary test.
+
+## 3. Cross-cutting authorization observations
+
+| Observation | Evidence | Classification |
+|---|---|---|
+| All six C1 permissions above have `freshMfaRequired=true`, `auditRequired=true`, and no named SoD group in the registry | `WmsTenantPermissionRiskRegistry` | Registry policy metadata |
+| The reviewed service methods check persisted operation-specific permissions | Exact `access(..., permission)` calls and `postFromWorkflow` permission map | Enforced |
+| The reviewed services write audit evidence for successful mutations; posting writes its own inventory audit | Service audit helpers and posting `writeAudit` | Enforced for the reviewed paths |
+| No reviewed method demonstrates a fresh-MFA check or risk-registry metadata lookup | Bounded source inspection of the named action paths and prior metadata-consumer search | Confirmed bounded enforcement gap |
+| Outbound allocation and picking confirmation depend on `WMS_INVENTORY_RESERVE` in addition to their own operation permission | `allocate → reserve`; `confirm → consume`; shared reservation resolver checks reserve | Implicit permission contract |
+| System outbound operator grants allocate, reserve and picking-confirm together | `WmsTenantPermissionPolicy` and V28 reconciliation migration | Current system-role alignment; not proof of custom-role behavior |
+| MySQL integration coverage is materially stronger than HTTP permission coverage for these workflows | Named test classes; replenishment HTTP boundary is anonymous-only for task list/detail | Verification gap |
+
+## 4. Findings and next actions
+
+| ID | Finding | Priority | Required next step |
+|---|---|---|---|
+| CAP002-C1-01 | Fresh MFA is declared for six C1 actions but not demonstrated at action time in the traced service paths | P0 | Define trusted MFA freshness evidence (issuer, factor, timestamp, max age, token binding) and fail-closed behavior before implementation |
+| CAP002-C1-02 | Outbound allocation and picking confirmation rely on an implicit secondary `WMS_INVENTORY_RESERVE` gate | P1 | Decide whether this is intentional capability composition; codify the dependency and add isolated positive/negative tests |
+| CAP002-C1-03 | C1 action audit evidence exists in the reviewed transactional workflows, but no central risk-metadata policy consumes `auditRequired` | P1 | Decide whether audit remains workflow-owned or becomes a shared policy contract; preserve atomic rollback |
+| CAP002-C1-04 | C1 actions without a named SoD group have no documented threat-model disposition yet | P1 | Decide per action whether it is a commitment step requiring independent actor separation or an execution step protected by workflow controls |
+| CAP002-C1-05 | Authenticated HTTP permission denial/forwarding is incomplete, especially replenishment task mutations | P1 | Add real security-chain HTTP tests using persisted permissions for each mutation family |
+
+## 5. Guardrails
+
+- No source code, role template, permission grant, MFA setting, SoD rule, schema, migration, bootstrap account, database or secret is changed by this audit.
+- Do not infer that every C1 permission must require a different actor; decide from the workflow threat model.
+- Do not remove the `WMS_INVENTORY_RESERVE` check or alter role grants until the intended permission composition is approved and tests establish the desired least-privilege contract.
+- Do not implement MFA by trusting a client-supplied boolean or request field. The proof must be server-verifiable and bound to the authenticated principal/session.
+- CAP-002 remains IN PROGRESS.
