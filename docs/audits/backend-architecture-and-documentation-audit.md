@@ -1,8 +1,8 @@
 # Backend Architecture and Documentation Audit
 
-> **Historical audit snapshot.** The inventory and findings below were captured before the 2026-11-30 mainline changes. Current tree inventory at the latest reconciliation: 221 production Java files, 164 Java test files, 35 WMS Flyway migrations (V1–V35), and 109 Markdown files under `docs/`. Use the runtime boundary and Stage 16 tracker for current status.
+> **Historical audit snapshot.** The inventory and findings below were captured before the 2026-11-30 mainline changes. At the 2026-11-30 reconciliation checkpoint, the tree contained 221 production Java files, 164 Java test files, 35 WMS Flyway migrations (V1–V35), and 109 Markdown files under `docs/`. These are historical counts. The current 2026-12-04 inventory is in the [Backend Documentation Reconciliation](backend-documentation-reconciliation-2026-12-04.md): 231 production Java files, 170 Java test files, 37 migrations, and 127 Markdown files under `docs/`.
 
-> **Historical audit baseline:** This document records findings at the audited commit below. Use the current [Backend Maintenance Handoff](../project/backend-maintenance-handoff-2026-11-27.md), [Backend Improvement Roadmap](../roadmap/backend-improvement-roadmap.md), and [Documentation Content Audit](documentation-content-audit-2026-11-27.md) for the current checkpoint and remaining work.
+> **Historical audit baseline:** This document records findings at the audited commit below. Use the [Backend Documentation Reconciliation](backend-documentation-reconciliation-2026-12-04.md), [Stage 16 Tracker](../roadmap/stage16-master-roadmap-tracker.md), and [Backend Improvement Roadmap](../roadmap/backend-improvement-roadmap.md) for current status and remaining work.
 
 **Status:** Initial repository baseline completed; domain-by-domain verification remains in progress.
 **Audited branch:** `main`

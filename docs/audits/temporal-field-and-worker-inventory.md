@@ -2,9 +2,9 @@
 
 **Status:** Preliminary source-backed inventory; findings are not runtime certification.
 **Original reviewed commit:** `a6524a56d13f3bc4ec13c584b01dea150f53227b` (historical)
-**Historical code checkpoint at the time of this audit:** `main` at `148177826c5eebd56b6134851e5d901809549448`; the latest merged WMS source baseline is now `56f98bdf9e42a54e34561b4a418bcb51cdedee2a`.
+**Historical code checkpoint at the time of this audit:** `main` at `148177826c5eebd56b6134851e5d901809549448`; the latest merged WMS source baseline at the 2026-11-30 audit was `56f98bdf9e42a54e34561b4a418bcb51cdedee2a`. See the [2026-12-04 reconciliation](backend-documentation-reconciliation-2026-12-04.md) for current source inventory.
 **Scope:** Identity expiry, outbox delivery leases/retries, login throttling, reporting timestamps, and representative WMS schedule fields.
-**Compatibility:** V1–V35 are immutable. No stored-value reinterpretation or API v1 schedule-semantic change is proposed by this audit; future schema changes are additive from V36.
+**Compatibility at original audit checkpoint:** V1–V35 were immutable and proposed changes were additive from V36. Current mainline contains V1–V37; future schema changes begin at V38. The historical field findings below remain subject to revalidation.
 
 ## 1. Evidence and implemented patterns
 

@@ -1,6 +1,6 @@
 # CAP-001–009 Remediation Status Reconciliation (2026-12-02)
 
-**Source baseline:** current repository `main` at reconciliation time.
+**Source baseline:** repository `main` at the 2026-12-02 reconciliation checkpoint (historical; later mainline changes are recorded in the 2026-12-04 reconciliation).
 **Purpose:** Reconcile the earlier capability register and current CAP-009 audit with merged-main evidence and open PR work.
 **Status:** Governance/source reconciliation; not a completion certification and not an implementation authorization.
 **Rule:** An open PR, even with green CI, is not merged-main behavior. A test-only PR closes only the exact verification gap it covers, not the underlying feature gap.
@@ -109,7 +109,7 @@ Current source audit establishes a bounded platform controller and service-level
 - Six agreed role codes, but only the reserved Owner permission mapping is established; the complete six-role permission matrix remains a product decision.
 - Platform JWT is disabled by default.
 - Login HTTP and complete MFA/recovery/step-up orchestration are incomplete.
-- No concrete production login-throttle adapter is confirmed.
+- No concrete production login-throttle adapter at the 2026-12-02 checkpoint (superseded by merged PR #531, which adds an opt-in platform MySQL adapter; see the CAP-009 audit addendum) is confirmed.
 - V34 first-owner bootstrap state remains `NOT_STARTED`; no first Platform Owner is provisioned.
 - Authenticated negative HTTP permission/MFA matrix is incomplete.
 - Operator invite/activation/suspend/disable lifecycle is absent.

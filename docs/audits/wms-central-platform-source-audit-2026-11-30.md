@@ -1,7 +1,7 @@
 # WMS Central Platform Source Audit
 
 **Audit date:** 2026-11-30
-**Source checkpoint:** `3491613f5d8f0596ee6b435359bd5d9ae259bbb5` (after focused source changes #445, #446 and #448; later audit reconciliations are documentation-only)
+**Source checkpoint:** `3491613f5d8f0596ee6b435359bd5d9ae259bbb5` (after focused source changes #445, #446 and #448; this is a historical 2026-11-30 source snapshot. Later source PR #531 adds the opt-in platform MySQL login-throttle adapter; see the [CAP-009 audit addendum](wms-platform-administration-cap009-audit-2026-12-01.md) and [current reconciliation](backend-documentation-reconciliation-2026-12-04.md).)
 **Repository:** `Youuzzi/ZiroLogistics-Backend`
 **Scope:** WMS repository source, migrations, properties, current architecture/security contracts and known tests. This is not a runtime deployment attestation. POS and CMS are not audited.
 
