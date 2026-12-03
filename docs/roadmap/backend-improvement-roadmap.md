@@ -1,7 +1,7 @@
 # Backend Improvement Roadmap
 
 **Status (2026-12-04):** Prioritized backend security and operational backlog. Stage 16 P0 hardening remains active; real-account and privileged integration remain gated. Use the [Stage 16 master tracker](stage16-master-roadmap-tracker.md) and [current documentation reconciliation](../audits/backend-documentation-reconciliation-2026-12-04.md) as the live evidence sources.
-**Current mainline checkpoint:** `9bbbfb30ba98a71d8d54ce885aac2b08f67af543` (2026-12-04). Merged since the older roadmap baseline: #524, #525, #531, #532, #533 and #534. PR #530 remains open and is not mainline evidence.
+**Source checkpoint reviewed for this roadmap refresh:** `9bbbfb30ba98a71d8d54ce885aac2b08f67af543` (2026-12-04). Merged since the older roadmap baseline: #524, #525, #531, #532, #533 and #534. PR #530 remains open and is not mainline evidence.
 **Rule:** Resume backend work based on security risk and frontend integration dependency, not to complete a checklist for its own sake.
 
 ## Priority 0 — Required before real account provisioning or privileged integration

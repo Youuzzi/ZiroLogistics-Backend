@@ -2,7 +2,7 @@
 
 **Status: CURRENT SECURITY BASELINE — PARTIALLY VERIFIED; NOT A TENANT-ISOLATION CERTIFICATION**
 **Original source-review baseline:** `main` at `b95a98cde08492353e2d96f1de43fdb2da2d2b26` (historical)
-**Current source checkpoint:** `main` at `9bbbfb30ba98a71d8d54ce885aac2b08f67af543` (2026-12-04 documentation/mainline reconciliation; see the [current documentation audit](../audits/backend-documentation-reconciliation-2026-12-04.md) for merged #524–#534 evidence and open PR #530 boundary)
+**Source checkpoint reviewed for this documentation refresh:** `main` at `9bbbfb30ba98a71d8d54ce885aac2b08f67af543` (2026-12-04; see the [current documentation audit](../audits/backend-documentation-reconciliation-2026-12-04.md) for merged #524–#534 evidence and open PR #530 boundary)
 **Follow-up evidence:** [Route-to-query verification plan](../audits/tenant-isolation-route-to-query-verification-plan.md), [Tenant isolation review](../audits/tenant-isolation-review-2026-11-27.md), [Outbound fulfillment review](../audits/outbound-tenant-isolation-review-2026-11-27.md), and [Cross-tenant verification](../audits/cross-tenant-verification.md).
 **Scope:** WMS tenant identity resolution, HTTP authorization boundary, tenant-scoped operational services, persistence access patterns, and available isolation tests.
 
