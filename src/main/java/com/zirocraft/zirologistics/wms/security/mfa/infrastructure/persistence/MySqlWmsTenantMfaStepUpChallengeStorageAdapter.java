@@ -67,14 +67,21 @@ public final class MySqlWmsTenantMfaStepUpChallengeStorageAdapter
     }
 
     @Override
-    public Optional<WmsTenantMfaStepUpChallenge> findChallenge(byte[] challengeDigest) {
+    public Optional<WmsTenantMfaStepUpChallenge> findChallenge(
+            byte[] challengeDigest, long userId, long tenantId, long membershipId,
+            long credentialVersion, String purpose) {
         requireTransaction();
-        validateDigest(challengeDigest);
+        validateBinding(challengeDigest, userId, tenantId, membershipId, credentialVersion, purpose);
         return jdbc.query("""
                 SELECT public_id, user_id, tenant_id, membership_id, credential_version,
                        purpose, created_at, expires_at, attempt_count, consumed_at, revoked_at
                 FROM wms_tenant_mfa_step_up_challenges
                 WHERE challenge_digest = ?
+                  AND user_id = ?
+                  AND tenant_id = ?
+                  AND membership_id = ?
+                  AND credential_version = ?
+                  AND purpose = ?
                 """, rs -> {
             if (!rs.next()) return Optional.empty();
             return Optional.of(new WmsTenantMfaStepUpChallenge(
@@ -89,25 +96,32 @@ public final class MySqlWmsTenantMfaStepUpChallengeStorageAdapter
                     rs.getInt("attempt_count"),
                     instantOrNull(rs.getTimestamp("consumed_at")),
                     instantOrNull(rs.getTimestamp("revoked_at"))));
-        }, challengeDigest.clone());
+        }, challengeDigest.clone(), userId, tenantId, membershipId, credentialVersion, purpose);
     }
 
     @Override
-    public boolean recordFailedAttempt(byte[] challengeDigest, Instant attemptedAt) {
+    public boolean recordFailedAttempt(
+            byte[] challengeDigest, long userId, long tenantId, long membershipId,
+            long credentialVersion, String purpose, Instant attemptedAt) {
         requireTransaction();
-        validateDigest(challengeDigest);
+        validateBinding(challengeDigest, userId, tenantId, membershipId, credentialVersion, purpose);
         Objects.requireNonNull(attemptedAt, "attemptedAt must not be null");
         return jdbc.update("""
                 UPDATE wms_tenant_mfa_step_up_challenges
                    SET attempt_count = attempt_count + 1
                  WHERE challenge_digest = ?
+                   AND user_id = ?
+                   AND tenant_id = ?
+                   AND membership_id = ?
+                   AND credential_version = ?
+                   AND purpose = ?
                    AND created_at <= ?
                    AND expires_at > ?
                    AND attempt_count < ?
                    AND consumed_at IS NULL
                    AND revoked_at IS NULL
-                """, challengeDigest.clone(), Timestamp.from(attemptedAt),
-                Timestamp.from(attemptedAt), MAX_ATTEMPTS) == 1;
+                """, challengeDigest.clone(), userId, tenantId, membershipId, credentialVersion, purpose,
+                Timestamp.from(attemptedAt), Timestamp.from(attemptedAt), MAX_ATTEMPTS) == 1;
     }
 
     @Override
