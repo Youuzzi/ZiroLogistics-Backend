@@ -140,4 +140,6 @@ The replenishment HTTP boundary suite retains its unauthenticated 401 checks and
 
 - An authenticated request reaches WmsReplenishmentTaskService.list with the exact resolved principal.
 - When the application service raises Spring Security AccessDeniedException, the WMS HTTP exception boundary returns 403.
-- These tests prove bearer authentication, principal forwarding, and HTTP denial mapping. They deliberately do not claim that the mock service itself enforces WMS_REPLENISHMENT_READ; that permission decision remains a service-layer responsibility and must be covered by service tests using the real access resolver.
+- These tests prove bearer authentication, principal forwarding, and HTTP denial mapping. They deliberately do not claim that the mock service itself enforces WMS_REPLENISHMENT_READ; that permission decision remains a service-layer responsibility. A focused service test now uses the live access resolver contract to prove the read is denied before tenant data queries.
+
+- A service-level negative test also resolves the current membership with no effective permissions and proves WmsReplenishmentTaskService.list raises AccessDeniedException before any tenant data query. Together, this establishes the real service permission gate separately from the HTTP exception-mapping test.
