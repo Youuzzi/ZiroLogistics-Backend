@@ -1,6 +1,6 @@
 # Tenant MFA and Step-Up Authentication Contract
 
-**Status:** Architecture and persistence foundations are implemented; end-to-end tenant MFA orchestration is incomplete and MFA remains disabled by default.
+**Status:** Tenant TOTP enrollment start/confirmation and one-time recovery-code issuance are implemented at the application layer; step-up challenge/proof orchestration, recovery redemption/revocation, tenant MFA HTTP integration, and privileged-action proof consumption remain incomplete. MFA remains disabled by default.
 **Scope:** WMS tenant identities only. Platform operator MFA remains a separate security plane.
 **Schema:** V31–V32 contain the current MFA factor/step-up and reauthentication-grant persistence foundations. All applied migrations are immutable; future changes must be additive from V33.
 **Purpose:** Establish a verifiable tenant MFA proof before enabling high-risk tenant governance actions, including UMKM single-operator activation.
@@ -16,7 +16,7 @@ The current WMS tenant sign-in path still uses password verification followed by
 - Tenant MFA persistence is now present: V31 stores factor lifecycle, recovery/step-up-related records, dedicated throttling and audit structures; V32 stores purpose-bound, digest-only password reauthentication grants. PR #433 adds `WmsTenantMfaRecoveryCodeStoragePort` and a MySQL adapter that atomically replaces recovery-code sets and consumes a matching keyed digest at most once; its MySQL 8.4 integration test is merged.
 - PR #358 adds the adapter lifecycle for pending, active, and revoked TOTP factors, replay watermark seeding at activation, and encrypted-seed erasure on revocation.
 - The platform operator security plane has its own MFA claims and principal. Those claims are not proof of tenant-user MFA and must never be accepted by tenant APIs.
-- Recovery-code persistence is implemented, but it is not yet connected to an end-to-end enrollment/recovery orchestrator. Enrollment start, provisioning-secret delivery, TOTP confirmation, recovery-code generation/display and recovery-use orchestration, step-up verification, transactional proof consumption, and tenant MFA HTTP integration remain incomplete.
+- Recovery-code persistence and application-level enrollment are implemented: enrollment start consumes a purpose-bound password reauthentication grant and creates an encrypted pending factor; confirmation verifies TOTP, activates the factor, and stores ten one-time recovery-code digests atomically. Recovery-code redemption, factor revocation orchestration, step-up verification, transactional proof consumption, and tenant MFA HTTP integration remain incomplete.
 
 This is a source-state summary, not a production enablement claim. Tenant MFA remains disabled by default until the complete orchestration, key management, tests, and operational controls are ready.
 
@@ -226,9 +226,9 @@ No production enablement until deployment key management, backup/rotation, clock
 No tenant MFA factor is enrolled, no user is forced into MFA, and no governance mode is activated by this architecture-only contract.
 
 
-## 11. Tenant TOTP enrollment orchestration — PR #519
+## 11. Tenant TOTP enrollment orchestration — PR #524 (supersedes PR #519)
 
-PR #519 adds the application-level enrollment orchestration on top of the existing V31/V32 persistence primitives.
+PR #524 adds the application-level enrollment orchestration on top of the existing V31/V32 persistence primitives. It was merged to `main` as commit `05946e35` after Backend CI, CodeQL, and authenticated DAST passed. PR #519 was closed as superseded; its earlier branch-level CI history is not the current merge evidence.
 
 ### Enrollment start
 
@@ -255,4 +255,4 @@ An invalid TOTP is represented as a rejected result inside the confirmation tran
 - Tenant MFA and reauthentication remain explicitly opt-in through the existing `wms.security.tenant-mfa.enabled` and `wms.security.tenant-mfa.reauthentication.enabled` properties.
 - This orchestration PR adds no HTTP controller, route, DTO endpoint, security-chain rule, login enforcement, or global MFA default.
 - It does not implement recovery-code redemption, factor revocation, step-up challenge/proof issuance, or privileged-action proof consumption.
-- Unit tests cover transaction ordering, durable throttle ordering after rejection, one-time code shape/digest persistence, and rollback on recovery persistence failure. MySQL 8.4 end-to-end transaction integration evidence and full CI remain merge gates; no capability is certified complete by this branch alone.
+- Unit tests cover transaction ordering, durable throttle ordering after rejection, one-time code shape/digest persistence, and rollback on recovery persistence failure. The merged PR's Backend CI, CodeQL, and authenticated DAST checks passed. This establishes the application-level enrollment slice only; it does not certify MySQL end-to-end enrollment, recovery redemption, step-up verification, HTTP integration, or protected-action enforcement.
