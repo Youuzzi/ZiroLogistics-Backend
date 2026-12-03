@@ -158,7 +158,6 @@ The same pass updates 42 additional documents. These changes preserve historical
 - `docs/deployment/wms-local-docker-deployment.md`
 - `docs/roadmap/backend-improvement-roadmap.md`
 - `docs/roadmap/stage16-master-roadmap-tracker.md`
-- `docs/runtime/wms-runtime-boundary.md`
 - `docs/security/tenant-isolation-and-authorization.md`
 - `docs/security/tenant-mfa-and-step-up-authentication-contract.md`
 
