@@ -99,7 +99,7 @@ class MySqlWmsTenantMfaStepUpChallengeStorageAdapterIntegrationTest {
         Instant created = Instant.parse("2026-12-03T10:00:00Z");
         Instant expiry = created.plusSeconds(120);
 
-        assertTrue(transaction.execute(status -> adapter.createChallenge(
+        assertEquals(Boolean.TRUE, transaction.execute(status -> adapter.createChallenge(
                 publicId, digest, id.userId(), id.tenantId(), id.membershipId(), 9,
                 "WMS_OUTBOUND_SHIPMENT_ALLOCATE", created, expiry)));
 
@@ -169,7 +169,7 @@ class MySqlWmsTenantMfaStepUpChallengeStorageAdapterIntegrationTest {
 
         for (int attempt = 1; attempt <= 10; attempt++) {
             Instant attemptedAt = created.plusSeconds(attempt);
-            assertTrue(transaction.execute(status -> adapter.recordFailedAttempt(digest, attemptedAt)));
+            assertEquals(Boolean.TRUE, transaction.execute(status -> adapter.recordFailedAttempt(digest, attemptedAt)));
         }
         assertFalse(transaction.execute(status -> adapter.recordFailedAttempt(digest, created.plusSeconds(11))));
         WmsTenantMfaStepUpChallenge stored = transaction.execute(status ->
