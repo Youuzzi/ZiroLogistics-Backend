@@ -171,7 +171,7 @@ class MySqlWmsTenantMfaStepUpChallengeStorageAdapterIntegrationTest {
             Instant attemptedAt = created.plusSeconds(attempt);
             assertEquals(Boolean.TRUE, transaction.execute(status -> adapter.recordFailedAttempt(digest, attemptedAt)));
         }
-        assertFalse(transaction.execute(status -> adapter.recordFailedAttempt(digest, created.plusSeconds(11))));
+        assertEquals(Boolean.FALSE, transaction.execute(status -> adapter.recordFailedAttempt(digest, created.plusSeconds(11))));
         WmsTenantMfaStepUpChallenge stored = transaction.execute(status ->
                 adapter.findChallenge(digest).orElseThrow());
         assertEquals(10, stored.attemptCount());
