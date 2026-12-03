@@ -48,4 +48,17 @@ class WmsReplenishmentTenantBoundaryTest {
                 eq(20L), eq("foreign-replenishment-task"));
         verifyNoMoreInteractions(jdbc);
     }
+    @Test
+    void missingLivePermissionDeniesReadBeforeAnyTenantDataQuery() {
+        when(accessService.resolve("user-public", "membership-a")).thenReturn(
+                new WmsMembershipAccess(30L, "user-public", 20L, "tenant-a", 30L,
+                        "membership-a", Set.of()));
+
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                () -> service.list(principal));
+
+        verify(accessService).resolve("user-public", "membership-a");
+        verifyNoInteractions(jdbc);
+    }
+
 }
