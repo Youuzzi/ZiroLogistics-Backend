@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-01  
 **Baseline:** WMS `main` after CAP-008 PR #490  
-**Status:** IN PROGRESS — WMS-local control-plane inventory completed; authentication/MFA, bootstrap, authorization and HTTP verification gaps remain.  
+**Status:** IN PROGRESS — WMS-local control-plane inventory completed. Platform login throttle persistence now has an isolated MySQL adapter behind opt-in configuration; login HTTP/MFA, bootstrap, role policy and authorization verification gaps remain.  
 **Scope:** WMS platform operator identity, authentication, authorization, role governance, tenant lifecycle, support grants, audit and control-plane API.
 
 ## Executive result
@@ -104,7 +104,7 @@ Current evidence is not a complete matrix across all 11 route shapes, permission
 | ID | Finding | Classification | Priority | Next action |
 |---|---|---|---|---|
 | CAP009-F01 | Login HTTP adapter and end-to-end MFA/recovery/step-up absent | Feature gap | P0 | Design isolated security slice |
-| CAP009-F02 | No confirmed concrete production login-throttle adapter | Feature/security gap | P0 | Trace composition; implement fail-closed adapter and abuse tests |
+| CAP009-F02 | Platform-specific MySQL login-throttle adapter and domain-separated HMAC buckets are implemented behind opt-in configuration; platform login composition and deployed policy/secret activation remain unverified | Partially implemented / operational verification | P0 | Pass MySQL abuse/concurrency tests; compose into reviewed login flow later; verify dedicated secret and policy through deployment without exposing values |
 | CAP009-F03 | Six-role permission matrix absent except reserved Owner mapping | Product decision + feature gap | P0 | Propose matrix for approval; do not seed grants |
 | CAP009-F04 | First-owner bootstrap NOT_STARTED; no one-time provisioning path | Feature/security gap | P0 | Design gated bootstrap; no credentials without approval |
 | CAP009-F05 | Authenticated negative HTTP permission/MFA matrix incomplete | Verification gap | P0 | Add route-family tests using persisted state |
@@ -182,3 +182,12 @@ Build one integration-test fixture using real platform authorization persistence
 - It invokes both role assignment and role revocation through the actual `PlatformOperatorRoleAdministrationService`, using persisted target operators and roles.
 - Both operations must be denied. The test asserts the role-assignment row count is unchanged, the pre-existing target assignment remains active, the proposed assignment is absent, and no platform audit row is written for either operation reference.
 - This is persisted service-boundary evidence for role-governance denial and side-effect suppression. It is not yet an authenticated MockMvc route test; the HTTP security test still uses mocked application services and proves route authentication/delegation rather than persisted permission denial.
+
+
+## 13. Platform login-throttle persistence foundation — implementation in progress
+
+V37 adds a platform-only `platform_login_throttle_buckets` table. `MySqlPlatformLoginThrottleAdapter` implements the existing platform throttle port using a dedicated HMAC domain prefix, separate key version and isolated bucket namespace. Account email and numeric source IP are not stored in plaintext. Source windows and account failure/cooldown policy are required deployment properties rather than silently chosen defaults.
+
+The adapter counts denied source attempts durably, applies account cooldown after the configured consecutive failure threshold, clears account failures only after successful credential authentication, and rejects attempt-token reuse or tokens issued by another adapter instance. MySQL 8.4 tests cover source limits, account cooldown, successful reset, source-history retention, concurrent failure increments and digest-only persistence. Hasher tests verify separation from tenant WMS throttle identifiers.
+
+**Evidence boundary:** this closes the missing adapter implementation slice, not platform login readiness. The credential-authentication use case is still not composed into a login HTTP service, and no platform login/MFA endpoints, bootstrap operator, production secret, or runtime enablement are added. Keep the throttle feature disabled until its complete authentication flow and operational policy are reviewed.
