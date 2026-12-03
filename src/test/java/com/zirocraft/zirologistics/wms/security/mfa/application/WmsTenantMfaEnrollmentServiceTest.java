@@ -125,7 +125,7 @@ class WmsTenantMfaEnrollmentServiceTest {
                 .thenReturn(Optional.of(new WmsTenantMfaPendingFactor(
                         31L, factorId, encrypted.keyVersion(), encrypted.nonce(),
                         encrypted.ciphertext(), NOW.plusSeconds(600))));
-        when(factors.activatePendingFactor(principal.userPublicId(), factorId, 0L, NOW)).thenReturn(true);
+        when(factors.activatePendingFactor(principal.userPublicId(), factorId, NOW.getEpochSecond() / 30L, NOW)).thenReturn(true);
         when(recoveryStorage.replaceRecoveryCodes(eq(principal.userPublicId()), eq(factorId),
                 anyList(), eq(NOW))).thenReturn(false);
 
