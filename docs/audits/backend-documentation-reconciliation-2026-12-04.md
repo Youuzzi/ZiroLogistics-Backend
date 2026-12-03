@@ -36,7 +36,7 @@ The documentation is a mix of canonical contracts, architecture/design documents
 
 ### 2.2 Open work that must not be counted as mainline
 
-- **PR #530** remains open at the checkpoint. It adds HTTP boundary evidence for picking confirmation, putaway confirmation, shipping commit, and inventory-adjustment posting. OSV, CodeQL, and authenticated DAST were green in the latest inspected run; Backend CI full regression/package was still running. Its branch base had become stale after subsequent mainline updates. Do not count its tests as merged until the branch is synchronized, required checks pass, and the exact head is merged.
+- **PR #530** remains open at the checkpoint. It adds HTTP boundary evidence for picking confirmation, putaway confirmation, shipping commit, and inventory-adjustment posting. OSV, CodeQL, and authenticated DAST passed on the inspected prior head; the Backend CI full regression/package run was subsequently cancelled before completion. The branch must be synchronized with current main and the full required checks rerun. Its branch base had become stale after subsequent mainline updates. Do not count its tests as merged until the branch is synchronized, required checks pass, and the exact head is merged.
 - No capability or CAP priority is marked complete solely by this documentation reconciliation.
 
 ## 3. Current capability and architecture boundaries
@@ -265,4 +265,4 @@ The inventory below enumerates every Markdown file present in the source tree at
 
 This checkpoint used the GitHub mainline tree, migration filenames, production controller file inventory, test-source file inventory, current README/runtime/API/tracker/audit documents, and the latest inspected PR/CI state. The mapping count is sourced from the CAP-010 audit's method-level inspection; it is not a runtime `RequestMappingHandlerMapping` dump. The 170 test count is Java test source files, not test methods or passed test cases.
 
-The open PR #530 CI state may change after this checkpoint. Recheck its exact head and checks before merging or changing the live tracker.
+PR #530 remains open; its previous Backend CI run is cancelled and it must be synchronized with current main before rerunning the required checks. Recheck its exact head and checks before merging or changing the live tracker.
