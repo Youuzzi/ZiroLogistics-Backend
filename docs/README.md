@@ -3,7 +3,7 @@
 Documentation is organized by purpose: current reference, architecture/design, audits/evidence, runtime/deployment, security, testing, and historical material.
 
 ## Current entry points
-- [Backend maintenance handoff](project/backend-maintenance-handoff-2026-11-27.md) — current Stage 16 continuation checkpoint and operational guardrails.
+- [Backend maintenance handoff](project/backend-maintenance-handoff-2026-11-27.md) — historical 2026-11-27 continuation snapshot; use the current reconciliation and Stage 16 tracker for live status.
 - [Backend improvement roadmap](roadmap/backend-improvement-roadmap.md) — prioritized backend security and operational follow-up; frontend foundation may proceed with synthetic data while real-account integration remains gated.
 - [Historical documentation content audit](audits/documentation-content-audit-2026-11-27.md) — naming/title/content cleanup snapshot at its original source checkpoint.
 - [Runtime boundary](runtime/wms-runtime-boundary.md) — application runtime, database target, migration safety, configuration.
@@ -11,10 +11,17 @@ Documentation is organized by purpose: current reference, architecture/design, a
 - [Controlled platform bootstrap](architecture/wms-controlled-platform-bootstrap.md) — bootstrap constraints and behavior.
 - [Tenant MFA contract](security/tenant-mfa-and-step-up-authentication-contract.md) — persistence foundations and incomplete orchestration.
 - [Tenant isolation and authorization](security/tenant-isolation-and-authorization.md) — current partial-verification baseline and authorization principles.
-- [WMS Central Platform source audit](audits/wms-central-platform-source-audit-2026-11-30.md) — current source-backed Platform implementation and gap register.
-- [Mainline source-to-documentation reconciliation](audits/mainline-source-documentation-reconciliation-2026-11-30.md) — current mainline inventory, merged implementation facts, documentation corrections and verification boundaries.
+- [WMS Central Platform source audit](audits/wms-central-platform-source-audit-2026-11-30.md) — historical 2026-11-30 source checkpoint; post-audit login-throttle changes are recorded in the CAP-009 audit addendum.
+- [Mainline source-to-documentation reconciliation](audits/mainline-source-documentation-reconciliation-2026-11-30.md) — historical 2026-11-30 checkpoint, superseded for live status by the 2026-12-04 reconciliation.
 - [Stage 16 master tracker](roadmap/stage16-master-roadmap-tracker.md) — current merged evidence, priority status and acceptance gates.
-- [Tenant route/controller inventory](audits/tenant-route-controller-inventory-2026-11-29.md) — current WMS route inventory and traceability limits.
+- [Tenant route/controller inventory](audits/tenant-route-controller-inventory-2026-11-29.md) — historical 2026-11-29 inventory; use CAP-010 for the newer 21-controller/145-mapping source trace.
+
+## Current capability and security audits
+- [Backend capability audit](audits/backend-capability-audit.md) — current capability inventory and CAP-001–008 remediation register.
+- [CAP-002 permission/action crosswalk](audits/cap002-permission-action-crosswalk-2026-12-03.md) and [C1 action traces](audits/cap002-c1-high-risk-action-method-traces-2026-12-03.md) — current permission-risk and privileged-action evidence.
+- [CAP-009 Platform Administration audit](audits/wms-platform-administration-cap009-audit-2026-12-01.md) — source checkpoint plus PR #531 login-throttle addendum.
+- [CAP-010 API contract audit](audits/wms-cap010-api-contract-audit-2026-12-02.md) — 21-controller source trace and API contract gaps.
+- [CAP-011 worker operations audit](audits/wms-cap011-worker-operations-audit-2026-12-02.md) — worker, retry, lease and operations evidence.
 
 ## API references
 - [WMS API v1 reference](api/wms-api-v1-reference.md)
@@ -57,11 +64,11 @@ Use these documents as the primary reference for each subject. Supporting audits
 | Tenant authentication HTTP contract | [Authentication HTTP API Contract](architecture/wms-authentication-http-api-contract.md) | [Authentication and Token Architecture](architecture/wms-authentication-and-token-architecture.md) is historical architecture context |
 | Tenant identity and lifecycle | [Tenant Identity Foundation](architecture/wms-tenant-identity-foundation.md) | [Tenant Organization Management](architecture/wms-tenant-organization-management.md), [Controlled Bootstrap](architecture/wms-controlled-platform-bootstrap.md) |
 | Tenant roles and permissions | [Tenant Role Templates and Permission Governance](architecture/tenant-role-templates-and-permission-governance-policy.md) | [Role-Based Access Control](architecture/role-based-access-control.md), [Role Management Design](architecture/wms-role-permission-management-design.md), dated RBAC audits |
-| Platform administration | [Platform Administration and Operations](architecture/platform-administration-and-operations.md) | [WMS Central Platform Source Audit](audits/wms-central-platform-source-audit-2026-11-30.md), [Platform HTTP API v1 Contract](security/platform-http-api-v1-contract.md), [Platform Authentication Contract](architecture/platform-authentication-contract.md), [Platform Authorization Contract](architecture/platform-authorization-contract.md); the dated Platform Control-Plane Review is historical |
+| Platform administration | [Platform Administration and Operations](architecture/platform-administration-and-operations.md) | [CAP-009 Platform Administration audit](audits/wms-platform-administration-cap009-audit-2026-12-01.md), [Platform HTTP API v1 Contract](security/platform-http-api-v1-contract.md), [Platform Authentication Contract](architecture/platform-authentication-contract.md), [Platform Authorization Contract](architecture/platform-authorization-contract.md); the 2026-11-30 Central Platform source audit is a historical checkpoint |
 | Tenant isolation | [Tenant Isolation and Authorization](security/tenant-isolation-and-authorization.md) | [Route-to-Query Verification Plan](audits/tenant-isolation-route-to-query-verification-plan.md), dated source-review slices |
 | Tenant MFA | [Tenant MFA and Step-Up Authentication Contract](security/tenant-mfa-and-step-up-authentication-contract.md) | MFA persistence and test evidence referenced by that contract |
 | Warehouse and inventory | [Warehouse Operations Architecture](architecture/wms-warehouse-operations-architecture.md) | [Warehouse Master Data](architecture/wms-warehouse-master-data-design.md), [Inventory Core](architecture/wms-inventory-core-architecture.md), [Inventory Posting](architecture/wms-inventory-posting-core-design.md), [Inventory Control](architecture/inventory-control-architecture.md) |
 | Locale and temporal behavior | [Tenant Locale and Temporal Data Policy Audit](audits/tenant-locale-and-temporal-data-policy-audit.md) | [Temporal Field and Worker Inventory](audits/temporal-field-and-worker-inventory.md), [Temporal Consistency Plan](audits/temporal-consistency-implementation-plan.md) |
-| Security and QA status | [Security and QA Baseline](audits/security-qa-baseline.md) and [Security/QA Verification Status](audits/security-qa-closure-criteria.md) | Focused security reviews, coverage inventories, and DAST plan |
+| Security and QA status | [Stage 16 master tracker](roadmap/stage16-master-roadmap-tracker.md) and [Backend Documentation Reconciliation](audits/backend-documentation-reconciliation-2026-12-04.md) | Historical QA baseline/closure snapshots, focused security reviews, coverage inventories, and DAST plan |
 | Database compatibility | [Runtime Boundary](runtime/wms-runtime-boundary.md) | [WMS V1 Schema Baseline](architecture/wms-v1-schema-implementation-baseline.md), [Flyway/MySQL Compatibility](architecture/wms-flyway-mysql-84-compatibility.md), migration-specific audits |
-| Backend continuation | [Backend Maintenance Handoff](project/backend-maintenance-handoff-2026-11-27.md) and [Backend Improvement Roadmap](roadmap/backend-improvement-roadmap.md) | This index and the documentation content audit |
+| Backend continuation | [Backend Documentation Reconciliation](audits/backend-documentation-reconciliation-2026-12-04.md), [Stage 16 Tracker](roadmap/stage16-master-roadmap-tracker.md), and [Backend Improvement Roadmap](roadmap/backend-improvement-roadmap.md) | Historical handoff snapshots and dated documentation audits |
