@@ -270,7 +270,42 @@ class WmsInventoryHttpAuthBoundaryTest {
         verifyNoInteractions(masterDataService);
     }
 
-    @Test void authenticatedDirectPostingForwardsPrincipalAndMappedCommand() throws Exception {\n        WmsAuthenticatedPrincipal principal = principal();\n        UUID requestId = UUID.fromString("2a8e5d0a-15b1-4a68-bcc1-0f0d9e8c0d10");\n        when(postingService.post(eq(principal), any(WmsInventoryPostingService.PostingCommand.class)))\n                .thenReturn(Map.of("postingId", "posting-a"));\n\n        mockMvc.perform(post("/api/wms/v1/tenants/current/inventory/postings")\n                        .contentType(MediaType.APPLICATION_JSON)\n                        .content("{\\\"requestId\\\":\\\"2a8e5d0a-15b1-4a68-bcc1-0f0d9e8c0d10\\\",\\\"movementType\\\":\\\"RECEIPT\\\",\\\"legs\\\":[{\\\"warehousePublicId\\\":\\\"warehouse-a\\\",\\\"locationPublicId\\\":\\\"location-a\\\",\\\"itemPublicId\\\":\\\"item-a\\\",\\\"quantity\\\":1.25}],\\\"notes\\\":\\\"http boundary\\\"}")\n                        .with(authentication(authenticated(principal))))\n                .andExpect(status().isOk());\n\n        ArgumentCaptor<WmsInventoryPostingService.PostingCommand> command =\n                ArgumentCaptor.forClass(WmsInventoryPostingService.PostingCommand.class);\n        verify(postingService).post(eq(principal), command.capture());\n        assertEquals(requestId, command.getValue().requestId());\n        assertEquals("RECEIPT", command.getValue().movementType());\n        assertEquals("warehouse-a", command.getValue().legs().get(0).warehousePublicId());\n        assertEquals(new java.math.BigDecimal("1.25"), command.getValue().legs().get(0).quantity());\n        assertEquals("http boundary", command.getValue().notes());\n    }\n\n    @Test void authenticatedDirectPostingPermissionDenialMapsToForbidden() throws Exception {\n        WmsAuthenticatedPrincipal principal = principal();\n        when(postingService.post(eq(principal), any(WmsInventoryPostingService.PostingCommand.class)))\n                .thenThrow(new AccessDeniedException("permission denied"));\n\n        mockMvc.perform(post("/api/wms/v1/tenants/current/inventory/postings")\n                        .contentType(MediaType.APPLICATION_JSON)\n                        .content("{\\\"requestId\\\":\\\"2a8e5d0a-15b1-4a68-bcc1-0f0d9e8c0d10\\\",\\\"movementType\\\":\\\"RECEIPT\\\",\\\"legs\\\":[{\\\"warehousePublicId\\\":\\\"warehouse-a\\\",\\\"locationPublicId\\\":\\\"location-a\\\",\\\"itemPublicId\\\":\\\"item-a\\\",\\\"quantity\\\":1.25}]}")\n                        .with(authentication(authenticated(principal))))\n                .andExpect(status().isForbidden());\n        verify(postingService).post(eq(principal), any(WmsInventoryPostingService.PostingCommand.class));\n    }\n\n    private static UsernamePasswordAuthenticationToken authenticated(WmsAuthenticatedPrincipal principal) {
+    @Test void authenticatedDirectPostingForwardsPrincipalAndMappedCommand() throws Exception {
+        WmsAuthenticatedPrincipal principal = principal();
+        UUID requestId = UUID.fromString("2a8e5d0a-15b1-4a68-bcc1-0f0d9e8c0d10");
+        when(postingService.post(eq(principal), any(WmsInventoryPostingService.PostingCommand.class)))
+                .thenReturn(Map.of("postingId", "posting-a"));
+
+        mockMvc.perform(post("/api/wms/v1/tenants/current/inventory/postings")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"requestId\":\"2a8e5d0a-15b1-4a68-bcc1-0f0d9e8c0d10\",\"movementType\":\"RECEIPT\",\"legs\":[{\"warehousePublicId\":\"warehouse-a\",\"locationPublicId\":\"location-a\",\"itemPublicId\":\"item-a\",\"quantity\":1.25}],\"notes\":\"http boundary\"}")
+                        .with(authentication(authenticated(principal))))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<WmsInventoryPostingService.PostingCommand> command =
+                ArgumentCaptor.forClass(WmsInventoryPostingService.PostingCommand.class);
+        verify(postingService).post(eq(principal), command.capture());
+        assertEquals(requestId, command.getValue().requestId());
+        assertEquals("RECEIPT", command.getValue().movementType());
+        assertEquals("warehouse-a", command.getValue().legs().get(0).warehousePublicId());
+        assertEquals(new java.math.BigDecimal("1.25"), command.getValue().legs().get(0).quantity());
+        assertEquals("http boundary", command.getValue().notes());
+    }
+
+    @Test void authenticatedDirectPostingPermissionDenialMapsToForbidden() throws Exception {
+        WmsAuthenticatedPrincipal principal = principal();
+        when(postingService.post(eq(principal), any(WmsInventoryPostingService.PostingCommand.class)))
+                .thenThrow(new AccessDeniedException("permission denied"));
+
+        mockMvc.perform(post("/api/wms/v1/tenants/current/inventory/postings")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"requestId\":\"2a8e5d0a-15b1-4a68-bcc1-0f0d9e8c0d10\",\"movementType\":\"RECEIPT\",\"legs\":[{\"warehousePublicId\":\"warehouse-a\",\"locationPublicId\":\"location-a\",\"itemPublicId\":\"item-a\",\"quantity\":1.25}]}")
+                        .with(authentication(authenticated(principal))))
+                .andExpect(status().isForbidden());
+        verify(postingService).post(eq(principal), any(WmsInventoryPostingService.PostingCommand.class));
+    }
+
+    private static UsernamePasswordAuthenticationToken authenticated(WmsAuthenticatedPrincipal principal) {
         return new UsernamePasswordAuthenticationToken(principal, null, List.of());
     }
 
