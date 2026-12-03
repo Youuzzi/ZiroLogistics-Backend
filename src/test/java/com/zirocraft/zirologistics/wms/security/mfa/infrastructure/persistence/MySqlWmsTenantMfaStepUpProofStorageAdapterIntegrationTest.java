@@ -222,6 +222,21 @@ class MySqlWmsTenantMfaStepUpProofStorageAdapterIntegrationTest {
                 "MFA_FACTOR_ENROLLMENT", verified, verified)));
     }
 
+    @Test
+    void acceptsEveryServerDefinedC1ActionPurpose() {
+        Identity id = identity();
+        Instant verified = Instant.parse("2026-11-29T10:00:00Z");
+        for (var purpose : com.zirocraft.zirologistics.wms.security.mfa.application.WmsTenantMfaStepUpPurpose.values()) {
+            byte[] proof = digest();
+            assertTrue(transaction.execute(status -> adapter.storeProof(
+                    proof, id.userId(), id.tenantId(), id.membershipId(), 4,
+                    purpose.name(), verified, verified.plusSeconds(120))));
+            assertEquals(1, jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM wms_tenant_mfa_step_up_proofs WHERE proof_digest = ? AND purpose = ?",
+                    Integer.class, proof, purpose.name()));
+        }
+    }
+
     private static Identity identity() {
         String userPublicId = java.util.UUID.randomUUID().toString();
         String tenantPublicId = java.util.UUID.randomUUID().toString();
