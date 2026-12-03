@@ -116,8 +116,7 @@ class MySqlWmsTenantMfaStepUpChallengeStorageAdapterIntegrationTest {
         assertEquals(0, stored.attemptCount());
         assertNull(stored.consumedAt());
         assertNull(stored.revokedAt());
-        assertFalse(java.util.Arrays.toString(stored.toString().getBytes()).contains(
-                java.util.HexFormat.of().formatHex(digest)));
+        assertFalse(stored.toString().contains(java.util.HexFormat.of().formatHex(digest)));
     }
 
     @Test
@@ -169,7 +168,8 @@ class MySqlWmsTenantMfaStepUpChallengeStorageAdapterIntegrationTest {
                 "WMS_REPLENISHMENT_TASK_CONFIRM", created, created.plusSeconds(120)));
 
         for (int attempt = 1; attempt <= 10; attempt++) {
-            assertTrue(transaction.execute(status -> adapter.recordFailedAttempt(digest, created.plusSeconds(attempt))));
+            Instant attemptedAt = created.plusSeconds(attempt);
+            assertTrue(transaction.execute(status -> adapter.recordFailedAttempt(digest, attemptedAt)));
         }
         assertFalse(transaction.execute(status -> adapter.recordFailedAttempt(digest, created.plusSeconds(11))));
         WmsTenantMfaStepUpChallenge stored = transaction.execute(status ->
@@ -234,8 +234,13 @@ class MySqlWmsTenantMfaStepUpChallengeStorageAdapterIntegrationTest {
         return new Identity(userId, tenantId, membershipId);
     }
 
-    private static byte[] digest(String value) throws Exception {
-        return MessageDigest.getInstance("SHA-256").digest(value.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    private static byte[] digest(String value) {
+        try {
+            return MessageDigest.getInstance("SHA-256")
+                    .digest(value.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        } catch (java.security.NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException("SHA-256 is unavailable", impossible);
+        }
     }
 
     private record Identity(long userId, long tenantId, long membershipId) {}
