@@ -108,6 +108,59 @@ Worker-specific monitoring/alerts, runbook, provider delivery reconciliation, at
 
 Other dated audit files retain their original dates because those dates identify the evidence checkpoint. Their findings must be revalidated against current main before implementation or closure.
 
+### 4.1 Additional files reconciled in this PR
+
+The same pass updates 40 additional documents. These changes preserve historical design/evidence boundaries while correcting live references, adding post-audit evidence, or redirecting readers to the current source of truth.
+
+**Architecture, platform and product-boundary references**
+- `docs/architecture/backend-api-architecture.md`
+- `docs/architecture/business-workflows-and-reporting.md`
+- `docs/architecture/integration-checklist.md`
+- `docs/architecture/inventory-control-architecture.md`
+- `docs/architecture/permission-risk-registry.md`
+- `docs/architecture/platform-administration-and-operations.md`
+- `docs/architecture/platform-administration-implementation-plan.md`
+- `docs/architecture/platform-authentication-contract.md`
+- `docs/architecture/platform-authorization-contract.md`
+- `docs/architecture/pos-wms-integration-readiness-architecture-plan.md`
+- `docs/architecture/transaction-concurrency-and-integrity.md`
+- `docs/architecture/wms-engineering-principles-and-quality-gates.md`
+- `docs/architecture/wms-flyway-mysql-84-compatibility.md`
+- `docs/architecture/wms-identity-action-token-v3-schema-design.md`
+- `docs/architecture/wms-inventory-posting-core-design.md`
+- `docs/architecture/wms-password-provisioning-architecture.md`
+- `docs/architecture/wms-tenant-organization-management.md`
+- `docs/architecture/wms-v1-schema-implementation-baseline.md`
+- `docs/architecture/zirocraft-central-platform-integration-architecture.md`
+
+**Capability, security and historical-audit reconciliation**
+- `docs/audits/backend-architecture-and-documentation-audit.md`
+- `docs/audits/backend-capability-audit.md`
+- `docs/audits/backend-structural-audit-legacy-disposition.md`
+- `docs/audits/cap001-009-remediation-reconciliation-2026-12-02.md`
+- `docs/audits/cap002-c1-high-risk-action-method-traces-2026-12-03.md`
+- `docs/audits/cap002-permission-action-crosswalk-2026-12-03.md`
+- `docs/audits/mainline-source-documentation-reconciliation-2026-11-30.md`
+- `docs/audits/platform-support-grant-consumer-gap-2026-11-28.md`
+- `docs/audits/security-qa-closure-criteria.md`
+- `docs/audits/stage16-mfa-support-platform-audit-2026-11-30.md`
+- `docs/audits/temporal-field-and-worker-inventory.md`
+- `docs/audits/tenant-isolation-route-to-query-verification-plan.md`
+- `docs/audits/tenant-role-permission-current-state.md`
+- `docs/audits/tenant-route-controller-inventory-2026-11-29.md`
+- `docs/audits/wms-cap010-api-contract-audit-2026-12-02.md`
+- `docs/audits/wms-central-platform-source-audit-2026-11-30.md`
+- `docs/audits/wms-platform-administration-cap009-audit-2026-12-01.md`
+
+**Live roadmap, tracker, runtime and security references**
+- `docs/roadmap/backend-improvement-roadmap.md`
+- `docs/roadmap/stage16-master-roadmap-tracker.md`
+- `docs/runtime/wms-runtime-boundary.md`
+- `docs/security/tenant-isolation-and-authorization.md`
+- `docs/security/tenant-mfa-and-step-up-authentication-contract.md`
+
+Together with the five primary entry/checkpoint files in section 4, this is **45 changed documentation files**. No source/runtime or database behavior is changed.
+
 ## 5. Documentation governance rules
 
 1. **Canonical reference:** current product/runtime facts belong in the root README, runtime boundary, API reference, canonical architecture/security contracts, and Stage 16 tracker.
