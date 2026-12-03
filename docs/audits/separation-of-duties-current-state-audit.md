@@ -96,7 +96,7 @@ The current replenishment reversal path now has source-backed dynamic SoD enforc
 
 - The reversal service resolves the original confirmation actor through the persisted confirmation membership and owning user rows.
 - It denies reversal when either the acting membership ID matches the original confirming membership ID **or** the authenticated user ID matches the original confirming user ID. The second comparison prevents one human from bypassing the rule by using a second membership in the same tenant.
-- The denial occurs before inventory reversal posting, reversal-row insertion, task-line quantity changes, and reversal audit writes.
+- The denial occurs before inventory reversal posting, reversal-row insertion, task-line quantity changes, and reversal audit writes. The MySQL lifecycle test also asserts the task's reversal audit-event count remains unchanged on denial and increments exactly once after the independent reversal succeeds.
 - The MySQL integration scenario `taskLifecycleSupportsPartialConfirmationAndOneTimeAtomicReversal` proves the original confirmer is denied with unchanged ledger and no reversal row; a distinct actor with an independent user and membership can reverse; and a second reversal is rejected.
 - The serial workflow scenario `serialConfirmationAndReversalMoveTheExactIdentityBetweenLocations` proves the independent-actor path also moves the exact serial identity back to its source location.
 
