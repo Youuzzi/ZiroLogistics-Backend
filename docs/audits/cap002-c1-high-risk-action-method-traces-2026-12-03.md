@@ -1,7 +1,7 @@
 # CAP-002 — C1 High-Risk Action Method Traces
 
 **Date:** 2026-12-03
-**Status:** IN PROGRESS — C1 action families remain without action-time fresh-MFA enforcement. PRs #520 and #522–#527 add reservation/SoD, replenishment HTTP boundary and step-up purpose/schema evidence; tenant TOTP enrollment is implemented, while challenge/factor orchestration and protected-action proof consumption remain incomplete.
+**Status:** IN PROGRESS — C1 action families remain without action-time fresh-MFA enforcement. PRs #520 and #522–#525 add reservation/SoD and replenishment HTTP boundary evidence; tenant TOTP enrollment is implemented but step-up proof lifecycle and protected-action consumption remain incomplete.
 **Baseline:** `main` after PR #525 (`aaff6c2f`).
 **Scope:** Source-backed method-level trace for direct inventory posting, outbound allocation/reservation, picking confirmation, putaway confirmation, and replenishment confirmation. This is a bounded review, not a complete authorization certification.
 
@@ -174,10 +174,10 @@ This is HTTP adapter evidence only. Because the application service is mocked in
 - PR #525 (commit aaff6c2f) merges the seven-route replenishment mutation/reversal HTTP boundary matrix. Backend CI, CodeQL and authenticated DAST passed on the final PR head (2bed387e).
 - The #525 HTTP matrix verifies 401 for anonymous requests without service invocation, exact authenticated principal/command forwarding, and 403 mapping for application-layer permission denials. It does not itself prove the mocked service's permission logic.
 - CAP002-C1-01 remains P0: enrollment is not step-up verification, and no C1 business action consumes a purpose-bound one-time proof inside its protected transaction.
-- CAP002-C1-05 is partially closed for replenishment routes; equivalent HTTP boundary evidence for other C1 families remains outstanding.
+- CAP002-C1-05 now has authenticated HTTP adapter evidence for replenishment mutations/reversal, picking confirmation, putaway confirmation, shipping commit and inventory-adjustment posting. Direct inventory posting and outbound allocation still need equivalent authenticated forwarding/403 route coverage. All these tests use mocked application services and do not replace persisted-permission MySQL evidence.
 
 
-## 11. C1 step-up purpose foundation — PR #527 merged
+## 11. C1 step-up purpose foundation — PR in progress
 
 The additive V36 migration expands the challenge and proof purpose constraints without rewriting V31 or V32. The application defines the same finite operational purpose set in `WmsTenantMfaStepUpPurpose`, and the proof persistence adapter accepts those purpose values. Integration coverage exercises each C1 purpose and continues to reject unsupported purpose strings.
 
@@ -186,10 +186,13 @@ The additive V36 migration expands the challenge and proof purpose constraints w
 This PR does **not** close CAP002-C1-01. Challenge creation, challenge attempt control, active-factor retrieval, TOTP verification with atomic replay protection, proof issuance, and proof consumption inside each protected business transaction remain open. No C1 service behavior or production MFA default changes in this slice.
 
 
-## 12. C1 challenge persistence foundation — implementation in progress
+## 12. Additional C1 HTTP action-boundary evidence
 
-A transaction-bound challenge storage port and MySQL adapter have been added against the V31 challenge table. The adapter stores only a SHA-256 digest, requires a caller transaction, validates the exact user/tenant/membership/credential-version/purpose binding, bounds challenge lifetime to two minutes, caps failed attempts at ten, and permits one successful consumption. The adapter is composed only behind the existing tenant-MFA opt-in configuration.
+The expanded `WmsPickingPutawayHttpBoundaryTest` now covers four sensitive mutation routes:
 
-The MySQL 8.4 integration suite covers identity and purpose mismatch, expiry, future-created challenge rejection, attempt lockout, one-time consumption, rollback and transaction-mandatory behavior.
+- Picking confirmation: anonymous 401, authenticated principal/command forwarding, and 403 when the application service denies access.
+- Putaway confirmation: the same 401/forwarding/403 contract.
+- Shipping commit: the same 401/forwarding/403 contract.
+- Inventory-adjustment posting: the same 401/forwarding/403 contract.
 
-This is a persistence slice only. It does not yet retrieve the active factor, verify TOTP, advance the replay watermark, issue a proof, expose an HTTP endpoint, or enforce proof consumption in C1 business transactions. CAP002-C1-01 remains open and MFA remains disabled by default.
+This is deliberately HTTP adapter evidence with mocked services. It does not prove live permission resolution, tenant SQL isolation, SoD, inventory ledger rollback or audit atomicity; those remain separate service/MySQL responsibilities. Direct inventory posting and outbound allocation remain the next C1 HTTP boundary candidates.
