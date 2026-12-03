@@ -2,7 +2,7 @@
 
 **Status: CURRENT SECURITY BASELINE — PARTIALLY VERIFIED; NOT A TENANT-ISOLATION CERTIFICATION**
 **Original source-review baseline:** `main` at `b95a98cde08492353e2d96f1de43fdb2da2d2b26` (historical)
-**Current source checkpoint:** `main` at `56f98bdf9e42a54e34561b4a418bcb51cdedee2a` (latest merged WMS source change; #439 is documentation-only)
+**Current source checkpoint:** `main` at `9bbbfb30ba98a71d8d54ce885aac2b08f67af543` (2026-12-04 documentation/mainline reconciliation; see the [current documentation audit](../audits/backend-documentation-reconciliation-2026-12-04.md) for merged #524–#534 evidence and open PR #530 boundary)
 **Follow-up evidence:** [Route-to-query verification plan](../audits/tenant-isolation-route-to-query-verification-plan.md), [Tenant isolation review](../audits/tenant-isolation-review-2026-11-27.md), [Outbound fulfillment review](../audits/outbound-tenant-isolation-review-2026-11-27.md), and [Cross-tenant verification](../audits/cross-tenant-verification.md).
 **Scope:** WMS tenant identity resolution, HTTP authorization boundary, tenant-scoped operational services, persistence access patterns, and available isolation tests.
 
@@ -56,7 +56,7 @@ This describes the WMS tenant security chain. A separate, stateless platform sec
 
 ## 4. Tenant-scoped application and persistence pattern
 
-The current route-boundary inventory identifies 20 WMS tenant HTTP controller classes and 132 source mapping annotations, covering authentication, password change, invitations, tenant profile, roles, warehouse/location, inventory/master data, inbound, putaway, outbound, picking, packing, shipping, transfer, stock count, adjustment, replenishment, and reporting. This is a source inventory, not an effective Spring runtime mapping dump or route-level security certification.
+The CAP-010 source audit updated on 2026-12-02 identifies 21 production controller files and 145 method-mapping annotations, covering tenant and platform controller families. This is a source annotation inventory, not an effective Spring runtime mapping dump or route-level security certification. The older 20-controller/132-mapping inventory is historical.
 
 The inspected tenant-scoped application services generally follow this pattern:
 
@@ -74,6 +74,9 @@ Most operational modules use explicit SQL through `JdbcTemplate`; the WMS source
 - Warehouse foreign-tenant service test verifies the SQL lookup includes both tenant ID and public ID.
 - Picking and packing boundary tests verify foreign task/session identifiers are looked up under the authenticated tenant.
 - PR #437 adds MySQL 8.4 tests proving a tenant cannot assign a foreign-tenant membership to its picking task or packing session; rejected attempts leave workflow status, assignee and audit state unchanged.
+- PR #532 adds authenticated operational-summary permission-denial HTTP evidence (service mocked; persisted permission/tenant SQL proof remains separate).
+- PR #533 adds authenticated HTTP principal/command-forwarding and 403 mapping evidence for direct inventory posting and outbound allocation.
+- PR #530 remains open at the 2026-12-04 checkpoint for picking, putaway, shipping-commit and adjustment HTTP boundaries; do not count it as merged evidence.
 - Replenishment boundary test verifies a foreign replenishment task is not resolved under the authenticated tenant.
 - Transfer boundary test verifies a foreign transfer ID is not resolved under the authenticated tenant.
 - Membership and permission integration tests verify that another user's membership public ID cannot be used to resolve access, tenant A permissions do not leak into tenant B, inactive roles contribute no permissions, and suspended user/membership/tenant states are denied.

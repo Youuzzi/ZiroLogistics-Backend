@@ -1,6 +1,7 @@
 # Backend Capability Audit — Initial Baseline
 
-**Audit checkpoint:** 2026-12-01
+**Initial detailed audit checkpoint:** 2026-12-01
+**Inventory refreshed:** 2026-12-04 against main `9bbbfb30ba98a71d8d54ce885aac2b08f67af543`
 **Repository:** `Youuzzi/ZiroLogistics-Backend`
 **Branch:** `main` at audit start
 **Scope:** WMS backend source, migrations, tests and current architecture documents.
@@ -34,11 +35,12 @@ The GitHub recursive tree for main was inspected at audit start:
 
 | Artifact | Count |
 |---|---:|
-| Production Java files | 221 |
-| Java test files | 165 |
-| WMS Flyway migrations | 35 (V1–V35) |
-| Markdown files under docs | 114 |
-| Total tracked tree entries | 560 |
+| Production Java files | 231 |
+| Java test files | 170 |
+| WMS Flyway migrations | 37 (V1–V37) |
+| Markdown files under docs | 127 |
+| Root + docs Markdown files | 128 |
+| Total tracked tree entries | Not used as a capability metric |
 
 These are structural inventory counts only. They do not measure code quality, test coverage, or functional completeness. Tests for a domain may be located in shared security, migration, outbound, or integration packages rather than a same-named directory.
 

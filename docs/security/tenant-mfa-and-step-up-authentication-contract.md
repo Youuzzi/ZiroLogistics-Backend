@@ -1,8 +1,8 @@
 # Tenant MFA and Step-Up Authentication Contract
 
-**Status:** Tenant TOTP enrollment start/confirmation and one-time recovery-code issuance are implemented at the application layer. V36 adds C1 action purposes, and a transaction-bound MySQL challenge-storage port/adapter now exists; challenge/factor orchestration, recovery redemption/revocation, tenant MFA HTTP integration, and privileged-action proof consumption remain incomplete. MFA remains disabled by default.
+**Status (2026-12-04):** PR #524 merged tenant TOTP enrollment start/confirmation and one-time recovery-code issuance foundations at the application layer. V36 adds C1 action purposes and transaction-bound challenge/proof storage foundations. V37 is a separate platform login-throttle migration, not a tenant MFA feature. Challenge/factor orchestration, recovery redemption/revocation, tenant MFA HTTP integration, and privileged-action proof consumption remain incomplete. MFA remains disabled by default.
 **Scope:** WMS tenant identities only. Platform operator MFA remains a separate security plane.
-**Schema:** V31–V36 contain the current MFA factor/step-up and reauthentication-grant persistence foundations. All applied migrations are immutable; future changes must be additive from V36.
+**Schema:** V31–V36 contain tenant MFA factor/step-up and reauthentication-grant persistence foundations. V37 adds platform-only login-throttle storage. All applied migrations V1–V37 are immutable; future changes must be additive from V38.
 **Purpose:** Establish a verifiable tenant MFA proof before enabling high-risk tenant governance actions, including UMKM single-operator activation.
 
 ## 1. Verified current-state findings
@@ -154,7 +154,7 @@ MFA is an additional assurance control; it does not replace RBAC, SoD, tenant is
 
 ## 7. Persistence design requirements
 
-A later implementation PR must add reviewed additive migration(s), not edit V1–V30. The logical persistence model should include:
+A later implementation PR must add reviewed additive migration(s), not edit any applied migration V1–V37. The logical persistence model should include:
 
 - tenant MFA factor records: user binding, factor public ID, factor type, encrypted seed/key version, lifecycle state, replay watermark, timestamps, lock state;
 - recovery-code records: factor/user binding, unique digest, consumed timestamp, creation timestamp;

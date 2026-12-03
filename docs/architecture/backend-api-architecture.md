@@ -15,7 +15,7 @@ The API must expose existing WMS workflows without bypassing application service
 
 In scope: route inventory; controller registration and security; validation and public errors; bounded collection reads; DTO/status consistency; tenant, membership and permission checks; idempotency and optimistic concurrency at HTTP boundaries; API reference; controller-level HTTP tests.
 
-Out of scope: new warehouse workflows, duplicate endpoints, frontend implementation, business logic in controllers, weakened security or audit, automatic retry of non-idempotent commands, breaking changes without versioning, and schema changes unless proven essential. Any schema addition must be additive V36+; V1–V35 remain immutable.
+Out of scope: new warehouse workflows, duplicate endpoints, frontend implementation, business logic in controllers, weakened security or audit, automatic retry of non-idempotent commands, breaking changes without versioning, and schema changes unless proven essential. Any schema addition must be additive V38+; V1–V37 remain immutable.
 
 ## 3. Baseline inventory — source inspection
 
