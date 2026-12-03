@@ -4,22 +4,23 @@
 **Scope:** Authenticated HTTP boundary verification only  
 **Related audit:** `docs/audits/backend-capability-audit.md`, section 5.14
 
-## Finding
+## Finding and revalidation
 
-The operational-summary HTTP boundary test previously proved anonymous requests receive HTTP 401 and that the reporting service is not invoked. It did not prove that an authenticated WMS principal reaches the controller and is forwarded unchanged to the application service.
+The current `WmsOperationalReportingHttpBoundaryTest` already proves anonymous requests receive HTTP 401 without invoking the reporting service. It also contains an authenticated MockMvc success case that forwards the exact resolved `WmsAuthenticatedPrincipal` and verifies the response. The earlier audit wording that HTTP coverage was anonymous-only became stale after that success case was merged.
+
+The remaining narrow gap is the HTTP mapping of a persisted permission denial to HTTP 403 for an authenticated WMS principal.
 
 ## Remediation
 
-Added an authenticated MockMvc case to `WmsOperationalReportingHttpBoundaryTest` that:
+Add an authenticated MockMvc case that:
 
 - Supplies a resolved `WmsAuthenticatedPrincipal` through Spring Security authentication.
-- Exercises `GET /api/wms/v1/tenants/current/reports/operational-summary`.
-- Verifies the controller returns the service response.
-- Verifies the exact authenticated principal is passed to `WmsOperationalReportingService.operationalSummary`.
+- Stubs the application service to raise Spring Security's `AccessDeniedException`, representing a persisted permission denial from the service boundary.
+- Verifies the endpoint returns HTTP 403 and that the authenticated principal reached the application service.
 
 ## Evidence boundary
 
-This test proves HTTP route authentication/delegation and response serialization. It does **not** replace the existing MySQL service tests for persisted tenant scoping and permission denial, and it does not prove report completeness, query performance, or a full authenticated JWT decoder/converter path. Those remain separate verification and product-scope items.
+This test proves the HTTP adapter maps an application authorization denial to 403. It does **not** replace MySQL tests for persisted tenant scoping and permission enforcement, nor does it prove report completeness, query performance, or a full JWT decoder/converter path. Product scope for additional report types, filters, pagination and exports remains a separate decision.
 
 ## Verification
 
