@@ -6,8 +6,9 @@ import java.util.UUID;
 
 /**
  * Transaction-bound persistence boundary for one-time tenant MFA challenges.
- * Challenge identifiers are opaque public UUIDs; only their SHA-256 digests
- * are persisted. All operations must participate in the caller transaction.
+ * Challenge handles are opaque public UUIDs. The non-secret public reference and a SHA-256
+ * digest are stored; raw challenge material and TOTP codes are never persisted. All operations
+ * must participate in the caller transaction.
  */
 public interface WmsTenantMfaStepUpChallengeStoragePort {
     boolean createChallenge(
