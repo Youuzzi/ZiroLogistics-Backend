@@ -132,3 +132,10 @@ PR #520 adds MySQL 8.4 integration scenarios for the implicit permission depende
 - Picking confirmation with `WMS_PICKING_CONFIRM` retained but `WMS_INVENTORY_RESERVE` removed must be denied by the nested reservation-consumption boundary. The test asserts reserved/on-hand quantities, ledger row count, and picked quantity remain unchanged.
 
 This closes only the verification gap for the two-permission call paths if the PR passes and merges. It does not implement fresh-MFA enforcement, change the permission catalogue, or decide whether the two permissions should remain coupled. The business/security contract remains explicit: both permissions are currently required.
+
+
+## 8. Replenishment reversal SoD disposition — verified on main source (2026-12-03)
+
+The earlier open question for `REPLENISHMENT_REVERSAL` is resolved by the current service and MySQL evidence. `WmsReplenishmentTaskService.reverse` loads the original confirmation's persisted confirming membership and user, then rejects the action if either identifier matches the current actor. The rejection precedes the inventory posting call and all reversal persistence. The MySQL scenario `taskLifecycleSupportsPartialConfirmationAndOneTimeAtomicReversal` verifies self-reversal denial without ledger or reversal-row changes, independent-user reversal success, and duplicate reversal rejection. The serial scenario verifies the same independent-actor rule while restoring the exact serial identity.
+
+This closes only the replenishment-reversal SoD classification/evidence item. It does not close CAP-002's fresh-MFA gap, does not prove universal audit metadata consumption, and does not justify adding a blanket SoD group to every C1 execution permission. Direct inventory posting remains a separately controlled permission and is not made assignable by this disposition.
