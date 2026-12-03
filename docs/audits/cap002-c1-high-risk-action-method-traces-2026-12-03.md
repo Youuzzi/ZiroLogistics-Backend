@@ -132,3 +132,12 @@ PR #520 adds MySQL 8.4 integration scenarios for the implicit permission depende
 - Picking confirmation with `WMS_PICKING_CONFIRM` retained but `WMS_INVENTORY_RESERVE` removed must be denied by the nested reservation-consumption boundary. The test asserts reserved/on-hand quantities, ledger row count, and picked quantity remain unchanged.
 
 This closes only the verification gap for the two-permission call paths if the PR passes and merges. It does not implement fresh-MFA enforcement, change the permission catalogue, or decide whether the two permissions should remain coupled. The business/security contract remains explicit: both permissions are currently required.
+
+
+## 3.1 Replenishment HTTP authentication evidence (PR in progress)
+
+The replenishment HTTP boundary suite retains its unauthenticated 401 checks and adds authenticated bearer-token cases for the task-list route. The authenticated cases use the real resource-server filter chain with a mocked JWT decoder and converter that produce a complete WmsAuthenticatedPrincipal.
+
+- An authenticated request reaches WmsReplenishmentTaskService.list with the exact resolved principal.
+- When the application service raises Spring Security AccessDeniedException, the WMS HTTP exception boundary returns 403.
+- These tests prove bearer authentication, principal forwarding, and HTTP denial mapping. They deliberately do not claim that the mock service itself enforces WMS_REPLENISHMENT_READ; that permission decision remains a service-layer responsibility and must be covered by service tests using the real access resolver.
