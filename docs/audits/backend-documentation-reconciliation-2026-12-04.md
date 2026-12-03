@@ -1,9 +1,9 @@
 # Backend Documentation Reconciliation — 2026-12-04
 
-**Repository:** `Youuzzi/ZiroLogistics-Backend`  
-**Mainline checkpoint:** `9bbbfb30ba98a71d8d54ce885aac2b08f67af543`  
-**Review date:** 2026-12-04  
-**Scope:** Repository-wide Markdown inventory, current runtime/migration/controller/test counts, authoritative documentation pointers, and known documentation drift.  
+**Repository:** `Youuzzi/ZiroLogistics-Backend`
+**Mainline checkpoint:** `9bbbfb30ba98a71d8d54ce885aac2b08f67af543`
+**Review date:** 2026-12-04
+**Scope:** Repository-wide Markdown inventory, current runtime/migration/controller/test counts, authoritative documentation pointers, and known documentation drift.
 **Status:** Initial full-repository inventory and source-backed reconciliation. This is not a claim that every historical design statement or every endpoint has been revalidated line by line.
 
 ## 1. Executive result
