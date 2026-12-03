@@ -2,7 +2,7 @@
 
 **Status:** Tenant TOTP enrollment start/confirmation and one-time recovery-code issuance are implemented at the application layer; step-up challenge/proof orchestration, recovery redemption/revocation, tenant MFA HTTP integration, and privileged-action proof consumption remain incomplete. MFA remains disabled by default.
 **Scope:** WMS tenant identities only. Platform operator MFA remains a separate security plane.
-**Schema:** V31–V32 contain the current MFA factor/step-up and reauthentication-grant persistence foundations. All applied migrations are immutable; future changes must be additive from V33.
+**Schema:** V31–V33 contain the current MFA factor/step-up and reauthentication-grant persistence foundations. All applied migrations are immutable; future changes must be additive from V34.
 **Purpose:** Establish a verifiable tenant MFA proof before enabling high-risk tenant governance actions, including UMKM single-operator activation.
 
 ## 1. Verified current-state findings
@@ -256,3 +256,22 @@ An invalid TOTP is represented as a rejected result inside the confirmation tran
 - This orchestration PR adds no HTTP controller, route, DTO endpoint, security-chain rule, login enforcement, or global MFA default.
 - It does not implement recovery-code redemption, factor revocation, step-up challenge/proof issuance, or privileged-action proof consumption.
 - Unit tests cover transaction ordering, durable throttle ordering after rejection, one-time code shape/digest persistence, and rollback on recovery persistence failure. The merged PR's Backend CI, CodeQL, and authenticated DAST checks passed. This establishes the application-level enrollment slice only; it does not certify MySQL end-to-end enrollment, recovery redemption, step-up verification, HTTP integration, or protected-action enforcement.
+
+
+## 12. C1 step-up purpose foundation — PR in progress
+
+V33 is an additive schema change that expands the database-enforced purpose allowlists for step-up challenges and proofs. It preserves all existing governance and MFA lifecycle purposes and adds the five operational action purposes:
+
+- `WMS_INVENTORY_POST`
+- `WMS_OUTBOUND_SHIPMENT_ALLOCATE`
+- `WMS_PICKING_CONFIRM`
+- `WMS_PUTAWAY_CONFIRM`
+- `WMS_REPLENISHMENT_TASK_CONFIRM`
+
+The application now exposes these as the server-owned `WmsTenantMfaStepUpPurpose` enum, and the MySQL proof adapter accepts the same finite set. The client must not supply arbitrary purpose strings.
+
+`WMS_INVENTORY_RESERVE` is intentionally not a separate proof purpose in this slice. It is a nested authorization gate in outbound allocation and picking confirmation. Those outer business actions must consume one purpose-specific proof in their encompassing transaction; consuming a second proof in the nested reservation call would incorrectly require two independent proofs for one workflow command.
+
+The new migration is `V33__allow_c1_step_up_proof_purposes.sql`; V31 and V32 remain unchanged. MySQL adapter integration coverage now exercises every new server-defined purpose and retains rejection coverage for unsupported purposes.
+
+**Important scope boundary:** this is schema and adapter readiness only. It does not yet create challenges, verify TOTP for step-up, issue proofs, consume proofs in business services, add HTTP endpoints, or enforce MFA on C1 actions. MFA remains disabled by default. The next implementation slice must complete the challenge/factor orchestration and transactional proof consumption before any C1 action is considered protected by fresh MFA.
