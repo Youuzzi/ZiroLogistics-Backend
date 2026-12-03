@@ -127,19 +127,17 @@ class WmsReplenishmentHttpBoundaryTest {
     private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder[] mutationRequests() {
         return new org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder[] {
                 post(TASKS).contentType(APPLICATION_JSON).content(MANUAL_TASK_BODY),
-                post(TASKS + "/task-id/release").contentType(APPLICATION_JSON)
-                        .content("""{"version":1}"""),
+                post(TASKS + "/task-id/release").contentType(APPLICATION_JSON).content("{\"version\":1}"),
                 post(TASKS + "/task-id/assign").contentType(APPLICATION_JSON)
-                        .content("""{"version":1,"assigneeMembershipPublicId":"target-membership"}"""),
-                post(TASKS + "/task-id/start").contentType(APPLICATION_JSON)
-                        .content("""{"version":1}"""),
+                        .content("{\"version\":1,\"assigneeMembershipPublicId\":\"target-membership\"}"),
+                post(TASKS + "/task-id/start").contentType(APPLICATION_JSON).content("{\"version\":1}"),
                 post(TASKS + "/task-id/confirm").contentType(APPLICATION_JSON)
-                        .content("""{"requestId":"8f6b4b2d-0c15-4f13-9d2b-1c6a9d0e7f51","lineNumber":1,"quantity":1}"""),
+                        .content("{\"requestId\":\"8f6b4b2d-0c15-4f13-9d2b-1c6a9d0e7f51\",\"lineNumber\":1,\"quantity\":1}"),
                 post(TASKS + "/task-id/cancel").contentType(APPLICATION_JSON)
-                        .content("""{"version":1,"reason":"operator correction"}"""),
+                        .content("{\"version\":1,\"reason\":\"operator correction\"}"),
                 post("/api/wms/v1/tenants/current/replenishment-confirmations/" + CONFIRMATION_ID + "/reverse")
                         .contentType(APPLICATION_JSON)
-                        .content("""{"requestId":"9f6b4b2d-0c15-4f13-9d2b-1c6a9d0e7f52","notes":"reversal"}""")
+                        .content("{\"requestId\":\"9f6b4b2d-0c15-4f13-9d2b-1c6a9d0e7f52\",\"notes\":\"reversal\"}")
         };
     }
 
