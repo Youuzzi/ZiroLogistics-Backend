@@ -131,6 +131,10 @@ class MySqlWmsTenantMfaStepUpChallengeStorageAdapterIntegrationTest {
                 UUID.randomUUID(), digest, id.userId(), id.tenantId(), id.membershipId(), 4,
                 "WMS_PICKING_CONFIRM", created, created.plusSeconds(120)));
 
+        assertTrue(transaction.execute(status -> adapter.findChallenge(
+                digest, id.userId(), id.tenantId(), id.membershipId(), 4, "WMS_PICKING_CONFIRM").isPresent()));
+        assertFalse(transaction.execute(status -> adapter.findChallenge(
+                digest, id.userId(), foreign.tenantId(), id.membershipId(), 4, "WMS_PICKING_CONFIRM").isPresent()));
         assertFalse(consume(digest, id, id.tenantId(), id.membershipId(), 5, "WMS_PICKING_CONFIRM", consumed));
         assertFalse(consume(digest, id, foreign.tenantId(), id.membershipId(), 4, "WMS_PICKING_CONFIRM", consumed));
         assertFalse(consume(digest, id, id.tenantId(), foreign.membershipId(), 4, "WMS_PICKING_CONFIRM", consumed));
@@ -173,7 +177,9 @@ class MySqlWmsTenantMfaStepUpChallengeStorageAdapterIntegrationTest {
             assertEquals(Boolean.TRUE, transaction.execute(status -> adapter.recordFailedAttempt(digest, id.userId(), id.tenantId(), id.membershipId(), 1,
                     "WMS_REPLENISHMENT_TASK_CONFIRM", attemptedAt)));
         }
-        assertEquals(Boolean.FALSE, transaction.execute(status -> adapter.recordFailedAttempt(digest, created.plusSeconds(11))));
+        assertEquals(Boolean.FALSE, transaction.execute(status -> adapter.recordFailedAttempt(
+                digest, id.userId(), id.tenantId(), id.membershipId(), 1,
+                "WMS_REPLENISHMENT_TASK_CONFIRM", created.plusSeconds(11))));
         WmsTenantMfaStepUpChallenge stored = transaction.execute(status ->
                 adapter.findChallenge(digest, id.userId(), id.tenantId(), id.membershipId(), 1,
                         "WMS_REPLENISHMENT_TASK_CONFIRM").orElseThrow());
