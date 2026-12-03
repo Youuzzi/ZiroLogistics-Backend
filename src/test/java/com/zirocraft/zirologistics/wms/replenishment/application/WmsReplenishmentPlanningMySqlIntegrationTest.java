@@ -225,10 +225,18 @@ class WmsReplenishmentPlanningMySqlIntegrationTest {
                 """, String.class, fixture.tenantId(), first.requestId().toString());
         int ledgerBeforeDeniedReversal = count("SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id=?",
                 fixture.tenantId());
+        int reversalAuditBefore = count("""
+                SELECT COUNT(*) FROM tenant_audit_events
+                WHERE tenant_id=? AND subject_public_id=? AND event_type='WMS_REPLENISHMENT_TASK_UPDATED'
+                """, fixture.tenantId(), taskId);
         assertThrows(AccessDeniedException.class, () -> taskService.reverse(fixture.principal(), firstConfirmation,
                 new WmsReplenishmentTaskService.ReverseCommand(UUID.randomUUID(), "Self reversal must be denied")));
         assertEquals(ledgerBeforeDeniedReversal,
                 count("SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id=?", fixture.tenantId()));
+        assertEquals(reversalAuditBefore, count("""
+                SELECT COUNT(*) FROM tenant_audit_events
+                WHERE tenant_id=? AND subject_public_id=? AND event_type='WMS_REPLENISHMENT_TASK_UPDATED'
+                """, fixture.tenantId(), taskId));
         assertEquals(0, count("""
                 SELECT COUNT(*) FROM replenishment_confirmations
                 WHERE tenant_id=? AND reverses_confirmation_id=(
@@ -251,6 +259,10 @@ class WmsReplenishmentPlanningMySqlIntegrationTest {
                     SELECT id FROM replenishment_confirmations WHERE tenant_id=? AND public_id=?
                 )
                 """, fixture.tenantId(), fixture.tenantId(), firstConfirmation));
+        assertEquals(reversalAuditBefore + 1, count("""
+                SELECT COUNT(*) FROM tenant_audit_events
+                WHERE tenant_id=? AND subject_public_id=? AND event_type='WMS_REPLENISHMENT_TASK_UPDATED'
+                """, fixture.tenantId(), taskId));
         assertThrows(IllegalStateException.class, () -> taskService.reverse(independentActor,
                 firstConfirmation, new WmsReplenishmentTaskService.ReverseCommand(
                         UUID.randomUUID(), "Duplicate reversal")));
