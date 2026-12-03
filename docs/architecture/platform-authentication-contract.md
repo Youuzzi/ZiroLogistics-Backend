@@ -7,7 +7,7 @@
 ### Current implementation boundary
 
 - V29 provides platform operator, role/permission, role assignment, MFA credential, recovery-code, and authentication-event persistence.
-- `PlatformCredentialAuthenticationService` verifies credentials against platform operators, but is a plain use case with no HTTP adapter or automatic Spring composition; its throttle port has no confirmed production adapter.
+- `PlatformCredentialAuthenticationService` verifies credentials against platform operators, but is a plain use case with no HTTP adapter or automatic Spring composition. A platform-only MySQL throttle adapter now implements its throttle port behind an explicit opt-in property; deployment activation remains unverified.
 - `PlatformJwtTokenService` issues a 10-minute platform token only when supplied a successful MFA timestamp no older than five minutes. `PlatformJwtAuthenticationConverter` revalidates operator status, email verification, credential version, and token MFA claims on each request.
 - The dedicated platform security chain and separate RSA/JWT configuration exist. The platform management controller does not provide a platform login/MFA controller; complete enrollment, TOTP verification, recovery and challenge endpoints remain missing.
 
@@ -80,9 +80,9 @@ The first credential-authentication application slice is implemented without ena
 - Credential lookup is restricted to `platform_operators`.
 - Only `ACTIVE` operators with verified email and a matching password can proceed.
 - Unknown email and malformed stored password hashes perform dummy password verification and return the same generic authentication failure.
-- A platform-specific throttling port is required by the use case; no tenant throttle key or storage namespace is reused.
+- A platform-specific throttling port is required by the use case. V37 and `MySqlPlatformLoginThrottleAdapter` now provide separate platform buckets and domain-separated HMAC identifiers; tenant throttle tables and key namespaces are not reused.
 - Successful authentication metadata is written only through a conditional database update that rechecks operator status, email verification, and credential version.
-- The credential-authentication use case is not yet composed into an HTTP login service. The platform token issuer/decoder and ordered deny-by-default security chain are implemented; the remaining prerequisites for exposing login are a concrete platform throttle adapter, complete MFA enrollment/verification/recovery orchestration, and a reviewed login HTTP adapter.
+- The credential-authentication use case is not yet composed into an HTTP login service. The platform token issuer/decoder and ordered deny-by-default security chain are implemented; remaining prerequisites for exposing login include composition and integration tests for the throttle adapter, complete platform MFA enrollment/verification/recovery orchestration, and a reviewed login HTTP adapter.
 - Unit tests cover successful authentication, unknown operators, inactive operators, and credential-version races; the MySQL integration test verifies the conditional timestamp update.
 
 This slice does not create operators, grant roles, issue platform tokens, or expose login endpoints.
@@ -119,3 +119,16 @@ These slices do not yet add login/MFA endpoints, role grants, operator lifecycle
 ## Central Identity alignment (2026-11-30)
 
 The platform operator identity store, password use case and JWT primitives currently reside in the WMS repository/runtime/database. This is a transitional implementation. Central Identity is NOT IMPLEMENTED and no OIDC issuer exists. Future extraction must preserve WMS tenant identity and local authorization; do not migrate identities or replace authentication without explicit approval. The platform JWT property remains disabled by default and deployed signing-key separation must be verified operationally.
+
+
+## Implementation status — platform login-throttle persistence
+
+The platform login-throttle storage slice is implemented but remains opt-in and is not yet connected to an exposed login route:
+
+- V37 creates a dedicated `platform_login_throttle_buckets` table. It is separate from all tenant WMS throttle tables.
+- `PlatformLoginThrottleKeyHasher` uses the domain prefix `zirologistics:platform:login-throttle:v1`, a dedicated key version and HMAC-SHA256 for normalized account email and canonical numeric source IP.
+- `MySqlPlatformLoginThrottleAdapter` implements the existing port with source request windows, account failure windows, cooldown, durable source counting, successful-credential reset and one-time adapter-owned attempt tokens.
+- The adapter is composed only when `platform.security.login-throttle.enabled=true`. Enabling it requires a dedicated Base64 HMAC key, key version, source window/maximum, account failure window/threshold and cooldown. No default thresholds or secrets are injected into the runtime profile.
+- MySQL 8.4 integration tests cover source limit, account cooldown, successful reset, source-history retention, concurrent failure increments and digest-only persistence. Unit tests verify HMAC domain separation from tenant WMS throttle keys and numeric source-address validation.
+
+This does not enable platform login, create operators, issue tokens, activate MFA, or prove deployed secret/policy configuration. The platform authentication HTTP flow remains gated.
