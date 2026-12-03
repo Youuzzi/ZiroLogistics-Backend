@@ -99,7 +99,7 @@ class WmsTenantMfaEnrollmentServiceTest {
     void rejectedTotpIsThrottledOnlyAfterConfirmationTransactionCommits() {
         UUID factorId = UUID.randomUUID();
         byte[] seed = totp.generateSecret();
-        var encrypted = totp.encryptSecret(factorId, seed);
+        var encrypted = totp.encryptSecret(USER_ID, seed);
         when(factors.findPendingFactor(principal.userPublicId(), factorId, NOW))
                 .thenReturn(Optional.of(new WmsTenantMfaPendingFactor(
                         31L, factorId, encrypted.keyVersion(), encrypted.nonce(),
@@ -120,7 +120,7 @@ class WmsTenantMfaEnrollmentServiceTest {
     void recoveryPersistenceFailureRollsBackFactorActivation() {
         UUID factorId = UUID.randomUUID();
         byte[] seed = totp.generateSecret();
-        var encrypted = totp.encryptSecret(factorId, seed);
+        var encrypted = totp.encryptSecret(USER_ID, seed);
         when(factors.findPendingFactor(principal.userPublicId(), factorId, NOW))
                 .thenReturn(Optional.of(new WmsTenantMfaPendingFactor(
                         31L, factorId, encrypted.keyVersion(), encrypted.nonce(),
