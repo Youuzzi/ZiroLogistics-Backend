@@ -25,3 +25,14 @@ This test proves the HTTP adapter maps an application authorization denial to 40
 ## Verification
 
 Backend CI, CodeQL, OSV and authenticated DAST must pass before this remediation is considered verified.
+
+
+## 2026-12-04 — MySQL A/B tenant isolation for all seven workflow aggregates
+
+The service builds seven fixed-table status aggregates: inbound receipts, putaway tasks, outbound shipments, inter-warehouse transfers, replenishment tasks, stock counts, and inventory adjustments. Each query includes the resolved `tenant_id` predicate. Before this follow-up, the MySQL tenant-isolation integration test proved only the inventory-position aggregate; the other seven-table predicate checks were mock-level SQL-parameter assertions.
+
+The follow-up integration test seeds two independent tenants with one row in each workflow table. Tenant A's rows use `DRAFT`; tenant B's rows use `CANCELLED`. It then executes the actual `operationalSummary` service against MySQL for both principals and asserts that each tenant sees exactly its own status in all seven aggregate result sets.
+
+**Evidence boundary:** this is database-backed A/B evidence for the seven current status aggregates and the existing inventory-position query. It does not establish a broader reporting catalogue, date/filter semantics, pagination/export, high-cardinality query performance, or every possible future report query. Those remain CAP-008 scope and NFR work.
+
+The integration test uses direct SQL only to seed minimal tenant-owned workflow documents. It does not change production reporting SQL or workflow behavior.
