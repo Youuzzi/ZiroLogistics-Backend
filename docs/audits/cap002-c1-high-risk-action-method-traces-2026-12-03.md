@@ -1,8 +1,8 @@
 # CAP-002 — C1 High-Risk Action Method Traces
 
 **Date:** 2026-12-03
-**Status:** IN PROGRESS — five C1 action families traced through service methods; PR #520 adds isolated MySQL evidence for the implicit reservation permission dependency; authenticated HTTP permission matrix and action-time MFA remain unproven.
-**Baseline:** `main` after PR #516.
+**Status:** IN PROGRESS — C1 action families remain without action-time fresh-MFA enforcement. PRs #520 and #522–#525 add reservation/SoD and replenishment HTTP boundary evidence; tenant TOTP enrollment is implemented but step-up proof lifecycle and protected-action consumption remain incomplete.
+**Baseline:** `main` after PR #525 (`aaff6c2f`).
 **Scope:** Source-backed method-level trace for direct inventory posting, outbound allocation/reservation, picking confirmation, putaway confirmation, and replenishment confirmation. This is a bounded review, not a complete authorization certification.
 
 ## 1. Executive findings
@@ -94,7 +94,7 @@ A further authorization contract is implicit in the service call graph: outbound
 | CAP002-C1-02 | Outbound allocation and picking confirmation rely on an implicit secondary `WMS_INVENTORY_RESERVE` gate | P1 | Decide whether this is intentional capability composition; codify the dependency and add isolated positive/negative tests |
 | CAP002-C1-03 | C1 action audit evidence exists in the reviewed transactional workflows, but no central risk-metadata policy consumes `auditRequired` | P1 | Decide whether audit remains workflow-owned or becomes a shared policy contract; preserve atomic rollback |
 | CAP002-C1-04 | C1 actions without a named SoD group have no documented threat-model disposition yet | P1 | Decide per action whether it is a commitment step requiring independent actor separation or an execution step protected by workflow controls |
-| CAP002-C1-05 | Authenticated HTTP permission denial/forwarding is incomplete, especially replenishment task mutations | P1 | Add real security-chain HTTP tests using persisted permissions for each mutation family |
+| CAP002-C1-05 | HTTP authentication, principal forwarding, and 403 mapping now have replenishment read/mutation adapter coverage; persisted permission checks remain separately evidenced at service/MySQL boundaries, while other C1 families still need equivalent HTTP coverage | P1 | Extend security-chain HTTP coverage to remaining C1 action families and retain service/MySQL permission evidence |
 | CAP002-C1-06 | Generic direct posting can perform broad inventory movements without a workflow document if `WMS_INVENTORY_POST` is granted; canonical role policy currently keeps the permission unassigned | P0 | Preserve the no-grant boundary; explicitly threat-model and test every allowed direct movement before any future grant or template change |
 
 ## 5. Guardrails
@@ -111,7 +111,7 @@ The separate tenant MFA contract and current principal source materially constra
 
 - `WmsAuthenticatedPrincipal` contains user, tenant, membership, credential version and permission codes; it carries no authoritative step-up proof or MFA assurance.
 - The ordinary tenant access token does not provide authoritative MFA assurance. Do not treat a client-supplied flag or a copied platform MFA claim as tenant proof.
-- Factor lifecycle, replay protection, recovery-code persistence and password-reauthentication grant storage have implementation foundations, but end-to-end tenant enrollment, TOTP confirmation, recovery orchestration, step-up verification, transactional proof consumption and tenant MFA HTTP integration remain incomplete. MFA is disabled by default.
+- Factor lifecycle, replay protection, recovery-code persistence and password-reauthentication grant storage have implementation foundations. PR #524 now implements application-level enrollment start, TOTP confirmation, durable failure throttling, and one-time recovery-code issuance. Recovery redemption/revocation orchestration, step-up challenge/proof verification, transactional proof consumption and tenant MFA HTTP integration remain incomplete. MFA is disabled by default.
 - The platform operator MFA evaluator is a separate trust domain and cannot be reused as tenant-user assurance.
 
 
@@ -125,7 +125,7 @@ Therefore CAP002-C1-01 has two ordered dependencies: first complete tenant MFA o
 
 ## 7. Isolated reservation permission contract — PR #520
 
-PR #520 adds MySQL 8.4 integration scenarios for the implicit permission dependency identified above. These are proposed branch tests until the PR is merged and the exact behavior is reverified on `main`.
+PR #520 is merged and its MySQL 8.4 integration scenarios are part of `main`. They verify the implicit permission dependency identified above.
 
 - Outbound allocation with `WMS_OUTBOUND_SHIPMENT_ALLOCATE` retained but `WMS_INVENTORY_RESERVE` removed must be denied by the nested reservation boundary. The test asserts that reserved stock and outbound allocation rows remain unchanged.
 - Outbound allocation with `WMS_INVENTORY_RESERVE` retained but `WMS_OUTBOUND_SHIPMENT_ALLOCATE` removed must be denied by the shipment boundary. The test asserts that no reservation or allocation is created.
@@ -154,7 +154,7 @@ These tests separately establish bearer authentication/principal forwarding, HTT
 
 ## Replenishment mutation HTTP matrix — PR #525
 
-PR #525 extends the existing authenticated HTTP boundary suite across all seven task mutation/reversal routes:
+PR #525 is merged to `main` and extends the existing authenticated HTTP boundary suite across all seven task mutation/reversal routes:
 
 - Manual task creation
 - Release
@@ -167,3 +167,11 @@ PR #525 extends the existing authenticated HTTP boundary suite across all seven 
 The matrix asserts three distinct boundary properties: anonymous requests receive 401 without invoking the application service; authenticated bearer requests forward the exact resolved `WmsAuthenticatedPrincipal` and mapped command arguments to the corresponding service method; and an application-layer `AccessDeniedException` maps to HTTP 403 for every mutation route.
 
 This is HTTP adapter evidence only. Because the application service is mocked in this suite, it does not independently prove live permission resolution, tenant-scoped SQL, SoD, inventory rollback, or audit atomicity. Those remain covered by their dedicated service/MySQL tests and are not inferred from controller forwarding.
+
+## 10. CAP-002 verification status after PR #524 and #525
+
+- PR #524 (commit 05946e35) merges tenant TOTP enrollment orchestration. Backend CI, CodeQL and authenticated DAST passed on the PR commit; post-merge Backend CI and CodeQL also passed. MFA remains opt-in and disabled by default.
+- PR #525 (commit aaff6c2f) merges the seven-route replenishment mutation/reversal HTTP boundary matrix. Backend CI, CodeQL and authenticated DAST passed on the final PR head (2bed387e).
+- The #525 HTTP matrix verifies 401 for anonymous requests without service invocation, exact authenticated principal/command forwarding, and 403 mapping for application-layer permission denials. It does not itself prove the mocked service's permission logic.
+- CAP002-C1-01 remains P0: enrollment is not step-up verification, and no C1 business action consumes a purpose-bound one-time proof inside its protected transaction.
+- CAP002-C1-05 is partially closed for replenishment routes; equivalent HTTP boundary evidence for other C1 families remains outstanding.
