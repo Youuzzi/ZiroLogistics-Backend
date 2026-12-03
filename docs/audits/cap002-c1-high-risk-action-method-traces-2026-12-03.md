@@ -1,7 +1,7 @@
 # CAP-002 — C1 High-Risk Action Method Traces
 
 **Date:** 2026-12-03
-**Status:** IN PROGRESS — C1 action families remain without action-time fresh-MFA enforcement. PRs #520 and #522–#525 add reservation/SoD and replenishment HTTP boundary evidence; tenant TOTP enrollment is implemented but step-up proof lifecycle and protected-action consumption remain incomplete.
+**Status:** IN PROGRESS — C1 action families remain without action-time fresh-MFA enforcement. PRs #520 and #522–#527 add reservation/SoD, replenishment HTTP boundary and step-up purpose/schema evidence; tenant TOTP enrollment is implemented, while challenge/factor orchestration and protected-action proof consumption remain incomplete.
 **Baseline:** `main` after PR #525 (`aaff6c2f`).
 **Scope:** Source-backed method-level trace for direct inventory posting, outbound allocation/reservation, picking confirmation, putaway confirmation, and replenishment confirmation. This is a bounded review, not a complete authorization certification.
 
@@ -177,10 +177,19 @@ This is HTTP adapter evidence only. Because the application service is mocked in
 - CAP002-C1-05 is partially closed for replenishment routes; equivalent HTTP boundary evidence for other C1 families remains outstanding.
 
 
-## 11. C1 step-up purpose foundation — PR in progress
+## 11. C1 step-up purpose foundation — PR #527 merged
 
 The additive V36 migration expands the challenge and proof purpose constraints without rewriting V31 or V32. The application defines the same finite operational purpose set in `WmsTenantMfaStepUpPurpose`, and the proof persistence adapter accepts those purpose values. Integration coverage exercises each C1 purpose and continues to reject unsupported purpose strings.
 
 `WMS_INVENTORY_RESERVE` is not a separate proof purpose because the reviewed call graph uses it as a nested permission gate during outbound allocation and picking confirmation. The outer workflow command will own the single purpose-bound proof, consumed once in the encompassing transaction. This avoids requiring multiple TOTP proofs for one business action while retaining the nested permission check.
 
 This PR does **not** close CAP002-C1-01. Challenge creation, challenge attempt control, active-factor retrieval, TOTP verification with atomic replay protection, proof issuance, and proof consumption inside each protected business transaction remain open. No C1 service behavior or production MFA default changes in this slice.
+
+
+## 12. C1 challenge persistence foundation — implementation in progress
+
+A transaction-bound challenge storage port and MySQL adapter have been added against the V31 challenge table. The adapter stores only a SHA-256 digest, requires a caller transaction, validates the exact user/tenant/membership/credential-version/purpose binding, bounds challenge lifetime to two minutes, caps failed attempts at ten, and permits one successful consumption. The adapter is composed only behind the existing tenant-MFA opt-in configuration.
+
+The MySQL 8.4 integration suite covers identity and purpose mismatch, expiry, future-created challenge rejection, attempt lockout, one-time consumption, rollback and transaction-mandatory behavior.
+
+This is a persistence slice only. It does not yet retrieve the active factor, verify TOTP, advance the replay watermark, issue a proof, expose an HTTP endpoint, or enforce proof consumption in C1 business transactions. CAP002-C1-01 remains open and MFA remains disabled by default.
