@@ -16,8 +16,8 @@ import java.util.UUID;
 /**
  * MySQL persistence for tenant step-up challenges.
  *
- * The adapter never stores the public challenge identifier or TOTP code in
- * plaintext. Every operation is transaction-mandatory so challenge state,
+ * The adapter stores an opaque public UUID reference and a digest for challenge lookup; it never
+ * stores a raw challenge secret or TOTP code. Every operation is transaction-mandatory so challenge state,
  * TOTP replay watermark and proof issuance can commit or roll back together.
  */
 public final class MySqlWmsTenantMfaStepUpChallengeStorageAdapter
