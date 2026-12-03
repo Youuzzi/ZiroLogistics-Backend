@@ -1,6 +1,6 @@
 # Tenant MFA and Step-Up Authentication Contract
 
-**Status:** Tenant TOTP enrollment start/confirmation and one-time recovery-code issuance are implemented at the application layer; step-up challenge/proof orchestration, recovery redemption/revocation, tenant MFA HTTP integration, and privileged-action proof consumption remain incomplete. MFA remains disabled by default.
+**Status:** Tenant TOTP enrollment start/confirmation and one-time recovery-code issuance are implemented at the application layer. V36 adds C1 action purposes, and a transaction-bound MySQL challenge-storage port/adapter now exists; challenge/factor orchestration, recovery redemption/revocation, tenant MFA HTTP integration, and privileged-action proof consumption remain incomplete. MFA remains disabled by default.
 **Scope:** WMS tenant identities only. Platform operator MFA remains a separate security plane.
 **Schema:** V31–V36 contain the current MFA factor/step-up and reauthentication-grant persistence foundations. All applied migrations are immutable; future changes must be additive from V36.
 **Purpose:** Establish a verifiable tenant MFA proof before enabling high-risk tenant governance actions, including UMKM single-operator activation.
@@ -16,7 +16,7 @@ The current WMS tenant sign-in path still uses password verification followed by
 - Tenant MFA persistence is now present: V31 stores factor lifecycle, recovery/step-up-related records, dedicated throttling and audit structures; V32 stores purpose-bound, digest-only password reauthentication grants. PR #433 adds `WmsTenantMfaRecoveryCodeStoragePort` and a MySQL adapter that atomically replaces recovery-code sets and consumes a matching keyed digest at most once; its MySQL 8.4 integration test is merged.
 - PR #358 adds the adapter lifecycle for pending, active, and revoked TOTP factors, replay watermark seeding at activation, and encrypted-seed erasure on revocation.
 - The platform operator security plane has its own MFA claims and principal. Those claims are not proof of tenant-user MFA and must never be accepted by tenant APIs.
-- Recovery-code persistence and application-level enrollment are implemented: enrollment start consumes a purpose-bound password reauthentication grant and creates an encrypted pending factor; confirmation verifies TOTP, activates the factor, and stores ten one-time recovery-code digests atomically. Recovery-code redemption, factor revocation orchestration, step-up verification, transactional proof consumption, and tenant MFA HTTP integration remain incomplete.
+- Recovery-code persistence and application-level enrollment are implemented: enrollment start consumes a purpose-bound password reauthentication grant and creates an encrypted pending factor; confirmation verifies TOTP, activates the factor, and stores ten one-time recovery-code digests atomically. The V31 challenge table now has a transaction-mandatory storage port/MySQL adapter for digest-only challenge creation, exact binding lookup, bounded failed-attempt increments, expiry checks and one-time consumption. Recovery-code redemption, factor revocation orchestration, end-to-end step-up verification/proof issuance, tenant MFA HTTP integration and protected-action proof consumption remain incomplete.
 
 This is a source-state summary, not a production enablement claim. Tenant MFA remains disabled by default until the complete orchestration, key management, tests, and operational controls are ready.
 
@@ -258,7 +258,7 @@ An invalid TOTP is represented as a rejected result inside the confirmation tran
 - Unit tests cover transaction ordering, durable throttle ordering after rejection, one-time code shape/digest persistence, and rollback on recovery persistence failure. The merged PR's Backend CI, CodeQL, and authenticated DAST checks passed. This establishes the application-level enrollment slice only; it does not certify MySQL end-to-end enrollment, recovery redemption, step-up verification, HTTP integration, or protected-action enforcement.
 
 
-## 12. C1 step-up purpose foundation — PR in progress
+## 12. C1 step-up purpose foundation — PR #527 merged
 
 V36 is an additive schema change that expands the database-enforced purpose allowlists for step-up challenges and proofs. It preserves all existing governance and MFA lifecycle purposes and adds the five operational action purposes:
 
@@ -275,3 +275,20 @@ The application now exposes these as the server-owned `WmsTenantMfaStepUpPurpose
 The new migration is `V36__allow_c1_step_up_proof_purposes.sql`; V31 and V32 remain unchanged. MySQL adapter integration coverage now exercises every new server-defined purpose and retains rejection coverage for unsupported purposes.
 
 **Important scope boundary:** this is schema and adapter readiness only. It does not yet create challenges, verify TOTP for step-up, issue proofs, consume proofs in business services, add HTTP endpoints, or enforce MFA on C1 actions. MFA remains disabled by default. The next implementation slice must complete the challenge/factor orchestration and transactional proof consumption before any C1 action is considered protected by fresh MFA.
+
+
+## 13. Transaction-bound step-up challenge storage foundation
+
+The challenge table created in V31 is now exposed through `WmsTenantMfaStepUpChallengeStoragePort` and `MySqlWmsTenantMfaStepUpChallengeStorageAdapter`.
+
+- Challenge identifiers are UUIDs, while persistence stores only the 32-byte SHA-256 digest.
+- Every operation requires an existing caller transaction. This allows challenge creation/consumption to share the same transaction as TOTP replay-watermark advancement and proof issuance.
+- Persisted bindings include user, tenant, membership, credential version and a finite server-owned purpose.
+- Challenge expiry is bounded to two minutes by the adapter.
+- Failed-attempt increments are conditional, durable within the caller transaction, and stop at ten attempts.
+- Consumption is one-time and conditional on exact identity/credential/purpose binding, creation time, expiry, attempt ceiling and non-terminal state.
+- The adapter is composed only when tenant MFA is explicitly enabled; this does not enable MFA or add an HTTP route.
+
+MySQL 8.4 integration tests cover exact binding, wrong-tenant/membership/credential/purpose rejection, expiry, future-created challenges, ten-attempt lockout, one-time consumption, caller-transaction rollback and rejection of calls without an active transaction.
+
+**Remaining:** application orchestration must re-resolve and lock the active membership, retrieve/decrypt the active factor, verify TOTP, atomically advance replay protection, consume the challenge and create the one-time proof in one transaction. Recovery, HTTP and protected C1 service integration remain open. This storage slice does not close CAP002-C1-01.
