@@ -230,6 +230,9 @@ class WmsOperationalReportingMySqlTenantIsolationTest {
                   (public_id, tenant_id, warehouse_id, location_code, location_name, location_type, status)
                 VALUES (?, ?, ?, ?, ?, 'STORAGE', 'ACTIVE')
                 """, locationPublicId, tenantId, warehouseId, prefix + "_LOC", prefix + " Location");
+        long locationId = jdbc.queryForObject(
+                "SELECT id FROM warehouse_locations WHERE tenant_id=? AND public_id=?",
+                Long.class, tenantId, locationPublicId);
 
         String itemPublicId = uuid();
         jdbc.update("""
@@ -239,7 +242,7 @@ class WmsOperationalReportingMySqlTenantIsolationTest {
 
         WmsAuthenticatedPrincipal principal = new WmsAuthenticatedPrincipal(
                 userPublicId, tenantId, tenantPublicId, membershipId, membershipPublicId, Set.of());
-        return new Fixture(tenantId, warehouseId, secondWarehouseId, membershipId, partnerId,
+        return new Fixture(tenantId, warehouseId, secondWarehouseId, membershipId, partnerId, locationId,
                 warehousePublicId, locationPublicId, itemPublicId, principal);
     }
 
@@ -248,7 +251,7 @@ class WmsOperationalReportingMySqlTenantIsolationTest {
     }
 
     private record Fixture(long tenantId, long warehouseId, long secondWarehouseId,
-                           long membershipId, long partnerId, String warehousePublicId,
+                           long membershipId, long partnerId, long locationId, String warehousePublicId,
                            String locationPublicId, String itemPublicId,
                            WmsAuthenticatedPrincipal principal) {}
 }
