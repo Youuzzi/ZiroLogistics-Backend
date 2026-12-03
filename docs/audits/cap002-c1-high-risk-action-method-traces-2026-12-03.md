@@ -139,3 +139,14 @@ This closes only the verification gap for the two-permission call paths if the P
 The earlier open question for `REPLENISHMENT_REVERSAL` is resolved by the current service and MySQL evidence. `WmsReplenishmentTaskService.reverse` loads the original confirmation's persisted confirming membership and user, then rejects the action if either identifier matches the current actor. The rejection precedes the inventory posting call and all reversal persistence. The MySQL scenario `taskLifecycleSupportsPartialConfirmationAndOneTimeAtomicReversal` verifies self-reversal denial without ledger, reversal-row, or reversal-audit changes; independent-user reversal success with exactly one task audit event; and duplicate reversal rejection. The serial scenario verifies the same independent-actor rule while restoring the exact serial identity.
 
 This closes only the replenishment-reversal SoD classification/evidence item. It does not close CAP-002's fresh-MFA gap, does not prove universal audit metadata consumption, and does not justify adding a blanket SoD group to every C1 execution permission. Direct inventory posting remains a separately controlled permission and is not made assignable by this disposition.
+
+
+## Replenishment HTTP authentication evidence
+
+The replenishment HTTP boundary suite retains unauthenticated 401 checks and adds authenticated bearer-token cases for the task-list route. The cases use the resource-server filter chain with a mocked JWT decoder and converter that produce a complete WmsAuthenticatedPrincipal.
+
+- An authenticated request reaches WmsReplenishmentTaskService.list with the exact resolved principal.
+- When the application service raises AccessDeniedException, the WMS HTTP exception boundary returns 403.
+- A service-level negative test resolves the current membership with no effective permissions and proves WmsReplenishmentTaskService.list raises AccessDeniedException before any tenant data query.
+
+These tests separately establish bearer authentication/principal forwarding, HTTP denial mapping, and the actual service permission gate. They do not claim that a mocked service proves its own permission enforcement.
