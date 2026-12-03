@@ -3,8 +3,13 @@ package com.zirocraft.zirologistics.wms.inventory.http;
 import com.zirocraft.zirologistics.wms.inventory.application.WmsInventoryMasterDataService;
 import com.zirocraft.zirologistics.wms.inventory.application.WmsInventoryPostingService;
 import com.zirocraft.zirologistics.wms.inventory.application.WmsInventoryQueryService;
-import com.zirocraft.zirologistics.wms.security.application.WmsJwtAuthenticationConverter;
 import com.zirocraft.zirologistics.wms.security.application.WmsAuthenticatedPrincipal;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.mockito.ArgumentCaptor;
+import java.util.UUID;
+import com.zirocraft.zirologistics.wms.security.application.WmsJwtAuthenticationConverter;
 import com.zirocraft.zirologistics.wms.security.authentication.http.WmsAuthenticationExceptionHandler;
 import com.zirocraft.zirologistics.wms.security.config.WmsHttpSecurityTestApplication;
 import com.zirocraft.zirologistics.wms.security.config.WmsSecurityConfiguration;
@@ -14,7 +19,6 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.TestPropertySource;
@@ -33,6 +37,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
@@ -260,6 +266,41 @@ class WmsInventoryHttpAuthBoundaryTest {
                         .content("{\"status\":\"INACTIVE\",\"expectedVersion\":0}"))
                 .andExpect(status().isUnauthorized());
         verifyNoInteractions(masterDataService);
+    }
+
+    @Test void authenticatedDirectPostingForwardsPrincipalAndMappedCommand() throws Exception {
+        WmsAuthenticatedPrincipal principal = principal();
+        UUID requestId = UUID.fromString("2a8e5d0a-15b1-4a68-bcc1-0f0d9e8c0d10");
+        when(postingService.post(eq(principal), any(WmsInventoryPostingService.PostingCommand.class)))
+                .thenReturn(Map.of("postingId", "posting-a"));
+
+        mockMvc.perform(post("/api/wms/v1/tenants/current/inventory/postings")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"requestId\":\"2a8e5d0a-15b1-4a68-bcc1-0f0d9e8c0d10\",\"movementType\":\"RECEIPT\",\"legs\":[{\"warehousePublicId\":\"warehouse-a\",\"locationPublicId\":\"location-a\",\"itemPublicId\":\"item-a\",\"quantity\":1.25}],\"notes\":\"http boundary\"}")
+                        .with(authentication(authenticated(principal))))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<WmsInventoryPostingService.PostingCommand> command =
+                ArgumentCaptor.forClass(WmsInventoryPostingService.PostingCommand.class);
+        verify(postingService).post(eq(principal), command.capture());
+        assertEquals(requestId, command.getValue().requestId());
+        assertEquals("RECEIPT", command.getValue().movementType());
+        assertEquals("warehouse-a", command.getValue().legs().get(0).warehousePublicId());
+        assertEquals(new java.math.BigDecimal("1.25"), command.getValue().legs().get(0).quantity());
+        assertEquals("http boundary", command.getValue().notes());
+    }
+
+    @Test void authenticatedDirectPostingPermissionDenialMapsToForbidden() throws Exception {
+        WmsAuthenticatedPrincipal principal = principal();
+        when(postingService.post(eq(principal), any(WmsInventoryPostingService.PostingCommand.class)))
+                .thenThrow(new AccessDeniedException("permission denied"));
+
+        mockMvc.perform(post("/api/wms/v1/tenants/current/inventory/postings")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"requestId\":\"2a8e5d0a-15b1-4a68-bcc1-0f0d9e8c0d10\",\"movementType\":\"RECEIPT\",\"legs\":[{\"warehousePublicId\":\"warehouse-a\",\"locationPublicId\":\"location-a\",\"itemPublicId\":\"item-a\",\"quantity\":1.25}]}")
+                        .with(authentication(authenticated(principal))))
+                .andExpect(status().isForbidden());
+        verify(postingService).post(eq(principal), any(WmsInventoryPostingService.PostingCommand.class));
     }
 
     private static UsernamePasswordAuthenticationToken authenticated(WmsAuthenticatedPrincipal principal) {
