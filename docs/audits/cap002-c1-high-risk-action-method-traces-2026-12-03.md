@@ -115,7 +115,7 @@ The separate tenant MFA contract and current principal source materially constra
 - The platform operator MFA evaluator is a separate trust domain and cannot be reused as tenant-user assurance.
 
 
-- V34 and the updated `MySqlWmsTenantMfaStepUpProofStorageAdapter` now accept the five server-defined C1 action purposes: `WMS_INVENTORY_POST`, `WMS_OUTBOUND_SHIPMENT_ALLOCATE`, `WMS_PICKING_CONFIRM`, `WMS_PUTAWAY_CONFIRM`, and `WMS_REPLENISHMENT_TASK_CONFIRM`. This is purpose/schema readiness only; it does not create challenges, verify TOTP, issue proofs, or enforce proof consumption.
+- V36 and the updated `MySqlWmsTenantMfaStepUpProofStorageAdapter` now accept the five server-defined C1 action purposes: `WMS_INVENTORY_POST`, `WMS_OUTBOUND_SHIPMENT_ALLOCATE`, `WMS_PICKING_CONFIRM`, `WMS_PUTAWAY_CONFIRM`, and `WMS_REPLENISHMENT_TASK_CONFIRM`. This is purpose/schema readiness only; it does not create challenges, verify TOTP, issue proofs, or enforce proof consumption.
 
 
 - **Direct-posting grant boundary:** `WMS_INVENTORY_POST` is not tenant-assignable, is excluded from the Tenant Owner template, and was not found in any of the 13 canonical system-role templates in `WmsTenantPermissionPolicy`. The direct `POST /inventory/postings` API is therefore not granted by the current canonical role model. This restriction is important: if explicitly granted, the generic API accepts a broad movement set (`RECEIPT`, `ISSUE`, intra-warehouse `TRANSFER`, `RETURN`, `DAMAGE`, `STATUS_CHANGE`, and `OPENING_BALANCE`) without requiring the corresponding inbound, outbound-shipping, return, or putaway business document. Structural validation and atomic ledger/audit writes do not replace workflow authorization or SoD. Keep this permission unavailable to ordinary operational templates unless a separately reviewed use case, step-up proof and compensating controls are approved.
@@ -179,7 +179,7 @@ This is HTTP adapter evidence only. Because the application service is mocked in
 
 ## 11. C1 step-up purpose foundation — PR in progress
 
-The additive V34 migration expands the challenge and proof purpose constraints without rewriting V31 or V32. The application defines the same finite operational purpose set in `WmsTenantMfaStepUpPurpose`, and the proof persistence adapter accepts those purpose values. Integration coverage exercises each C1 purpose and continues to reject unsupported purpose strings.
+The additive V36 migration expands the challenge and proof purpose constraints without rewriting V31 or V32. The application defines the same finite operational purpose set in `WmsTenantMfaStepUpPurpose`, and the proof persistence adapter accepts those purpose values. Integration coverage exercises each C1 purpose and continues to reject unsupported purpose strings.
 
 `WMS_INVENTORY_RESERVE` is not a separate proof purpose because the reviewed call graph uses it as a nested permission gate during outbound allocation and picking confirmation. The outer workflow command will own the single purpose-bound proof, consumed once in the encompassing transaction. This avoids requiring multiple TOTP proofs for one business action while retaining the nested permission check.
 
