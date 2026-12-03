@@ -36,7 +36,7 @@ The tenant-facing WMS API is versioned under:
 
 The WMS runtime also contains a separate, transitional internal Platform management API under `/api/platform/v1`. It is protected by a dedicated stateless Platform security chain and remains disabled by default through the platform JWT configuration. It is not a customer-facing WMS business API and is not a complete Central Platform service.
 
-The WMS tenant API reference is maintained separately and describes its documented contract and known limitations: [WMS API v1 Reference](docs/api/wms-api-v1-reference.md). Platform routes and implementation gaps are documented in the [Platform HTTP API v1 Contract](docs/security/platform-http-api-v1-contract.md) and [WMS Central Platform Source Audit](docs/audits/wms-central-platform-source-audit-2026-11-30.md).
+The WMS tenant API reference is maintained separately and describes its documented contract and known limitations: [WMS API v1 Reference](docs/api/wms-api-v1-reference.md). Platform routes and implementation gaps are documented in the [Platform HTTP API v1 Contract](docs/security/platform-http-api-v1-contract.md) and the current [CAP-009 Platform Administration Audit](docs/audits/wms-platform-administration-cap009-audit-2026-12-01.md); the [WMS Central Platform Source Audit](docs/audits/wms-central-platform-source-audit-2026-11-30.md) is a historical source checkpoint.
 
 ## Implemented backend areas
 
@@ -422,8 +422,8 @@ The [documentation index](docs/README.md) is the canonical navigation point. Key
 | Tenant isolation | [Tenant Isolation and Authorization](docs/security/tenant-isolation-and-authorization.md) |
 | Tenant MFA | [Tenant MFA and Step-Up Authentication Contract](docs/security/tenant-mfa-and-step-up-authentication-contract.md) |
 | Runtime/deployment | [Runtime Boundary](docs/runtime/wms-runtime-boundary.md) and [Local Docker Deployment](docs/deployment/wms-local-docker-deployment.md) |
-| Security and QA status | [Security/QA Baseline](docs/audits/security-qa-baseline.md) and [Security/QA Closure Criteria](docs/audits/security-qa-closure-criteria.md) |
-| Current handoff | [Backend Maintenance Handoff](docs/project/backend-maintenance-handoff-2026-11-27.md) |
+| Security and QA status | [Stage 16 Master Tracker](docs/roadmap/stage16-master-roadmap-tracker.md) and [Backend Documentation Reconciliation](docs/audits/backend-documentation-reconciliation-2026-12-04.md) |
+| Current documentation checkpoint | [Backend Documentation Reconciliation](docs/audits/backend-documentation-reconciliation-2026-12-04.md) |
 | Remaining work | [Backend Improvement Roadmap](docs/roadmap/backend-improvement-roadmap.md) |
 
 ## Maintainer

@@ -3,6 +3,7 @@
 Documentation is organized by purpose: current reference, architecture/design, audits/evidence, runtime/deployment, security, testing, and historical material.
 
 ## Current entry points
+- [Backend documentation reconciliation (2026-12-04)](audits/backend-documentation-reconciliation-2026-12-04.md) — current source-backed checkpoint, documentation inventory, mainline evidence and reconciliation sequence; supersedes older handoff snapshots for live status.
 - [Backend maintenance handoff](project/backend-maintenance-handoff-2026-11-27.md) — historical 2026-11-27 continuation snapshot; use the current reconciliation and Stage 16 tracker for live status.
 - [Backend improvement roadmap](roadmap/backend-improvement-roadmap.md) — prioritized backend security and operational follow-up; frontend foundation may proceed with synthetic data while real-account integration remains gated.
 - [Historical documentation content audit](audits/documentation-content-audit-2026-11-27.md) — naming/title/content cleanup snapshot at its original source checkpoint.
