@@ -97,9 +97,14 @@ class MySqlPlatformLoginThrottleAdapterIntegrationTest {
         assertThrows(PlatformCredentialAuthenticationException.class,
                 () -> adapter.beginAttempt("cooldown@example.test", "192.0.2.22"));
 
-        adapter.recordSuccessfulCredential(adapter.beginAttempt("cooldown@example.test", "192.0.2.23"));
+        MySqlPlatformLoginThrottleAdapter afterCooldown = new MySqlPlatformLoginThrottleAdapter(
+                jdbc, new DataSourceTransactionManager(dataSource), hasher,
+                Duration.ofMinutes(1), 100, Duration.ofMinutes(10), 2,
+                Duration.ofMinutes(5), Clock.fixed(NOW.plus(Duration.ofMinutes(6)), ZoneOffset.UTC));
+        afterCooldown.recordSuccessfulCredential(
+                afterCooldown.beginAttempt("cooldown@example.test", "192.0.2.23"));
 
-        assertDoesNotThrow(() -> adapter.beginAttempt("cooldown@example.test", "192.0.2.24"));
+        assertDoesNotThrow(() -> afterCooldown.beginAttempt("cooldown@example.test", "192.0.2.24"));
         assertEquals(0, accountBucketCount("cooldown@example.test"));
     }
 
