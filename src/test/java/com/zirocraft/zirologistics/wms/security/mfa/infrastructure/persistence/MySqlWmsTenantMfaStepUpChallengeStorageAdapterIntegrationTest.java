@@ -104,7 +104,8 @@ class MySqlWmsTenantMfaStepUpChallengeStorageAdapterIntegrationTest {
                 "WMS_OUTBOUND_SHIPMENT_ALLOCATE", created, expiry)));
 
         WmsTenantMfaStepUpChallenge stored = transaction.execute(status ->
-                adapter.findChallenge(digest).orElseThrow());
+                adapter.findChallenge(digest, id.userId(), id.tenantId(), id.membershipId(), 9,
+                        "WMS_OUTBOUND_SHIPMENT_ALLOCATE").orElseThrow());
         assertEquals(publicId, stored.publicId());
         assertEquals(id.userId(), stored.userId());
         assertEquals(id.tenantId(), stored.tenantId());
@@ -169,11 +170,13 @@ class MySqlWmsTenantMfaStepUpChallengeStorageAdapterIntegrationTest {
 
         for (int attempt = 1; attempt <= 10; attempt++) {
             Instant attemptedAt = created.plusSeconds(attempt);
-            assertEquals(Boolean.TRUE, transaction.execute(status -> adapter.recordFailedAttempt(digest, attemptedAt)));
+            assertEquals(Boolean.TRUE, transaction.execute(status -> adapter.recordFailedAttempt(digest, id.userId(), id.tenantId(), id.membershipId(), 1,
+                    "WMS_REPLENISHMENT_TASK_CONFIRM", attemptedAt)));
         }
         assertEquals(Boolean.FALSE, transaction.execute(status -> adapter.recordFailedAttempt(digest, created.plusSeconds(11))));
         WmsTenantMfaStepUpChallenge stored = transaction.execute(status ->
-                adapter.findChallenge(digest).orElseThrow());
+                adapter.findChallenge(digest, id.userId(), id.tenantId(), id.membershipId(), 1,
+                        "WMS_REPLENISHMENT_TASK_CONFIRM").orElseThrow());
         assertEquals(10, stored.attemptCount());
         assertFalse(consume(digest, id, id.tenantId(), id.membershipId(), 1,
                 "WMS_REPLENISHMENT_TASK_CONFIRM", created.plusSeconds(20)));
@@ -204,8 +207,9 @@ class MySqlWmsTenantMfaStepUpChallengeStorageAdapterIntegrationTest {
         assertThrows(IllegalStateException.class, () -> adapter.createChallenge(
                 UUID.randomUUID(), digest, id.userId(), id.tenantId(), id.membershipId(), 1,
                 "WMS_INVENTORY_POST", created, created.plusSeconds(60)));
-        assertThrows(IllegalStateException.class, () -> adapter.findChallenge(digest));
-        assertThrows(IllegalStateException.class, () -> adapter.recordFailedAttempt(digest, created));
+        assertThrows(IllegalStateException.class, () -> adapter.findChallenge(digest, id.userId(), id.tenantId(), id.membershipId(), 1, "WMS_INVENTORY_POST"));
+        assertThrows(IllegalStateException.class, () -> adapter.recordFailedAttempt(digest, id.userId(), id.tenantId(), id.membershipId(), 1,
+                "WMS_INVENTORY_POST", created));
         assertThrows(IllegalStateException.class, () -> adapter.consumeChallenge(
                 digest, id.userId(), id.tenantId(), id.membershipId(), 1,
                 "WMS_INVENTORY_POST", created.plusSeconds(1)));
