@@ -216,7 +216,7 @@ No production enablement until deployment key management, backup/rotation, clock
 
 1. **Contract:** establish tenant MFA factor, step-up, proof, recovery, and service-enforcement requirements.
 2. **Persistence (in progress):** V31 factor/recovery/challenge/proof/throttle/audit storage; V32 password-reauthentication grant storage; replay-protection adapter implemented separately.
-3. **TOTP domain/application:** complete pending enrollment, confirmation, durable throttling, recovery-code lifecycle, and step-up verification.
+3. **TOTP domain/application:** PR #519 introduces pending enrollment, confirmation, durable failed-attempt throttling, and one-time recovery-code issuance; recovery redemption, revocation, and step-up verification remain separate follow-up work.
 4. **Password reauthentication:** implement a tenant-authenticated, purpose-bound, one-time grant issuance and consumption flow with dedicated abuse controls.
 5. **HTTP boundary:** authenticated tenant MFA endpoints, DTO validation, generic errors, and security tests.
 6. **Step-up enforcement:** transactional proof consumption in privileged governance services.
@@ -224,3 +224,35 @@ No production enablement until deployment key management, backup/rotation, clock
 8. **WebAuthn:** separate phishing-resistant factor slice with browser integration and migration compatibility.
 
 No tenant MFA factor is enrolled, no user is forced into MFA, and no governance mode is activated by this architecture-only contract.
+
+
+## 11. Tenant TOTP enrollment orchestration — PR #519
+
+PR #519 adds the application-level enrollment orchestration on top of the existing V31/V32 persistence primitives.
+
+### Enrollment start
+
+- `WmsTenantMfaEnrollmentService.start` requires the authenticated `WmsAuthenticatedPrincipal` and a purpose-bound `MFA_FACTOR_ENROLLMENT` reauthentication grant.
+- Grant consumption and insertion of the encrypted `PENDING` factor execute inside one required transaction. If factor creation fails, grant consumption rolls back with it.
+- The provisioning URI is returned only from the successful start call. It contains the TOTP secret and must be delivered only over an authenticated TLS channel; it must never be logged or persisted in plaintext.
+- Pending enrollment expires after ten minutes. The existing factor adapter enforces the same maximum.
+- The generated seed is cleared from its byte array on both success and failure paths. Encryption binds the seed to the authenticated user's UUID as associated data, and confirmation re-resolves that same authenticated identity before decrypting.
+
+### Confirmation and recovery codes
+
+- Confirmation loads only the caller's own active user's unexpired pending factor and verifies the six-digit TOTP within the existing one-step clock-skew policy.
+- A valid TOTP activates the factor and inserts the complete recovery-code set in the same transaction. A recovery persistence failure throws and rolls back activation.
+- Ten recovery codes are generated. Each code contains 16 bytes (128 bits) of `SecureRandom` entropy, encoded as 32 uppercase hexadecimal characters.
+- Only HMAC-SHA-256 keyed, domain-separated digests and key-version identifiers are sent to persistence. Plaintext codes are returned once in the successful confirmation result and are not stored.
+- Recovery digest key material is deployment supplied through `WMS_TENANT_MFA_RECOVERY_DIGEST_KEY_VERSION` and `WMS_TENANT_MFA_RECOVERY_DIGEST_KEY_BASE64`. The key must contain at least 32 random bytes. Missing or malformed key configuration fails startup when the opt-in enrollment composition is enabled.
+
+### Durable failed-attempt throttling
+
+An invalid TOTP is represented as a rejected result inside the confirmation transaction, rather than throwing from inside it. The transaction therefore completes before `WmsTenantMfaReauthenticationThrottleService.recordFailure` is invoked. The throttle adapter uses its own transaction, so the failure counter is not rolled back with the rejected confirmation. If throttle persistence fails, the error propagates and the caller fails closed.
+
+### Deliberate scope boundary
+
+- Tenant MFA and reauthentication remain explicitly opt-in through the existing `wms.security.tenant-mfa.enabled` and `wms.security.tenant-mfa.reauthentication.enabled` properties.
+- This orchestration PR adds no HTTP controller, route, DTO endpoint, security-chain rule, login enforcement, or global MFA default.
+- It does not implement recovery-code redemption, factor revocation, step-up challenge/proof issuance, or privileged-action proof consumption.
+- Unit tests cover transaction ordering, durable throttle ordering after rejection, one-time code shape/digest persistence, and rollback on recovery persistence failure. MySQL 8.4 end-to-end transaction integration evidence and full CI remain merge gates; no capability is certified complete by this branch alone.
