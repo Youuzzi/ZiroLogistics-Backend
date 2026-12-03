@@ -1,7 +1,7 @@
 # WMS Inventory Posting Core — Design Contract
 
 **Status:** Implemented application-boundary design contract. The inventory posting service and MySQL integration coverage are present; this document records the intended invariants, while current behavior is defined by source and tests.
-**Original schema scope:** Frozen V1 plus additive V12 at the time this posting slice was delivered. The current WMS runtime migration history is V1–V35; later migrations are separate additions and do not change this original V12 design record.
+**Original schema scope:** Frozen V1 plus additive V12 at the time this posting slice was delivered. The current WMS runtime migration history is V1–V37 (checkpoint 2026-12-04); later migrations are separate additions and do not change this original V12 design record.
 **Runtime:** WMS-only modular monolith.
 **Verification:** Disposable MySQL 8.4 Testcontainers only.
 **Scope:** One transactional application boundary for stock balance, immutable ledger, serial lifecycle and tenant audit.

@@ -1,11 +1,11 @@
 # WMS Integration and CI Verification Checklist
 
-> **Historical integration checklist:** This checklist records the original Stage 12 integration order and CI evidence. It is retained as delivery history, not as the current migration or release checklist. The current runtime and security/QA checkpoint are maintained in the [Backend Maintenance Handoff](../project/backend-maintenance-handoff-2026-11-27.md) and [Security and QA Baseline](../audits/security-qa-baseline.md).
+> **Historical integration checklist:** This checklist records the original Stage 12 integration order and CI evidence. It is retained as delivery history, not as the current migration or release checklist. The current runtime and security/QA status are maintained in the [Runtime Boundary](../runtime/wms-runtime-boundary.md), [Stage 16 Tracker](../roadmap/stage16-master-roadmap-tracker.md), and [Backend Documentation Reconciliation](../audits/backend-documentation-reconciliation-2026-12-04.md).
 
 **Status:** Historical integration checklist; the original integration delivery and recorded Main CI gate completed.
 **Baseline:** `f1ae5a05b14bf77f90ee92b4390113f8c29f6187`
 **Runtime verification:** Java 21, Maven, disposable MySQL 8.4 Testcontainers.
-**Original schema baseline:** V1–V25 unchanged; additive V26 was applied and validated through fresh and upgrade Testcontainers paths. Current runtime migration history is V1–V35.
+**Original schema baseline:** V1–V25 unchanged; additive V26 was applied and validated through fresh and upgrade Testcontainers paths. Current runtime migration history is V1–V37 (checkpoint 2026-12-04); future schema changes begin at V38.
 
 ## 1. Integration sequence
 
