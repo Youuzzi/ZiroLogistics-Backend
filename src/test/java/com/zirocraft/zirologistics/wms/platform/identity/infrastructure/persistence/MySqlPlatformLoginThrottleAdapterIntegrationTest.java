@@ -104,7 +104,7 @@ class MySqlPlatformLoginThrottleAdapterIntegrationTest {
         afterCooldown.recordSuccessfulCredential(
                 afterCooldown.beginAttempt("cooldown@example.test", "192.0.2.23"));
 
-        assertDoesNotThrow(() -> afterCooldown.beginAttempt("cooldown@example.test", "192.0.2.24"));
+        assertNotNull(afterCooldown.beginAttempt("cooldown@example.test", "192.0.2.24"));
         assertEquals(0, accountBucketCount("cooldown@example.test"));
     }
 
