@@ -12,6 +12,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
@@ -43,6 +44,18 @@ class WmsOperationalReportingHttpBoundaryTest {
         mockMvc.perform(get("/api/wms/v1/tenants/current/reports/operational-summary"))
                 .andExpect(status().isUnauthorized());
         verifyNoInteractions(service);
+    }
+
+    @Test void authenticatedOperationalSummaryMapsPersistedPermissionDenialToForbidden() throws Exception {
+        WmsAuthenticatedPrincipal principal = new WmsAuthenticatedPrincipal(
+                "user-public-id", 11L, "tenant-public-id", 21L, "membership-public-id", Set.of());
+        when(service.operationalSummary(principal)).thenThrow(new AccessDeniedException("permission denied"));
+
+        mockMvc.perform(get("/api/wms/v1/tenants/current/reports/operational-summary")
+                        .with(authentication(new UsernamePasswordAuthenticationToken(principal, null, List.of()))))
+                .andExpect(status().isForbidden());
+
+        verify(service).operationalSummary(principal);
     }
 
     @Test void authenticatedOperationalSummaryForwardsTheResolvedTenantPrincipalToService() throws Exception {
