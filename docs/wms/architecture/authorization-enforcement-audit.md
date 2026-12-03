@@ -1,6 +1,6 @@
 # WMS Authorization Enforcement Audit
 
-> **Historical source-audit snapshot.** This first pass recorded 19 tenant HTTP controllers and predated the production platform management controller. The current tenant route inventory contains 20 controllers / 132 source mappings; the platform management API now exists in bounded form. Use [Tenant Route-to-Service Inventory](../../audits/tenant-route-controller-inventory-2026-11-29.md), [Tenant Isolation and Authorization](../../security/tenant-isolation-and-authorization.md), and [WMS Central Platform Source Audit](../../audits/wms-central-platform-source-audit-2026-11-30.md) for current status.
+> **Historical source-audit snapshot.** This first pass recorded 19 tenant HTTP controllers and predates later platform management and route-boundary work. The CAP-010 source audit now records 21 production controller files / 145 mapping annotations across tenant and platform controller families; the older 20-controller/132-mapping tenant inventory is historical. Use [CAP-010 API Contract Audit](../../audits/wms-cap010-api-contract-audit-2026-12-02.md), [Tenant Isolation and Authorization](../../security/tenant-isolation-and-authorization.md), and [Backend Documentation Reconciliation](../../audits/backend-documentation-reconciliation-2026-12-04.md) for current status.
 
 ## Scope and status
 
