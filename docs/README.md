@@ -3,7 +3,8 @@
 Documentation is organized by purpose: current reference, architecture/design, audits/evidence, runtime/deployment, security, testing, and historical material.
 
 ## Current entry points
-- [Backend maintenance handoff](project/backend-maintenance-handoff-2026-11-27.md) — current Stage 16 continuation checkpoint and operational guardrails.
+- [Backend documentation reconciliation (2026-12-04)](audits/backend-documentation-reconciliation-2026-12-04.md) — current source-backed checkpoint, documentation inventory, stale-reference corrections, and next reconciliation sequence. This supersedes older handoff snapshots for live repository status.
+- [Backend maintenance handoff](project/backend-maintenance-handoff-2026-11-27.md) — historical 2026-11-27 continuation snapshot; use the current reconciliation and Stage 16 tracker for live status.
 - [Backend improvement roadmap](roadmap/backend-improvement-roadmap.md) — prioritized backend security and operational follow-up; frontend foundation may proceed with synthetic data while real-account integration remains gated.
 - [Historical documentation content audit](audits/documentation-content-audit-2026-11-27.md) — naming/title/content cleanup snapshot at its original source checkpoint.
 - [Runtime boundary](runtime/wms-runtime-boundary.md) — application runtime, database target, migration safety, configuration.
@@ -12,7 +13,7 @@ Documentation is organized by purpose: current reference, architecture/design, a
 - [Tenant MFA contract](security/tenant-mfa-and-step-up-authentication-contract.md) — persistence foundations and incomplete orchestration.
 - [Tenant isolation and authorization](security/tenant-isolation-and-authorization.md) — current partial-verification baseline and authorization principles.
 - [WMS Central Platform source audit](audits/wms-central-platform-source-audit-2026-11-30.md) — current source-backed Platform implementation and gap register.
-- [Mainline source-to-documentation reconciliation](audits/mainline-source-documentation-reconciliation-2026-11-30.md) — current mainline inventory, merged implementation facts, documentation corrections and verification boundaries.
+- [Mainline source-to-documentation reconciliation](audits/mainline-source-documentation-reconciliation-2026-11-30.md) — historical 2026-11-30 checkpoint, superseded for live status by the 2026-12-04 reconciliation.
 - [Stage 16 master tracker](roadmap/stage16-master-roadmap-tracker.md) — current merged evidence, priority status and acceptance gates.
 - [Tenant route/controller inventory](audits/tenant-route-controller-inventory-2026-11-29.md) — current WMS route inventory and traceability limits.
 
@@ -64,4 +65,4 @@ Use these documents as the primary reference for each subject. Supporting audits
 | Locale and temporal behavior | [Tenant Locale and Temporal Data Policy Audit](audits/tenant-locale-and-temporal-data-policy-audit.md) | [Temporal Field and Worker Inventory](audits/temporal-field-and-worker-inventory.md), [Temporal Consistency Plan](audits/temporal-consistency-implementation-plan.md) |
 | Security and QA status | [Security and QA Baseline](audits/security-qa-baseline.md) and [Security/QA Verification Status](audits/security-qa-closure-criteria.md) | Focused security reviews, coverage inventories, and DAST plan |
 | Database compatibility | [Runtime Boundary](runtime/wms-runtime-boundary.md) | [WMS V1 Schema Baseline](architecture/wms-v1-schema-implementation-baseline.md), [Flyway/MySQL Compatibility](architecture/wms-flyway-mysql-84-compatibility.md), migration-specific audits |
-| Backend continuation | [Backend Maintenance Handoff](project/backend-maintenance-handoff-2026-11-27.md) and [Backend Improvement Roadmap](roadmap/backend-improvement-roadmap.md) | This index and the documentation content audit |
+| Backend continuation | [Backend Documentation Reconciliation](audits/backend-documentation-reconciliation-2026-12-04.md), [Stage 16 Tracker](roadmap/stage16-master-roadmap-tracker.md), and [Backend Improvement Roadmap](roadmap/backend-improvement-roadmap.md) | Historical handoff snapshots and dated audit evidence |

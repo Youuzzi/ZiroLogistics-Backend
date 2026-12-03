@@ -70,4 +70,6 @@ The structural cleanup is merged in PR #162. The post-merge Main CI run `4465386
 
 The dedicated structural audit records the disposition of the former 63 production classes and 15 legacy-package tests in [Backend Structural Audit — Legacy Disposition](../audits/backend-structural-audit-legacy-disposition.md). Legacy-only code, configuration, tests, and executable migration resources were retired rather than moved wholesale into WMS. Relevant behavior was reimplemented using WMS tenant boundaries and domain models where required.
 
-The repository currently contains WMS migrations V1–V35. Treat every applied migration as immutable. Future schema changes must be additive beginning at V36; do not rename historical tables or map retired entities onto WMS tables.
+The repository currently contains WMS migrations V1–V37, including tenant MFA enrollment/step-up purpose foundations and platform login-throttle buckets. Treat every applied migration as immutable. Future schema changes must be additive beginning at V38; do not rename historical tables or map retired entities onto WMS tables.
+
+**Documentation checkpoint (2026-12-04):** source tree inventory at main commit `9bbbfb30ba98a71d8d54ce885aac2b08f67af543`. See [Backend Documentation Reconciliation](../audits/backend-documentation-reconciliation-2026-12-04.md) for current implementation boundaries and known stale-document policy.
