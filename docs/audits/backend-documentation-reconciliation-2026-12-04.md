@@ -111,7 +111,7 @@ Other dated audit files retain their original dates because those dates identify
 
 ### 4.1 Additional files reconciled in this PR
 
-The same pass updates 41 additional documents. These changes preserve historical design/evidence boundaries while correcting live references, adding post-audit evidence, or redirecting readers to the current source of truth.
+The same pass updates 42 additional documents. These changes preserve historical design/evidence boundaries while correcting live references, adding post-audit evidence, or redirecting readers to the current source of truth.
 
 **Architecture, platform and product-boundary references**
 - `docs/architecture/backend-api-architecture.md`
@@ -152,6 +152,7 @@ The same pass updates 41 additional documents. These changes preserve historical
 - `docs/audits/wms-cap010-api-contract-audit-2026-12-02.md`
 - `docs/audits/wms-central-platform-source-audit-2026-11-30.md`
 - `docs/audits/wms-platform-administration-cap009-audit-2026-12-01.md`
+- `docs/wms/architecture/authorization-enforcement-audit.md`
 
 **Live roadmap, tracker, runtime, deployment and security references**
 - `docs/deployment/wms-local-docker-deployment.md`
@@ -161,7 +162,7 @@ The same pass updates 41 additional documents. These changes preserve historical
 - `docs/security/tenant-isolation-and-authorization.md`
 - `docs/security/tenant-mfa-and-step-up-authentication-contract.md`
 
-Together with the five primary entry/checkpoint files in section 4, this is **46 changed documentation files**. No source/runtime or database behavior is changed.
+Together with the five primary entry/checkpoint files in section 4, this is **47 changed documentation files**. No source/runtime or database behavior is changed.
 
 ## 5. Documentation governance rules
 
