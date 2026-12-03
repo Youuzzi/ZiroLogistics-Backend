@@ -21,9 +21,22 @@ public interface WmsTenantMfaStepUpChallengeStoragePort {
             Instant createdAt,
             Instant expiresAt);
 
-    Optional<WmsTenantMfaStepUpChallenge> findChallenge(byte[] challengeDigest);
+    Optional<WmsTenantMfaStepUpChallenge> findChallenge(
+            byte[] challengeDigest,
+            long userId,
+            long tenantId,
+            long membershipId,
+            long credentialVersion,
+            String purpose);
 
-    boolean recordFailedAttempt(byte[] challengeDigest, Instant attemptedAt);
+    boolean recordFailedAttempt(
+            byte[] challengeDigest,
+            long userId,
+            long tenantId,
+            long membershipId,
+            long credentialVersion,
+            String purpose,
+            Instant attemptedAt);
 
     boolean consumeChallenge(
             byte[] challengeDigest,
