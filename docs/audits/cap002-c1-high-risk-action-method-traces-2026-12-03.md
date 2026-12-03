@@ -150,3 +150,20 @@ The replenishment HTTP boundary suite retains unauthenticated 401 checks and add
 - A service-level negative test resolves the current membership with no effective permissions and proves WmsReplenishmentTaskService.list raises AccessDeniedException before any tenant data query.
 
 These tests separately establish bearer authentication/principal forwarding, HTTP denial mapping, and the actual service permission gate. They do not claim that a mocked service proves its own permission enforcement.
+
+
+## Replenishment mutation HTTP matrix — PR #525
+
+PR #525 extends the existing authenticated HTTP boundary suite across all seven task mutation/reversal routes:
+
+- Manual task creation
+- Release
+- Assignment
+- Start
+- Confirmation
+- Cancellation
+- Confirmation reversal
+
+The matrix asserts three distinct boundary properties: anonymous requests receive 401 without invoking the application service; authenticated bearer requests forward the exact resolved `WmsAuthenticatedPrincipal` and mapped command arguments to the corresponding service method; and an application-layer `AccessDeniedException` maps to HTTP 403 for every mutation route.
+
+This is HTTP adapter evidence only. Because the application service is mocked in this suite, it does not independently prove live permission resolution, tenant-scoped SQL, SoD, inventory rollback, or audit atomicity. Those remain covered by their dedicated service/MySQL tests and are not inferred from controller forwarding.
