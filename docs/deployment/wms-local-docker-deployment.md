@@ -4,7 +4,7 @@
 
 This guide runs the repository's sole supported application runtime: the tenant-based WMS, packaged by the root `Dockerfile` and started by `compose.yml`.
 
-The Compose project has the explicit name `zirologistics-wms`. It creates separate MySQL 8.4 and WMS backend containers, a dedicated `zirologistics_wms` database, a project-scoped named volume, and a WMS Spring Boot artifact packaged with Maven profile `wms-runtime`. MySQL is not published to the host; the API is published on host port 8081.
+The Compose project has the explicit name `zirologistics-wms`. It creates separate MySQL 8.4 and WMS backend containers, a dedicated `zirologistics_wms` database, a project-scoped named volume, and a WMS Spring Boot artifact packaged with Maven profile `wms-runtime`. MySQL is published on host port 3309 (container port 3306); the WMS API is published on host port 8081 (container port 8080). The backend container connects to MySQL at `mysql:3306`; a host-launched WMS process connects at `localhost:3309`.
 
 The explicit project name is a data-safety boundary. It keeps this supported WMS stack separate from older local Compose projects such as `backend-wms`. It must not reuse an older project's MySQL volume, even if the old volume has a similar name. Existing containers and volumes from the old project are not automatically deleted or migrated.
 

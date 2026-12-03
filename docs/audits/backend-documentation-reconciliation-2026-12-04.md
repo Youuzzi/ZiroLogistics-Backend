@@ -104,7 +104,8 @@ Worker-specific monitoring/alerts, runbook, provider delivery reconciliation, at
 | Root `README.md` | Migration range V1–V35, stale November checkpoint and PR list | Updated to V1–V37, 2026-12-04 mainline checkpoint, current merged evidence and open PR #530 boundary |
 | `docs/README.md` | November handoff and 2026-11-30 reconciliation described as current | Reclassified as historical checkpoints and added this current reconciliation as the live source-status entry |
 | `docs/api/wms-api-v1-reference.md` | Checkpoint date 2026-11-27 | Updated source inventory checkpoint and explicit PR/mainline evidence boundary |
-| `docs/runtime/wms-runtime-boundary.md` | Migration range V1–V35 and next migration V36 | Updated to V1–V37 and next additive migration V38 |
+| `docs/runtime/wms-runtime-boundary.md` | Migration range V1–V35 and next migration V36; host URL used port 3306 | Updated to V1–V37 and next additive migration V38; host URL uses port 3309 |
+| `docs/deployment/wms-local-docker-deployment.md` | Incorrectly stated MySQL was not published to host | Corrected host/container mappings: MySQL 3309:3306 and API 8081:8080 |
 
 Other dated audit files retain their original dates because those dates identify the evidence checkpoint. Their findings must be revalidated against current main before implementation or closure.
 
