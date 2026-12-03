@@ -1,7 +1,7 @@
 # CAP-002 — C1 High-Risk Action Method Traces
 
 **Date:** 2026-12-03
-**Status:** IN PROGRESS — five C1 action families traced through service methods; authenticated HTTP permission matrix and action-time MFA remain unproven.
+**Status:** IN PROGRESS — five C1 action families traced through service methods; PR #520 adds isolated MySQL evidence for the implicit reservation permission dependency; authenticated HTTP permission matrix and action-time MFA remain unproven.
 **Baseline:** `main` after PR #516.
 **Scope:** Source-backed method-level trace for direct inventory posting, outbound allocation/reservation, picking confirmation, putaway confirmation, and replenishment confirmation. This is a bounded review, not a complete authorization certification.
 
@@ -121,3 +121,14 @@ The separate tenant MFA contract and current principal source materially constra
 - **Direct-posting grant boundary:** `WMS_INVENTORY_POST` is not tenant-assignable, is excluded from the Tenant Owner template, and was not found in any of the 13 canonical system-role templates in `WmsTenantPermissionPolicy`. The direct `POST /inventory/postings` API is therefore not granted by the current canonical role model. This restriction is important: if explicitly granted, the generic API accepts a broad movement set (`RECEIPT`, `ISSUE`, intra-warehouse `TRANSFER`, `RETURN`, `DAMAGE`, `STATUS_CHANGE`, and `OPENING_BALANCE`) without requiring the corresponding inbound, outbound-shipping, return, or putaway business document. Structural validation and atomic ledger/audit writes do not replace workflow authorization or SoD. Keep this permission unavailable to ordinary operational templates unless a separately reviewed use case, step-up proof and compensating controls are approved.
 
 Therefore CAP002-C1-01 has two ordered dependencies: first complete tenant MFA orchestration and proof lifecycle; then consume the server-verifiable, purpose-bound, single-use proof inside each protected action transaction. Do not implement a placeholder boolean, JWT-only timestamp, or direct platform evaluator reuse. See `docs/security/tenant-mfa-and-step-up-authentication-contract.md` and the P0 tenant-MFA item in `docs/roadmap/backend-improvement-roadmap.md`.
+
+
+## 7. Isolated reservation permission contract — PR #520
+
+PR #520 adds MySQL 8.4 integration scenarios for the implicit permission dependency identified above. These are proposed branch tests until the PR is merged and the exact behavior is reverified on `main`.
+
+- Outbound allocation with `WMS_OUTBOUND_SHIPMENT_ALLOCATE` retained but `WMS_INVENTORY_RESERVE` removed must be denied by the nested reservation boundary. The test asserts that reserved stock and outbound allocation rows remain unchanged.
+- Outbound allocation with `WMS_INVENTORY_RESERVE` retained but `WMS_OUTBOUND_SHIPMENT_ALLOCATE` removed must be denied by the shipment boundary. The test asserts that no reservation or allocation is created.
+- Picking confirmation with `WMS_PICKING_CONFIRM` retained but `WMS_INVENTORY_RESERVE` removed must be denied by the nested reservation-consumption boundary. The test asserts reserved/on-hand quantities, ledger row count, and picked quantity remain unchanged.
+
+This closes only the verification gap for the two-permission call paths if the PR passes and merges. It does not implement fresh-MFA enforcement, change the permission catalogue, or decide whether the two permissions should remain coupled. The business/security contract remains explicit: both permissions are currently required.

@@ -157,6 +157,100 @@ class WmsOutboundShipmentMySqlIntegrationTest {
 
 
     @Test
+    void outboundAllocationRequiresInventoryReservePermissionIndependently() {
+        String shipmentId = createShipment(fixture);
+        String lineId = addLine(fixture, shipmentId, "5.0000");
+        revokePermission(fixture, "WMS_INVENTORY_RESERVE");
+
+        assertThrows(AccessDeniedException.class, () -> shipmentService.allocate(
+                fixture.principal(), shipmentId, lineId,
+                new WmsOutboundShipmentService.AllocationCommand(List.of(
+                        new WmsOutboundShipmentService.AllocationLine(
+                                fixture.receivingLocationPublicId(), null,
+                                new BigDecimal("2.0000"), List.of())))));
+
+        assertEquals(BigDecimal.ZERO.setScale(4), reserved(fixture));
+        assertEquals(0, count("""
+                SELECT COUNT(*) FROM outbound_shipment_allocations a
+                JOIN outbound_shipment_lines l
+                  ON l.id = a.outbound_shipment_line_id AND l.tenant_id = a.tenant_id
+                WHERE a.tenant_id = ? AND l.public_id = ?
+                """, fixture.tenantId(), lineId));
+    }
+
+    @Test
+    void outboundAllocationRequiresAllocatePermissionEvenWhenReserveIsGranted() {
+        String shipmentId = createShipment(fixture);
+        String lineId = addLine(fixture, shipmentId, "5.0000");
+        revokePermission(fixture, "WMS_OUTBOUND_SHIPMENT_ALLOCATE");
+
+        assertThrows(AccessDeniedException.class, () -> shipmentService.allocate(
+                fixture.principal(), shipmentId, lineId,
+                new WmsOutboundShipmentService.AllocationCommand(List.of(
+                        new WmsOutboundShipmentService.AllocationLine(
+                                fixture.receivingLocationPublicId(), null,
+                                new BigDecimal("2.0000"), List.of())))));
+
+        assertEquals(BigDecimal.ZERO.setScale(4), reserved(fixture));
+        assertEquals(0, count("""
+                SELECT COUNT(*) FROM outbound_shipment_allocations a
+                JOIN outbound_shipment_lines l
+                  ON l.id = a.outbound_shipment_line_id AND l.tenant_id = a.tenant_id
+                WHERE a.tenant_id = ? AND l.public_id = ?
+                """, fixture.tenantId(), lineId));
+    }
+
+    @Test
+    void pickingConfirmationRequiresInventoryReserveInAdditionToPickingConfirm() {
+        String shipmentId = createShipment(fixture);
+        String lineId = addLine(fixture, shipmentId, "5.0000");
+        shipmentService.allocate(fixture.principal(), shipmentId, lineId,
+                new WmsOutboundShipmentService.AllocationCommand(List.of(
+                        new WmsOutboundShipmentService.AllocationLine(
+                                fixture.receivingLocationPublicId(), null,
+                                new BigDecimal("5.0000"), List.of()))));
+        shipmentService.release(fixture.principal(), shipmentId);
+        String taskId = (String) pickingService.create(fixture.principal(),
+                new WmsPickingManagementService.CreatePickingCommand(
+                        shipmentId, "PICK-" + UUID.randomUUID().toString().substring(0, 8), "NORMAL", null))
+                .get("public_id");
+        pickingService.assign(fixture.principal(), taskId,
+                new WmsPickingManagementService.AssignPickingCommand(fixture.membershipPublicId()));
+        pickingService.start(fixture.principal(), taskId);
+
+        String staging = UUID.randomUUID().toString();
+        long warehouseId = jdbc.queryForObject(
+                "SELECT id FROM warehouses WHERE tenant_id = ? AND public_id = ?",
+                Long.class, fixture.tenantId(), fixture.warehousePublicId());
+        jdbc.update("""
+                INSERT INTO warehouse_locations(public_id, tenant_id, warehouse_id, location_code,
+                    location_name, location_type, status)
+                VALUES (?, ?, ?, ?, 'Staging', 'STAGING', 'ACTIVE')
+                """, staging, fixture.tenantId(), warehouseId,
+                "STG_" + UUID.randomUUID().toString().substring(0, 8));
+
+        int ledgerBefore = count(
+                "SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id = ?", fixture.tenantId());
+        revokePermission(fixture, "WMS_INVENTORY_RESERVE");
+
+        assertThrows(AccessDeniedException.class, () -> pickingService.confirm(
+                fixture.principal(), taskId, 1,
+                new WmsPickingManagementService.ConfirmPickingCommand(
+                        UUID.randomUUID(), new BigDecimal("2.0000"), staging, List.of(), null)));
+
+        assertEquals(new BigDecimal("5.0000"), reserved(fixture));
+        assertEquals(new BigDecimal("5.0000"), onHand(fixture));
+        assertEquals(ledgerBefore, count(
+                "SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id = ?", fixture.tenantId()));
+        assertEquals(new BigDecimal("0.0000"), jdbc.queryForObject("""
+                SELECT picked_qty FROM picking_task_lines
+                WHERE tenant_id = ?
+                  AND picking_task_id = (SELECT id FROM picking_tasks WHERE tenant_id = ? AND public_id = ?)
+                  AND line_number = 1
+                """, BigDecimal.class, fixture.tenantId(), fixture.tenantId(), taskId));
+    }
+
+    @Test
     void pickingConsumesReservationAndMovesStockToStagingAtomically() {
         String shipmentId=createShipment(fixture);
         String lineId=addLine(fixture,shipmentId,"5.0000");
@@ -1487,6 +1581,15 @@ class WmsOutboundShipmentMySqlIntegrationTest {
 
     private int count(String sql, Object... args) {
         return jdbc.queryForObject(sql, Integer.class, args);
+    }
+
+    private void revokePermission(Fixture fixture, String permissionCode) {
+        jdbc.update("""
+                DELETE rp FROM role_permissions rp
+                JOIN permissions p ON p.id = rp.permission_id
+                JOIN membership_roles mr ON mr.role_id = rp.role_id
+                WHERE mr.tenant_id = ? AND mr.membership_id = ? AND p.permission_code = ?
+                """, fixture.tenantId(), fixture.principal().membershipId(), permissionCode);
     }
 
     private Fixture fixture(String tracking) {
