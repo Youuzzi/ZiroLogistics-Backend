@@ -115,7 +115,7 @@ The separate tenant MFA contract and current principal source materially constra
 - The platform operator MFA evaluator is a separate trust domain and cannot be reused as tenant-user assurance.
 
 
-- The current `MySqlWmsTenantMfaStepUpProofStorageAdapter.ALLOWED_PURPOSES` allowlist contains only `SINGLE_OPERATOR_ACTIVATION`, `SINGLE_OPERATOR_DEACTIVATION`, `SINGLE_OPERATOR_ROLE_SELECTION`, `TENANT_GOVERNANCE_ROLE_CHANGE`, `MFA_FACTOR_ENROLLMENT`, `MFA_FACTOR_REVOCATION`, and `MFA_FACTOR_RECOVERY`. No inventory, outbound, picking, putaway, or replenishment C1 action purpose is currently accepted by this persistence adapter.
+- V36 and the updated `MySqlWmsTenantMfaStepUpProofStorageAdapter` now accept the five server-defined C1 action purposes: `WMS_INVENTORY_POST`, `WMS_OUTBOUND_SHIPMENT_ALLOCATE`, `WMS_PICKING_CONFIRM`, `WMS_PUTAWAY_CONFIRM`, and `WMS_REPLENISHMENT_TASK_CONFIRM`. This is purpose/schema readiness only; it does not create challenges, verify TOTP, issue proofs, or enforce proof consumption.
 
 
 - **Direct-posting grant boundary:** `WMS_INVENTORY_POST` is not tenant-assignable, is excluded from the Tenant Owner template, and was not found in any of the 13 canonical system-role templates in `WmsTenantPermissionPolicy`. The direct `POST /inventory/postings` API is therefore not granted by the current canonical role model. This restriction is important: if explicitly granted, the generic API accepts a broad movement set (`RECEIPT`, `ISSUE`, intra-warehouse `TRANSFER`, `RETURN`, `DAMAGE`, `STATUS_CHANGE`, and `OPENING_BALANCE`) without requiring the corresponding inbound, outbound-shipping, return, or putaway business document. Structural validation and atomic ledger/audit writes do not replace workflow authorization or SoD. Keep this permission unavailable to ordinary operational templates unless a separately reviewed use case, step-up proof and compensating controls are approved.
@@ -175,3 +175,12 @@ This is HTTP adapter evidence only. Because the application service is mocked in
 - The #525 HTTP matrix verifies 401 for anonymous requests without service invocation, exact authenticated principal/command forwarding, and 403 mapping for application-layer permission denials. It does not itself prove the mocked service's permission logic.
 - CAP002-C1-01 remains P0: enrollment is not step-up verification, and no C1 business action consumes a purpose-bound one-time proof inside its protected transaction.
 - CAP002-C1-05 is partially closed for replenishment routes; equivalent HTTP boundary evidence for other C1 families remains outstanding.
+
+
+## 11. C1 step-up purpose foundation — PR in progress
+
+The additive V36 migration expands the challenge and proof purpose constraints without rewriting V31 or V32. The application defines the same finite operational purpose set in `WmsTenantMfaStepUpPurpose`, and the proof persistence adapter accepts those purpose values. Integration coverage exercises each C1 purpose and continues to reject unsupported purpose strings.
+
+`WMS_INVENTORY_RESERVE` is not a separate proof purpose because the reviewed call graph uses it as a nested permission gate during outbound allocation and picking confirmation. The outer workflow command will own the single purpose-bound proof, consumed once in the encompassing transaction. This avoids requiring multiple TOTP proofs for one business action while retaining the nested permission check.
+
+This PR does **not** close CAP002-C1-01. Challenge creation, challenge attempt control, active-factor retrieval, TOTP verification with atomic replay protection, proof issuance, and proof consumption inside each protected business transaction remain open. No C1 service behavior or production MFA default changes in this slice.

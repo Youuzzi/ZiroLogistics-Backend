@@ -1,6 +1,7 @@
 package com.zirocraft.zirologistics.wms.security.mfa.infrastructure.persistence;
 
 import com.zirocraft.zirologistics.wms.security.mfa.application.WmsTenantMfaStepUpProofStoragePort;
+import com.zirocraft.zirologistics.wms.security.mfa.application.WmsTenantMfaStepUpPurpose;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -27,7 +28,12 @@ public final class MySqlWmsTenantMfaStepUpProofStorageAdapter
             "TENANT_GOVERNANCE_ROLE_CHANGE",
             "MFA_FACTOR_ENROLLMENT",
             "MFA_FACTOR_REVOCATION",
-            "MFA_FACTOR_RECOVERY");
+            "MFA_FACTOR_RECOVERY",
+            WmsTenantMfaStepUpPurpose.WMS_INVENTORY_POST.name(),
+            WmsTenantMfaStepUpPurpose.WMS_OUTBOUND_SHIPMENT_ALLOCATE.name(),
+            WmsTenantMfaStepUpPurpose.WMS_PICKING_CONFIRM.name(),
+            WmsTenantMfaStepUpPurpose.WMS_PUTAWAY_CONFIRM.name(),
+            WmsTenantMfaStepUpPurpose.WMS_REPLENISHMENT_TASK_CONFIRM.name());
 
     private final JdbcTemplate jdbc;
 
