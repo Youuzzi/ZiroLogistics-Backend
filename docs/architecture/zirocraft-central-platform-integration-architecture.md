@@ -2,7 +2,7 @@
 
 **Status:** Architecture target and WMS source-backed compatibility assessment
 **Document date:** 2026-11-30
-**WMS source checkpoint:** `3491613f5d8f0596ee6b435359bd5d9ae259bbb5` (after the focused source changes #445, #446 and #448; later audit reconciliations are documentation-only)
+**WMS source checkpoint:** `9bbbfb30ba98a71d8d54ce885aac2b08f67af543` (2026-12-04 mainline checkpoint). PR #531 adds V37 platform-only login-throttle persistence and an opt-in MySQL adapter; it does not complete login HTTP, MFA, bootstrap, or Central Platform. Earlier #445/#446/#448 evidence remains part of the historical baseline.
 **Scope:** WMS repository only. POS, CMS, official website and other product repositories have not been audited by this document.
 
 ## 1. Executive architecture decision

@@ -1,6 +1,6 @@
 # Platform Authorization Contract
 
-**Status:** Partial platform authorization and HTTP management surface implemented. See [ZiroCraft Central Platform Integration Architecture](zirocraft-central-platform-integration-architecture.md) and [WMS Central Platform Source Audit](../audits/wms-central-platform-source-audit-2026-11-30.md) for the 2026-11-30 source baseline.
+**Status:** Partial platform authorization and HTTP management surface implemented. See [ZiroCraft Central Platform Integration Architecture](zirocraft-central-platform-integration-architecture.md) and the [current CAP-009 Platform Administration Audit](../audits/wms-platform-administration-cap009-audit-2026-12-01.md); the 2026-11-30 source audit is a historical checkpoint.
 
 ## 1. Current implementation boundary
 
