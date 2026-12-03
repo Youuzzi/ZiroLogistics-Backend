@@ -115,4 +115,79 @@ class WmsReplenishmentHttpBoundaryTest {
 
         verify(taskService).list(principal);
     }
+
+    private static final String CONFIRMATION_ID = "8f6b4b2d-0c15-4f13-9d2b-1c6a9d0e7f51";
+    private static final String MANUAL_TASK_BODY = """
+            {"warehousePublicId":"warehouse-id","priority":"NORMAL","notes":"test","lines":[
+              {"itemPublicId":"item-id","sourceLocationPublicId":"source-id",
+               "destinationLocationPublicId":"destination-id","quantity":1}
+            ]}
+            """;
+
+    private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder[] mutationRequests() {
+        return new org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder[] {
+                post(TASKS).contentType(APPLICATION_JSON).content(MANUAL_TASK_BODY),
+                post(TASKS + "/task-id/release").contentType(APPLICATION_JSON).content("{\\"version\\":1}"),
+                post(TASKS + "/task-id/assign").contentType(APPLICATION_JSON)
+                        .content("{\\"version\\":1,\\"assigneeMembershipPublicId\\":\\"target-membership\\"}"),
+                post(TASKS + "/task-id/start").contentType(APPLICATION_JSON).content("{\\"version\\":1}"),
+                post(TASKS + "/task-id/confirm").contentType(APPLICATION_JSON)
+                        .content("{\\"requestId\\":\\"8f6b4b2d-0c15-4f13-9d2b-1c6a9d0e7f51\\",\\"lineNumber\\":1,\\"quantity\\":1}"),
+                post(TASKS + "/task-id/cancel").contentType(APPLICATION_JSON)
+                        .content("{\\"version\\":1,\\"reason\\":\\"operator correction\\"}"),
+                post("/api/wms/v1/tenants/current/replenishment-confirmations/" + CONFIRMATION_ID + "/reverse")
+                        .contentType(APPLICATION_JSON)
+                        .content("{\\"requestId\\":\\"9f6b4b2d-0c15-4f13-9d2b-1c6a9d0e7f52\\",\\"notes\\":\\"reversal\\"}")
+        };
+    }
+
+    @Test
+    void everyTaskMutationAndReversalRequiresAuthentication() throws Exception {
+        for (var request : mutationRequests()) {
+            mockMvc.perform(request).andExpect(status().isUnauthorized());
+        }
+        verifyNoInteractions(taskService);
+    }
+
+    @Test
+    void authenticatedMutationRoutesForwardTheResolvedPrincipalToEachServiceMethod() throws Exception {
+        authenticate();
+        for (var request : mutationRequests()) {
+            mockMvc.perform(request.header("Authorization", "Bearer test-access-token"))
+                    .andExpect(status().isOk());
+        }
+
+        verify(taskService).createManual(org.mockito.ArgumentMatchers.eq(principal), any());
+        verify(taskService).release(principal, "task-id", 1L);
+        verify(taskService).assign(principal, "task-id", 1L, "target-membership");
+        verify(taskService).start(principal, "task-id", 1L);
+        verify(taskService).confirm(org.mockito.ArgumentMatchers.eq(principal),
+                org.mockito.ArgumentMatchers.eq("task-id"), any(WmsReplenishmentTaskService.ConfirmCommand.class));
+        verify(taskService).cancel(principal, "task-id", 1L, "operator correction");
+        verify(taskService).reverse(org.mockito.ArgumentMatchers.eq(principal),
+                org.mockito.ArgumentMatchers.eq(CONFIRMATION_ID), any(WmsReplenishmentTaskService.ReverseCommand.class));
+    }
+
+    @Test
+    void permissionDenialFromEveryMutationServiceMethodMapsToForbidden() throws Exception {
+        authenticate();
+        AccessDeniedException denied = new AccessDeniedException("missing live permission");
+        when(taskService.createManual(org.mockito.ArgumentMatchers.eq(principal), any())).thenThrow(denied);
+        when(taskService.release(principal, "task-id", 1L)).thenThrow(denied);
+        when(taskService.assign(principal, "task-id", 1L, "target-membership")).thenThrow(denied);
+        when(taskService.start(principal, "task-id", 1L)).thenThrow(denied);
+        when(taskService.confirm(org.mockito.ArgumentMatchers.eq(principal),
+                org.mockito.ArgumentMatchers.eq("task-id"), any(WmsReplenishmentTaskService.ConfirmCommand.class)))
+                .thenThrow(denied);
+        when(taskService.cancel(principal, "task-id", 1L, "operator correction")).thenThrow(denied);
+        when(taskService.reverse(org.mockito.ArgumentMatchers.eq(principal),
+                org.mockito.ArgumentMatchers.eq(CONFIRMATION_ID), any(WmsReplenishmentTaskService.ReverseCommand.class)))
+                .thenThrow(denied);
+
+        for (var request : mutationRequests()) {
+            mockMvc.perform(request.header("Authorization", "Bearer test-access-token"))
+                    .andExpect(status().isForbidden());
+        }
+    }
+
 }
