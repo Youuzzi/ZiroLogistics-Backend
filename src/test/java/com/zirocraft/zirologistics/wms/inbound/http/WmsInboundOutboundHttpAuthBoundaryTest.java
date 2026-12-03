@@ -54,7 +54,44 @@ class WmsInboundOutboundHttpAuthBoundaryTest {
                 .andExpect(status().isUnauthorized());
         verifyNoInteractions(inboundService);
     }
-    @Test void authenticatedOutboundAllocationForwardsPrincipalAndMappedCommand() throws Exception {\n        WmsAuthenticatedPrincipal principal = new WmsAuthenticatedPrincipal(\n                "user-public-id", 11L, "tenant-public-id", 21L, "membership-public-id", Set.of());\n        when(outboundService.allocate(eq(principal), eq("shipment-a"), eq("line-a"),\n                any(WmsOutboundShipmentService.AllocationCommand.class)))\n                .thenReturn(Map.of("allocationId", "allocation-a"));\n\n        mockMvc.perform(post("/api/wms/v1/tenants/current/outbound-shipments/shipment-a/lines/line-a/allocations")\n                        .contentType(MediaType.APPLICATION_JSON)\n                        .content("{\\\"allocations\\\":[{\\\"locationPublicId\\\":\\\"location-a\\\",\\\"quantity\\\":1.5,\\\"serialPublicIds\\\":[]}]}")\n                        .with(authentication(new UsernamePasswordAuthenticationToken(principal, null, List.of()))))\n                .andExpect(status().isOk());\n\n        ArgumentCaptor<WmsOutboundShipmentService.AllocationCommand> command =\n                ArgumentCaptor.forClass(WmsOutboundShipmentService.AllocationCommand.class);\n        verify(outboundService).allocate(eq(principal), eq("shipment-a"), eq("line-a"), command.capture());\n        assertEquals("location-a", command.getValue().allocations().get(0).locationPublicId());\n        assertEquals(new java.math.BigDecimal("1.5"), command.getValue().allocations().get(0).quantity());\n        assertEquals(List.of(), command.getValue().allocations().get(0).serialPublicIds());\n    }\n\n    @Test void authenticatedOutboundAllocationPermissionDenialMapsToForbidden() throws Exception {\n        WmsAuthenticatedPrincipal principal = new WmsAuthenticatedPrincipal(\n                "user-public-id", 11L, "tenant-public-id", 21L, "membership-public-id", Set.of());\n        when(outboundService.allocate(eq(principal), eq("shipment-a"), eq("line-a"),\n                any(WmsOutboundShipmentService.AllocationCommand.class)))\n                .thenThrow(new AccessDeniedException("permission denied"));\n\n        mockMvc.perform(post("/api/wms/v1/tenants/current/outbound-shipments/shipment-a/lines/line-a/allocations")\n                        .contentType(MediaType.APPLICATION_JSON)\n                        .content("{\\\"allocations\\\":[{\\\"locationPublicId\\\":\\\"location-a\\\",\\\"quantity\\\":1.5,\\\"serialPublicIds\\\":[]}]}")\n                        .with(authentication(new UsernamePasswordAuthenticationToken(principal, null, List.of()))))\n                .andExpect(status().isForbidden());\n        verify(outboundService).allocate(eq(principal), eq("shipment-a"), eq("line-a"),\n                any(WmsOutboundShipmentService.AllocationCommand.class));\n    }\n\n    @Test void outboundShipmentListRequiresAuthentication() throws Exception {
+    @Test void authenticatedOutboundAllocationForwardsPrincipalAndMappedCommand() throws Exception {
+        WmsAuthenticatedPrincipal principal = new WmsAuthenticatedPrincipal(
+                "user-public-id", 11L, "tenant-public-id", 21L, "membership-public-id", Set.of());
+        when(outboundService.allocate(eq(principal), eq("shipment-a"), eq("line-a"),
+                any(WmsOutboundShipmentService.AllocationCommand.class)))
+                .thenReturn(Map.of("allocationId", "allocation-a"));
+
+        mockMvc.perform(post("/api/wms/v1/tenants/current/outbound-shipments/shipment-a/lines/line-a/allocations")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"allocations\":[{\"locationPublicId\":\"location-a\",\"quantity\":1.5,\"serialPublicIds\":[]}]}")
+                        .with(authentication(new UsernamePasswordAuthenticationToken(principal, null, List.of()))))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<WmsOutboundShipmentService.AllocationCommand> command =
+                ArgumentCaptor.forClass(WmsOutboundShipmentService.AllocationCommand.class);
+        verify(outboundService).allocate(eq(principal), eq("shipment-a"), eq("line-a"), command.capture());
+        assertEquals("location-a", command.getValue().allocations().get(0).locationPublicId());
+        assertEquals(new java.math.BigDecimal("1.5"), command.getValue().allocations().get(0).quantity());
+        assertEquals(List.of(), command.getValue().allocations().get(0).serialPublicIds());
+    }
+
+    @Test void authenticatedOutboundAllocationPermissionDenialMapsToForbidden() throws Exception {
+        WmsAuthenticatedPrincipal principal = new WmsAuthenticatedPrincipal(
+                "user-public-id", 11L, "tenant-public-id", 21L, "membership-public-id", Set.of());
+        when(outboundService.allocate(eq(principal), eq("shipment-a"), eq("line-a"),
+                any(WmsOutboundShipmentService.AllocationCommand.class)))
+                .thenThrow(new AccessDeniedException("permission denied"));
+
+        mockMvc.perform(post("/api/wms/v1/tenants/current/outbound-shipments/shipment-a/lines/line-a/allocations")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"allocations\":[{\"locationPublicId\":\"location-a\",\"quantity\":1.5,\"serialPublicIds\":[]}]}")
+                        .with(authentication(new UsernamePasswordAuthenticationToken(principal, null, List.of()))))
+                .andExpect(status().isForbidden());
+        verify(outboundService).allocate(eq(principal), eq("shipment-a"), eq("line-a"),
+                any(WmsOutboundShipmentService.AllocationCommand.class));
+    }
+
+    @Test void outboundShipmentListRequiresAuthentication() throws Exception {
         mockMvc.perform(get("/api/wms/v1/tenants/current/outbound-shipments"))
                 .andExpect(status().isUnauthorized());
         verifyNoInteractions(outboundService);
