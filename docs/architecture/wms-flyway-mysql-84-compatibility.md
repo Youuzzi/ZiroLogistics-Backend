@@ -1,6 +1,6 @@
 # WMS Flyway and MySQL 8.4 Compatibility
 
-**Status:** Current dependency alignment is implemented; WMS migrations V1–V35 are the current runtime checkpoint.
+**Status:** Current dependency alignment is implemented; WMS migrations V1–V37 are the current runtime checkpoint (2026-12-04).
 **Current runtime:** Java 21, Spring Boot 3.5.16, Flyway 11.20.3, MySQL 8.4.
 **Runtime database:** `zirologistics_wms`; automated migration tests use disposable MySQL 8.4 Testcontainers databases.
 **Scope:** Flyway/MySQL compatibility and migration safety, not a production database migration approval.
@@ -9,7 +9,7 @@
 
 The WMS runtime uses matching `flyway-core` and `flyway-mysql` modules at version 11.20.3. The Flyway/MySQL 8.4 compatibility warning from the earlier dependency baseline was addressed by aligning both modules.
 
-The current runtime migration location is `classpath:db/wms-migration`. The applied migration history is V1–V35 and is immutable. Any future schema change must be an additive migration beginning at V36; do not edit or regenerate an applied migration.
+The current runtime migration location is `classpath:db/wms-migration`. The applied migration history is V1–V37 and is immutable. Any future schema change must be an additive migration beginning at V38; do not edit or regenerate an applied migration. V36 adds server-defined C1 step-up proof purposes; V37 adds isolated platform login-throttle buckets.
 
 A separate MySQL 8.4 integer display-width deprecation warning remains in historical V1 DDL. It is distinct from Flyway's former MySQL support-range warning and is not, by itself, a failed migration. See [MySQL Integer Display Width Deprecation Audit](mysql-integer-display-width-deprecation-audit.md).
 

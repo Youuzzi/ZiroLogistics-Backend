@@ -1,6 +1,6 @@
 # Platform Authentication Contract
 
-**Status:** Target authentication contract with partial WMS-local primitives. Platform management controllers now exist, but no platform login HTTP adapter or end-to-end MFA orchestration is established. See [Central Platform architecture](zirocraft-central-platform-integration-architecture.md) and [source audit](../audits/wms-central-platform-source-audit-2026-11-30.md).
+**Status:** Target authentication contract with partial WMS-local primitives. Platform management controllers now exist, but no platform login HTTP adapter or end-to-end MFA orchestration is established. See [Central Platform architecture](zirocraft-central-platform-integration-architecture.md) and the [current CAP-009 audit](../audits/wms-platform-administration-cap009-audit-2026-12-01.md).
 
 ## Purpose and boundaries
 

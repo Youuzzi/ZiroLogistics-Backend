@@ -1,8 +1,8 @@
 # WMS Password Provisioning Architecture
 
 **Status:** Historical provisioning design proposal. Core invitation, invitation acceptance, email verification, password change, and password reset services are now implemented; this document preserves original design rationale and must not be used as a current implementation-status statement.
-**Current runtime:** WMS-only runtime (`wms` profile), dedicated database `zirologistics_wms`, migrations V1–V35.
-**Current references:** [Authentication HTTP API Contract](wms-authentication-http-api-contract.md), [Identity Action Token V3 Design](wms-identity-action-token-v3-schema-design.md), and [Backend Maintenance Handoff](../project/backend-maintenance-handoff-2026-11-27.md).
+**Current runtime:** WMS-only runtime (`wms` profile), dedicated database `zirologistics_wms`, migrations V1–V37 (checkpoint 2026-12-04).
+**Current references:** [Authentication HTTP API Contract](wms-authentication-http-api-contract.md), [Identity Action Token V3 Design](wms-identity-action-token-v3-schema-design.md), and [Backend Documentation Reconciliation](../audits/backend-documentation-reconciliation-2026-12-04.md).
 **Database safety:** This document is based on repository/schema evidence only. It does not connect to or modify any user database.
 
 ## 1. Purpose and current context

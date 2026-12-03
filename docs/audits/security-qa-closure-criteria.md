@@ -1,7 +1,7 @@
 # Security and QA Verification Status
 
-**Snapshot date:** 2026-11-30
-**Main checkpoint:** `025342b619b7bbfbd23dc6a16dc9f99a8d8e591b` (latest main commit at this reconciliation); latest merged WMS source baseline: `56f98bdf9e42a54e34561b4a418bcb51cdedee2a`.
+**Snapshot date:** 2026-11-30 (historical QA evidence snapshot; not the live 2026-12-04 status)
+**Main checkpoint at snapshot:** `025342b619b7bbfbd23dc6a16dc9f99a8d8e591b` (2026-11-30; historical). For live 2026-12-04 implementation status, use the [Stage 16 master tracker](../roadmap/stage16-master-roadmap-tracker.md) and [Backend Documentation Reconciliation](backend-documentation-reconciliation-2026-12-04.md).
 **Disposition:** Documentation refresh PR #367 and filename/content standardization PR #368 are merged. This document records the remaining backend security/QA backlog; frontend foundation can proceed with synthetic data behind replaceable adapters after the handoff is accepted. Security and QA are not certified complete and production readiness is not asserted.
 
 ## Latest completed security PRs

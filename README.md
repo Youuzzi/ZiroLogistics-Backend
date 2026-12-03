@@ -2,9 +2,9 @@
 
 Tenant-aware Warehouse Management System (WMS) backend for the ZiroLogistics SaaS platform.
 
-The repository contains the Java/Spring Boot runtime, persistence and schema migrations (V1–V35), security and authorization foundations, automated tests, local Docker Compose environment, and engineering documentation.
+The repository contains the Java/Spring Boot runtime, persistence and schema migrations (V1–V37), security and authorization foundations, automated tests, local Docker Compose environment, and engineering documentation.
 
-> **Development status:** Active development. Recent mainline work includes tenant recovery-code persistence (#433), bounded platform operator/tenant inventory read APIs (#434), the POS–WMS integration readiness architecture plan (#436, documentation only), picking/packing tenant-assignee isolation tests (#437), Central Platform source/documentation reconciliation (#438), and Stage 16 tracker reconciliation (#439). The frontend foundation may proceed independently using synthetic data behind replaceable adapters while prioritized backend security and operational follow-up remains open. This repository is **not production-ready**. Several security orchestration, authorization-enforcement, tenant-isolation verification, operational, and release-readiness items remain open. A module or endpoint being present does not mean its complete business workflow or production controls are finished.
+> **Development status (2026-12-04):** Active backend hardening; **not production-ready**. Current mainline includes tenant MFA enrollment persistence/orchestration foundations (#524), replenishment HTTP mutation boundary evidence (#525), platform login-throttle persistence foundation (#531), authenticated operational-summary denial coverage (#532), and C1 HTTP action-boundary evidence (#533). The Stage 16 tracker was reconciled in #534 (merged as `9bbbfb30ba98a71d8d54ce885aac2b08f67af543`). PR #530 remains open for picking, putaway, shipping-commit and adjustment HTTP boundaries. Its Backend CI run was cancelled before full regression/package completed; OSV, CodeQL and authenticated DAST passed on that prior head. The branch must be synchronized with current main and Backend CI rerun before merge. The frontend should remain decoupled and use synthetic data until the specific backend contracts and security gates are verified. This repository is **not production-ready**. A module, route, migration, or passing test does not imply complete workflow or production control.
 
 ## Contents
 
@@ -36,7 +36,7 @@ The tenant-facing WMS API is versioned under:
 
 The WMS runtime also contains a separate, transitional internal Platform management API under `/api/platform/v1`. It is protected by a dedicated stateless Platform security chain and remains disabled by default through the platform JWT configuration. It is not a customer-facing WMS business API and is not a complete Central Platform service.
 
-The WMS tenant API reference is maintained separately and describes its documented contract and known limitations: [WMS API v1 Reference](docs/api/wms-api-v1-reference.md). Platform routes and implementation gaps are documented in the [Platform HTTP API v1 Contract](docs/security/platform-http-api-v1-contract.md) and [WMS Central Platform Source Audit](docs/audits/wms-central-platform-source-audit-2026-11-30.md).
+The WMS tenant API reference is maintained separately and describes its documented contract and known limitations: [WMS API v1 Reference](docs/api/wms-api-v1-reference.md). Platform routes and implementation gaps are documented in the [Platform HTTP API v1 Contract](docs/security/platform-http-api-v1-contract.md) and the current [CAP-009 Platform Administration Audit](docs/audits/wms-platform-administration-cap009-audit-2026-12-01.md); the [WMS Central Platform Source Audit](docs/audits/wms-central-platform-source-audit-2026-11-30.md) is a historical source checkpoint.
 
 ## Implemented backend areas
 
@@ -228,13 +228,13 @@ Only the WMS runtime is supported by the current build and container setup:
 | Backend host port | `8081` (container port `8080`) |
 | Runtime database | `zirologistics_wms` |
 | Flyway location | `classpath:db/wms-migration` |
-| Current migration set | `V1`–`V35` |
+| Current migration set | `V1`–`V37` |
 
 Important database rules:
 
 - Use the dedicated `zirologistics_wms` database for the WMS runtime.
 - `zirowms_v1` is historical reference material and `zirologistics_db` is a legacy database; neither is a migration target for this runtime.
-- Applied Flyway migrations are immutable. New schema changes must be additive, beginning at the next available version (currently V33).
+- Applied Flyway migrations are immutable. New schema changes must be additive, beginning at the next available version (currently V38).
 - Hibernate is configured with `ddl-auto=validate`; do not change it to `update`.
 - The runtime configures MySQL sessions and Hibernate JDBC handling for UTC persistence behavior.
 - Never point Flyway at an existing, shared, historical, or production database unless it has been explicitly provisioned and reviewed for this WMS runtime.
@@ -304,7 +304,7 @@ Use a dedicated, empty WMS development database that is reachable from your host
 Example PowerShell environment:
 
 ```powershell
-$env:WMS_DB_URL = "jdbc:mysql://localhost:3306/zirologistics_wms"
+$env:WMS_DB_URL = "jdbc:mysql://localhost:3309/zirologistics_wms"
 $env:WMS_DB_USERNAME = "your_wms_database_user"
 $env:WMS_DB_PASSWORD = "your_wms_database_password"
 $env:WMS_FLYWAY_ENABLED = "false"
@@ -399,11 +399,11 @@ Mock data and frontend behavior are not evidence of backend authorization or ten
 
 ## Project status and continuation
 
-The latest verified main checkpoint is `5b8e9a293e25a0480779a3629d46f58c2782f234` (2026-11-30). It includes tenant credential-version enforcement, tenant MFA persistence/recovery-code foundations, JWT trust-domain guards, tenant-scoped inventory mutation predicates, platform command and bounded read APIs, outbound fulfillment tenant-isolation evidence, and cross-signature rejection tests. Stage 16 remains open: tenant MFA orchestration/enforcement, complete tenant-isolation verification, support-grant consumer coverage, controlled platform operator bootstrap, and production operations are not complete. PR #435 and #437 have additional regression coverage under CI and are not part of this main checkpoint yet.
+The source baseline reviewed for this 2026-12-04 documentation sweep is `9bbbfb30ba98a71d8d54ce885aac2b08f67af543`. The repository currently has 37 WMS Flyway migrations, 21 production controller files, 145 source mapping annotations recorded by the CAP-010 audit, and 170 Java test files in the repository tree. Stage 16 remains open: tenant MFA step-up enforcement, complete tenant-isolation and authorization verification, support-grant consumer coverage, controlled platform operator bootstrap, complete API contracts, worker operations, and production readiness are not complete. PR #530 remains open and is not part of mainline evidence.
 
-The Stage 16 live status is recorded in the [Master Roadmap & Completion Tracker](docs/roadmap/stage16-master-roadmap-tracker.md) and [Security/QA Closure Criteria](docs/audits/security-qa-closure-criteria.md). The current checkpoint, evidence boundaries, and resume order are recorded in the [Backend Maintenance Handoff](docs/project/backend-maintenance-handoff-2026-11-27.md). Remaining work is prioritized in the [Backend Improvement Roadmap](docs/roadmap/backend-improvement-roadmap.md).
+The Stage 16 live status is recorded in the [Master Roadmap & Completion Tracker](docs/roadmap/stage16-master-roadmap-tracker.md). The [Security/QA Closure Criteria](docs/audits/security-qa-closure-criteria.md) is a historical 2026-11-30 snapshot. The current source-backed documentation checkpoint and reconciliation plan are recorded in [Backend Documentation Reconciliation (2026-12-04)](docs/audits/backend-documentation-reconciliation-2026-12-04.md). The older [Backend Maintenance Handoff](docs/project/backend-maintenance-handoff-2026-11-27.md) is a historical checkpoint; use the Stage 16 tracker and current reconciliation audit for live status. Remaining work is prioritized in the [Backend Improvement Roadmap](docs/roadmap/backend-improvement-roadmap.md).
 
-Do not infer completion from a package existing, an API reference being present, or a historical audit having passed. Use the handoff and roadmap for the current state and next engineering tasks.
+Do not infer completion from a package existing, an API reference being present, or a historical audit having passed. Use the current documentation reconciliation, Stage 16 tracker, and roadmap for live status and next engineering tasks.
 
 ## Documentation map
 
@@ -422,8 +422,8 @@ The [documentation index](docs/README.md) is the canonical navigation point. Key
 | Tenant isolation | [Tenant Isolation and Authorization](docs/security/tenant-isolation-and-authorization.md) |
 | Tenant MFA | [Tenant MFA and Step-Up Authentication Contract](docs/security/tenant-mfa-and-step-up-authentication-contract.md) |
 | Runtime/deployment | [Runtime Boundary](docs/runtime/wms-runtime-boundary.md) and [Local Docker Deployment](docs/deployment/wms-local-docker-deployment.md) |
-| Security and QA status | [Security/QA Baseline](docs/audits/security-qa-baseline.md) and [Security/QA Closure Criteria](docs/audits/security-qa-closure-criteria.md) |
-| Current handoff | [Backend Maintenance Handoff](docs/project/backend-maintenance-handoff-2026-11-27.md) |
+| Security and QA status | [Stage 16 Master Tracker](docs/roadmap/stage16-master-roadmap-tracker.md) and [Backend Documentation Reconciliation](docs/audits/backend-documentation-reconciliation-2026-12-04.md) |
+| Current documentation checkpoint | [Backend Documentation Reconciliation](docs/audits/backend-documentation-reconciliation-2026-12-04.md) |
 | Remaining work | [Backend Improvement Roadmap](docs/roadmap/backend-improvement-roadmap.md) |
 
 ## Maintainer

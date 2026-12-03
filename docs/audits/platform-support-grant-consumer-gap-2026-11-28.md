@@ -1,7 +1,7 @@
 # Platform Support Grant Enforcement Audit
 
 **Original audit baseline:** main at e33d16f (2026-11-29)
-**Reconciled source checkpoint:** main at `56f98bdf9e42a54e34561b4a418bcb51cdedee2a` (latest merged WMS source baseline as of 2026-11-30)
+**Reconciled source checkpoint:** main at `56f98bdf9e42a54e34561b4a418bcb51cdedee2a` (latest merged WMS source baseline as of 2026-11-30; historical checkpoint. The 2026-12-04 audit still identifies `TENANT_METADATA_READ` as the only verified production support consumer.)
 **Status:** A narrow production consumer exists for tenant metadata reads and is exposed through the platform v1 controller. This is not a general support-data API and does not certify other scopes.
 
 ## Verified implementation

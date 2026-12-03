@@ -1,8 +1,8 @@
 # WMS Tenant & Organization Management
 
-**Status:** Tenant profile API, repeatable tenant provisioning, controlled lifecycle command, and transactional tenant audit are implemented. Authenticated platform HTTP lifecycle administration is not yet implemented.
+**Status:** Tenant profile API, repeatable tenant provisioning, controlled lifecycle command, and transactional tenant audit are implemented. The WMS-local platform control-plane controller also exposes bounded authenticated tenant lifecycle transitions; complete operator onboarding, first-owner bootstrap, and Central Platform integration remain incomplete.
 **Schema baseline:** Frozen V1 with additive tenant migrations V7 and V8; later WMS migrations add permission and role-template policy without rewriting historical migrations.
-**Security boundary:** Tenant profile operations use tenant membership authorization. Provisioning and lifecycle remain explicit non-web operator commands; caller-supplied operator references are audit attribution, not authenticated platform identities.
+**Security boundary:** Tenant profile operations use tenant membership authorization. Provisioning and the tenant lifecycle command runner remain explicit non-web operator commands; caller-supplied operator references there are audit attribution, not authenticated platform identities. Bounded platform HTTP lifecycle transitions use the separate platform principal and platform permission boundary.
 
 ## 1. Organization model
 

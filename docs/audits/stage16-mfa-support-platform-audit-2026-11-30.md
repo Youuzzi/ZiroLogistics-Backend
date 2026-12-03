@@ -1,6 +1,6 @@
 # Stage 16 — Tenant MFA and Platform Support/Bootstrap Source Audit (2026-11-30)
 
-**Source checkpoint:** `main` at `34d5f88cc9e4474ba1a5bb04e8519d4011a74172`.
+**Source checkpoint:** `main` at `34d5f88cc9e4474ba1a5bb04e8519d4011a74172` (historical 2026-11-30). **Post-audit update (2026-12-04):** PR #524 adds tenant TOTP enrollment start/confirmation and one-time recovery-code issuance foundations; PR #527/#529 add step-up purpose/challenge persistence foundations. Action-time C1 proof consumption, full recovery flow and tenant MFA HTTP orchestration remain incomplete. See the [current Tenant MFA contract](../security/tenant-mfa-and-step-up-authentication-contract.md) and [current reconciliation](backend-documentation-reconciliation-2026-12-04.md).
 **Status:** Source-reviewed; P0.1, P0.3, P0.4 and P0.5 remain open/partial. This is not a security certification.
 **Scope:** Tenant MFA composition and HTTP exposure; platform support-grant lifecycle and point-of-use enforcement; platform permission evaluation; first-operator bootstrap boundary.
 

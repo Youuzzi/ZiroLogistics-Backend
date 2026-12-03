@@ -1,8 +1,8 @@
 # CAP-009 — Platform Administration Source and Verification Audit
 
-**Date:** 2026-12-01  
-**Baseline:** WMS `main` after CAP-008 PR #490  
-**Status:** IN PROGRESS — WMS-local control-plane inventory completed. Platform login throttle persistence now has an isolated MySQL adapter behind opt-in configuration; login HTTP/MFA, bootstrap, role policy and authorization verification gaps remain.  
+**Date:** 2026-12-01
+**Baseline:** WMS `main` after CAP-008 PR #490
+**Status:** IN PROGRESS — WMS-local control-plane inventory completed. Platform login throttle persistence now has an isolated MySQL adapter behind opt-in configuration; login HTTP/MFA, bootstrap, role policy and authorization verification gaps remain.
 **Scope:** WMS platform operator identity, authentication, authorization, role governance, tenant lifecycle, support grants, audit and control-plane API.
 
 ## Executive result
@@ -18,7 +18,7 @@ The repository contains a bounded WMS-local platform control plane, but not a co
 
 **Not complete**
 - No platform login HTTP adapter or end-to-end TOTP enrollment/confirmation/revocation, challenge/step-up or recovery HTTP flow.
-- No confirmed concrete production `PlatformLoginThrottlePort` implementation; credential authentication is a plain use case, not wired into HTTP.
+- Post-audit update: PR #531 merged V37 and a platform-specific MySQL `PlatformLoginThrottlePort` adapter with domain-separated HMAC buckets behind opt-in configuration. Credential authentication remains a plain use case and is not wired into HTTP.
 - Complete least-privilege permission matrix for all six roles is not established; V33 seeds only the reserved `PLATFORM_OWNER` mapping.
 - No controlled first Platform Owner provisioning path. V34 remains `NOT_STARTED`.
 - No complete operator invitation/activation/suspension/disable lifecycle API.
@@ -47,7 +47,7 @@ Controller DTOs do not accept actor IDs. Services derive the actor from `Platfor
 - Repository source cannot prove deployed platform and tenant private keys are distinct or correctly rotated; deployment secret references require separate operational verification.
 - `PlatformCredentialAuthenticationService` normalizes platform email, checks password/ACTIVE/verified state, uses dummy verification for unknown users and malformed hashes, and conditionally records successful authentication against current credential version.
 - The credential use case explicitly has no HTTP adapter or automatic Spring composition.
-- `PlatformLoginThrottlePort` is only an interface requiring platform-domain-separated, fail-closed throttling. No concrete production adapter was found.
+- At the original 2026-12-01 audit checkpoint, `PlatformLoginThrottlePort` had no concrete production adapter. Post-audit PR #531 adds `MySqlPlatformLoginThrottleAdapter` and `PlatformLoginThrottleKeyHasher`; see section 13 for implementation and evidence boundary.
 - Token issuance requires a recent successful MFA timestamp, but TOTP enrollment, confirmation, disable/revocation, challenge, step-up and recovery orchestration/HTTP endpoints were not found. MFA persistence and replay watermark do not prove an end-to-end MFA lifecycle.
 
 **Classification:** authentication/MFA is a feature-completeness gap, not a demonstrated bypass. Keep platform JWT disabled until the approved login/MFA/throttle flow is implemented and tested.

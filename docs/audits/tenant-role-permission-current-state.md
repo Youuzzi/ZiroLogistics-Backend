@@ -2,7 +2,7 @@
 
 **Status: AUDIT BASELINE — not a certification and not an authorization change.**
 **Original review baseline:** `main` at `be1722e74b537c9ef02c4d192974d258754f4bd7`
-**Current source checkpoint reconciled:** `main` at `148177826c5eebd56b6134851e5d901809549448` (the later documentation merges do not change runtime Java source).
+**Historical source checkpoint reconciled at review time:** `main` at `148177826c5eebd56b6134851e5d901809549448`. For current permission/action evidence, use the [CAP-002 permission/action crosswalk](cap002-permission-action-crosswalk-2026-12-03.md), [C1 action traces](cap002-c1-high-risk-action-method-traces-2026-12-03.md), and [2026-12-04 documentation reconciliation](backend-documentation-reconciliation-2026-12-04.md).
 **Review date:** 2026-11-26
 
 ## 1. Purpose

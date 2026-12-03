@@ -1,12 +1,12 @@
 # WMS Tenant Route-to-Service Inventory — 2026-11-29
 
-**Status:** Controller inventory completed; service-to-query trace is still in progress. A focused recount on 2026-11-29 found the inventory master-data controller has 21 mapping annotations, not 20 as recorded in the initial table; the initial aggregate of 131 must therefore be treated as at least 132 pending a complete recount. This is not a tenant-isolation certification.
+**Status:** Historical 2026-11-29 controller inventory; service-to-query trace was still in progress at that checkpoint. The later CAP-010 source audit records 21 production controller files and 145 mapping annotations. This 20-controller/132-mapping inventory is not current and is not a tenant-isolation certification.
 **Source:** WMS source checkpoint `3491613f5d8f0596ee6b435359bd5d9ae259bbb5` (after #445, #446 and #448; docs-only merges followed).
 **Purpose:** Establish a current, reproducible route inventory before deeper SQL and worker verification.
 
 ## 1. Inventory result
 
-The current WMS source tree contains **20 HTTP controller classes and 132 mapping annotations**. The prior security baseline's 19-controller count is stale; the additional separately inventoried surface includes the password-change controller. The inventory-master-data controller contributes 21 mappings. The 132 count is the sum of source mapping annotations in the table, not a claim that every mapping has been tested or that all runtime routes have been enumerated from Spring's effective mapping registry.
+At the historical 2026-11-29 checkpoint, the WMS source tree contained **20 HTTP controller classes and 132 mapping annotations**. See CAP-010 for the later 21-controller/145-mapping source inventory. The prior security baseline's 19-controller count is stale; the additional separately inventoried surface includes the password-change controller. The inventory-master-data controller contributes 21 mappings. The 132 count is the sum of source mapping annotations in the table, not a claim that every mapping has been tested or that all runtime routes have been enumerated from Spring's effective mapping registry.
 
 The WMS servlet security chain is catch-all (`/**`). When JWT is enabled, requests require authentication except the explicitly configured authentication/acceptance routes. When JWT is disabled or missing, the fallback chain denies all requests. This is a useful perimeter control, but it does not replace operation-level permission checks or tenant-scoped data access.
 

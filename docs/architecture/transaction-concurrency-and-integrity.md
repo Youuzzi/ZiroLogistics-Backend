@@ -2,7 +2,7 @@
 
 **Status:** Historical transaction/concurrency delivery record. The original WP1–WP8 scope was merged and its recorded Main CI passed; this document preserves that delivery's design and acceptance evidence.
 **Runtime:** WMS-only modular monolith.
-**Original delivery schema scope:** Frozen WMS V1 plus immutable additive migrations V2–V25. The current runtime has immutable migrations V1–V35; future changes are additive from V36.
+**Original delivery schema scope:** Frozen WMS V1 plus immutable additive migrations V2–V25. The current runtime has immutable migrations V1–V37 (checkpoint 2026-12-04); future changes are additive from V38. The V1–V25/V26 statements below describe the original Stage 11 delivery checkpoint only.
 **Verification:** Disposable MySQL 8.4 Testcontainers only.
 **Scope:** Transaction boundaries, concurrent inventory operations, lock ordering, idempotency and safe retry behavior across implemented WMS workflows.
 

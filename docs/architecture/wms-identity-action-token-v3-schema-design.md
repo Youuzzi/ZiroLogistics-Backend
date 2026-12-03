@@ -1,10 +1,10 @@
 # WMS Identity Action Token V3 Schema Design
 
-**Status:** Historical V3 schema design record. The migration, storage adapter, invitation/email-verification/password lifecycle services, and related HTTP adapters have since been implemented; see the current authentication contract for runtime behavior.  
-**Current runtime database:** `zirologistics_wms` (the original `zirowms_v1` reference below describes the historical schema source only).  
-**Migration:** `src/main/resources/db/wms-migration/V3__create_wms_identity_action_tokens.sql`.  
-**Runtime:** WMS-only.  
-**V1:** Frozen; no edits.  
+**Status:** Historical V3 schema design record. The migration, storage adapter, invitation/email-verification/password lifecycle services, and related HTTP adapters have since been implemented; see the current authentication contract for runtime behavior.
+**Current runtime database:** `zirologistics_wms` (the original `zirowms_v1` reference below describes the historical schema source only).
+**Migration:** `src/main/resources/db/wms-migration/V3__create_wms_identity_action_tokens.sql`.
+**Runtime:** WMS-only.
+**V1:** Frozen; no edits.
 **Database safety:** Design is based on repository source files only. No user database was accessed or modified.
 
 ## 1. Purpose
@@ -170,7 +170,7 @@ V3 stores `user_id` on an invitation when the global user already exists at crea
 
 ## 10. Current implementation boundary
 
-- V3 remains an immutable migration in the current V1–V35 migration history.
+- V3 remains an immutable migration in the current V1–V37 migration history (checkpoint 2026-12-04).
 - Token generation uses a 256-bit SecureRandom secret, unpadded URL-safe Base64 transport, and SHA-256 digest-only persistence.
 - MySQL token storage, tenant invitation, invitation acceptance, email verification, and password change/reset services are implemented; exact route gates and request/response behavior are maintained in the current Authentication HTTP API Contract.
 - Invitation acceptance may create a global user and tenant membership transactionally when the invitee does not already exist; the migration itself creates no user, membership, or role.

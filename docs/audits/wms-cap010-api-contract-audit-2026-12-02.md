@@ -830,3 +830,13 @@ For each current controller mapping, record:
 6. Reconcile findings with CAP-001–009 gap registers and continue CAP-011/CAP-012 discovery without treating audit evidence as implementation closure.
 
 **CAP-010 remains IN PROGRESS.** This pass adds source-traced documentation only; no runtime behavior, schema, route, permission, or timestamp semantics were changed.
+
+### 2.15 Post-audit authenticated HTTP boundary evidence — 2026-12-04
+
+The 2026-12-02 source trace remains the method/path inventory baseline (21 controller files / 145 source mapping annotations). The following PRs add narrow HTTP evidence after that source checkpoint:
+
+- **PR #532 (merged):** authenticated operational-summary permission denial maps `AccessDeniedException` to HTTP 403. The service is mocked in this HTTP test; persisted permission evaluation and tenant SQL remain supported by separate service/MySQL evidence.
+- **PR #533 (merged):** authenticated HTTP principal and command forwarding plus 403 mapping for direct inventory posting and outbound allocation. This does not authorize `WMS_INVENTORY_POST` in tenant role templates and does not complete the C1 policy.
+- **PR #530 (open):** picking confirmation, putaway confirmation, shipping commit, and inventory-adjustment posting HTTP boundaries. On its inspected head `b4810154c59b89df3896f5c04d82dd49303d72ef`, OSV, CodeQL and authenticated DAST passed, but Backend CI was cancelled before full regression/package completed. The PR must be synchronized with current main and required checks rerun; its tests are not mainline evidence until merged.
+
+These slices improve selected route-family coverage but do not complete the route-to-service-to-query-to-test matrix or CAP-002 tenant isolation verification. The source mapping count is not a runtime RequestMappingHandlerMapping dump.

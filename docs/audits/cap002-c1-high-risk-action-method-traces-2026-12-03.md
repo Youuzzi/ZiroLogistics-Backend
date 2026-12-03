@@ -1,7 +1,7 @@
 # CAP-002 — C1 High-Risk Action Method Traces
 
 **Date:** 2026-12-03
-**Status:** IN PROGRESS — C1 action families remain without action-time fresh-MFA enforcement. PRs #520 and #522–#527 add reservation/SoD, replenishment HTTP boundary and step-up purpose/schema evidence; tenant TOTP enrollment is implemented, while challenge/factor orchestration and protected-action proof consumption remain incomplete.
+**Status (reconciled 2026-12-04):** IN PROGRESS — C1 action families remain without action-time fresh-MFA enforcement. PRs #520, #522–#527 add reservation/SoD, replenishment HTTP boundary and step-up purpose/schema evidence; #524 adds tenant TOTP enrollment foundations; #532/#533 add narrow authenticated HTTP denial/forwarding evidence. PR #530 remains open for additional action families and its Backend CI full regression/package run was cancelled before completion.
 **Baseline:** `main` after PR #525 (`aaff6c2f`).
 **Scope:** Source-backed method-level trace for direct inventory posting, outbound allocation/reservation, picking confirmation, putaway confirmation, and replenishment confirmation. This is a bounded review, not a complete authorization certification.
 
@@ -94,7 +94,7 @@ A further authorization contract is implicit in the service call graph: outbound
 | CAP002-C1-02 | Outbound allocation and picking confirmation rely on an implicit secondary `WMS_INVENTORY_RESERVE` gate | P1 | Decide whether this is intentional capability composition; codify the dependency and add isolated positive/negative tests |
 | CAP002-C1-03 | C1 action audit evidence exists in the reviewed transactional workflows, but no central risk-metadata policy consumes `auditRequired` | P1 | Decide whether audit remains workflow-owned or becomes a shared policy contract; preserve atomic rollback |
 | CAP002-C1-04 | C1 actions without a named SoD group have no documented threat-model disposition yet | P1 | Decide per action whether it is a commitment step requiring independent actor separation or an execution step protected by workflow controls |
-| CAP002-C1-05 | HTTP authentication, principal forwarding, and 403 mapping now have replenishment read/mutation adapter coverage; persisted permission checks remain separately evidenced at service/MySQL boundaries, while other C1 families still need equivalent HTTP coverage | P1 | Extend security-chain HTTP coverage to remaining C1 action families and retain service/MySQL permission evidence |
+| CAP002-C1-05 | Authenticated HTTP forwarding/403 evidence is merged for replenishment (#525), direct inventory posting and outbound allocation (#533), plus reporting denial (#532); picking, putaway, shipping commit and adjustment evidence is in open PR #530, whose Backend CI was cancelled before full regression/package | P1 | Synchronize #530 with current main, rerun required checks, then complete remaining route-family coverage while retaining persisted-permission service/MySQL evidence |
 | CAP002-C1-06 | Generic direct posting can perform broad inventory movements without a workflow document if `WMS_INVENTORY_POST` is granted; canonical role policy currently keeps the permission unassigned | P0 | Preserve the no-grant boundary; explicitly threat-model and test every allowed direct movement before any future grant or template change |
 
 ## 5. Guardrails
@@ -174,7 +174,7 @@ This is HTTP adapter evidence only. Because the application service is mocked in
 - PR #525 (commit aaff6c2f) merges the seven-route replenishment mutation/reversal HTTP boundary matrix. Backend CI, CodeQL and authenticated DAST passed on the final PR head (2bed387e).
 - The #525 HTTP matrix verifies 401 for anonymous requests without service invocation, exact authenticated principal/command forwarding, and 403 mapping for application-layer permission denials. It does not itself prove the mocked service's permission logic.
 - CAP002-C1-01 remains P0: enrollment is not step-up verification, and no C1 business action consumes a purpose-bound one-time proof inside its protected transaction.
-- CAP002-C1-05 is partially closed for replenishment routes; equivalent HTTP boundary evidence for other C1 families remains outstanding.
+- CAP002-C1-05 is partially closed: #525, #532 and #533 provide selected authenticated HTTP boundaries; #530 contains additional picking, putaway, shipping and adjustment coverage but is not merged and its Backend CI must be rerun after synchronization.
 
 
 ## 11. C1 step-up purpose foundation — PR #527 merged

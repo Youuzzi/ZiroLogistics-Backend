@@ -1,22 +1,21 @@
 # Backend Improvement Roadmap
 
-**Status:** Prioritized backend security and operational backlog. Stage 16 P0 security hardening remains active; frontend foundation may proceed independently with synthetic data behind replaceable adapters, while real-account and privileged integration remain gated by the acceptance criteria below.
-**Current source baseline:** `main` at `56f98bdf9e42a54e34561b4a418bcb51cdedee2a` (latest merged WMS source change); current main docs head: `025342b619b7bbfbd23dc6a16dc9f99a8d8e591b`.
+**Status (2026-12-04):** Prioritized backend security and operational backlog. Stage 16 P0 hardening remains active; real-account and privileged integration remain gated. Use the [Stage 16 master tracker](stage16-master-roadmap-tracker.md) and [current documentation reconciliation](../audits/backend-documentation-reconciliation-2026-12-04.md) as the live evidence sources.
+**Source checkpoint reviewed for this roadmap refresh:** `9bbbfb30ba98a71d8d54ce885aac2b08f67af543` (2026-12-04). Merged since the older roadmap baseline: #524, #525, #531, #532, #533 and #534. PR #530 remains open and is not mainline evidence.
 **Rule:** Resume backend work based on security risk and frontend integration dependency, not to complete a checklist for its own sake.
 
 ## Priority 0 — Required before real account provisioning or privileged integration
 
 ### 1. Complete tenant MFA orchestration
 
-**Current state:** Reauthentication grants, dedicated throttling, and factor lifecycle persistence are merged. MFA is disabled by default.
+**Current state:** Reauthentication grants, factor lifecycle persistence, enrollment start/confirmation, encrypted pending-factor storage, TOTP confirmation, and one-time recovery-code issuance foundations are merged (#524). Recovery-code storage/atomic consumption (#433), C1 step-up purpose/proof persistence (V36), and replay-safe primitives exist. MFA remains disabled by default.
 
 **Remaining work:**
-- Enrollment start, encrypted seed generation, and one-time provisioning response.
-- TOTP verification and transactional factor activation.
-- Purpose-bound step-up challenge and proof lifecycle.
-- Atomic one-time proof consumption in the same transaction as privileged mutations.
-- Recovery-code keyed-digest persistence and atomic single-use consumption are implemented and MySQL-tested (#433); recovery-code generation/display orchestration, recovery-use flow and high-assurance factor recovery remain open.
-- Tenant MFA HTTP/application contracts and MySQL concurrency/replay tests.
+- End-to-end challenge and step-up proof orchestration.
+- Atomic one-time proof consumption inside each protected privileged business transaction.
+- Recovery-code redemption, replacement/revocation and user-facing recovery flow.
+- Tenant MFA authenticated HTTP endpoints and full route/application integration.
+- C1 action-time enforcement and MySQL concurrency/replay/rollback coverage across all protected actions.
 
 **Acceptance:** No plaintext factor/recovery secrets persisted or logged; proofs are user/tenant/membership/credential-version/purpose-bound, short-lived, single-use, and transactionally consumed; platform MFA cannot satisfy tenant MFA.
 
@@ -35,7 +34,7 @@
 
 ### 3. Enforce support-grant access boundaries
 
-**Current state:** Support-grant governance supports requests, approvals, rejection, revocation, constrained scopes, distinct approver, active-tenant checks, bounded grant duration, and audit events. The reviewed source did not contain a runtime consumer that turns an approved grant into scoped support access.
+**Current state:** Support-grant governance supports requests, approvals, rejection, revocation, constrained scopes, distinct approver, active-tenant checks, bounded grant duration, and audit events. `TENANT_METADATA_READ` is the only verified production consumer; other scopes remain unavailable without dedicated consumers and authorization tests.
 
 **Remaining work:**
 - Define a separate support principal/access context; do not impersonate a tenant user.
