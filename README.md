@@ -304,7 +304,7 @@ Use a dedicated, empty WMS development database that is reachable from your host
 Example PowerShell environment:
 
 ```powershell
-$env:WMS_DB_URL = "jdbc:mysql://localhost:3306/zirologistics_wms"
+$env:WMS_DB_URL = "jdbc:mysql://localhost:3309/zirologistics_wms"
 $env:WMS_DB_USERNAME = "your_wms_database_user"
 $env:WMS_DB_PASSWORD = "your_wms_database_password"
 $env:WMS_FLYWAY_ENABLED = "false"

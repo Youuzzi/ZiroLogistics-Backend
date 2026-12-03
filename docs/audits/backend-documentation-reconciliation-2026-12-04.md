@@ -21,6 +21,12 @@ The repository is actively being hardened and is **not production-ready**. A pac
 
 The documentation is a mix of canonical contracts, architecture/design documents, dated audits, historical snapshots, operational instructions, and test references. These types must not be treated as interchangeable.
 
+
+
+### 1.1 Local Compose port boundary
+
+The checked-in `compose.yml` maps MySQL host port `3309` to container port `3306` and WMS API host port `8081` to container port `8080`. A WMS process launched directly from the host must use `jdbc:mysql://localhost:3309/zirologistics_wms`; the Compose backend container must use `jdbc:mysql://mysql:3306/zirologistics_wms`. The root README and runtime boundary examples are corrected to use the host port. Do not copy the host URL into the backend container configuration.
+
 ## 2. Mainline implementation checkpoint
 
 ### 2.1 Recent merged evidence
