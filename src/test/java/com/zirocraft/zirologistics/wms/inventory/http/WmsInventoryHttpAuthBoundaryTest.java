@@ -3,6 +3,12 @@ package com.zirocraft.zirologistics.wms.inventory.http;
 import com.zirocraft.zirologistics.wms.inventory.application.WmsInventoryMasterDataService;
 import com.zirocraft.zirologistics.wms.inventory.application.WmsInventoryPostingService;
 import com.zirocraft.zirologistics.wms.inventory.application.WmsInventoryQueryService;
+import com.zirocraft.zirologistics.wms.security.application.WmsAuthenticatedPrincipal;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.mockito.ArgumentCaptor;
+import java.util.UUID;
 import com.zirocraft.zirologistics.wms.security.application.WmsJwtAuthenticationConverter;
 import com.zirocraft.zirologistics.wms.security.application.WmsAuthenticatedPrincipal;
 import com.zirocraft.zirologistics.wms.security.authentication.http.WmsAuthenticationExceptionHandler;
@@ -33,6 +39,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
@@ -262,7 +270,7 @@ class WmsInventoryHttpAuthBoundaryTest {
         verifyNoInteractions(masterDataService);
     }
 
-    private static UsernamePasswordAuthenticationToken authenticated(WmsAuthenticatedPrincipal principal) {
+    @Test void authenticatedDirectPostingForwardsPrincipalAndMappedCommand() throws Exception {\n        WmsAuthenticatedPrincipal principal = principal();\n        UUID requestId = UUID.fromString("2a8e5d0a-15b1-4a68-bcc1-0f0d9e8c0d10");\n        when(postingService.post(eq(principal), any(WmsInventoryPostingService.PostingCommand.class)))\n                .thenReturn(Map.of("postingId", "posting-a"));\n\n        mockMvc.perform(post("/api/wms/v1/tenants/current/inventory/postings")\n                        .contentType(MediaType.APPLICATION_JSON)\n                        .content("{\\\"requestId\\\":\\\"2a8e5d0a-15b1-4a68-bcc1-0f0d9e8c0d10\\\",\\\"movementType\\\":\\\"RECEIPT\\\",\\\"legs\\\":[{\\\"warehousePublicId\\\":\\\"warehouse-a\\\",\\\"locationPublicId\\\":\\\"location-a\\\",\\\"itemPublicId\\\":\\\"item-a\\\",\\\"quantity\\\":1.25}],\\\"notes\\\":\\\"http boundary\\\"}")\n                        .with(authentication(authenticated(principal))))\n                .andExpect(status().isOk());\n\n        ArgumentCaptor<WmsInventoryPostingService.PostingCommand> command =\n                ArgumentCaptor.forClass(WmsInventoryPostingService.PostingCommand.class);\n        verify(postingService).post(eq(principal), command.capture());\n        assertEquals(requestId, command.getValue().requestId());\n        assertEquals("RECEIPT", command.getValue().movementType());\n        assertEquals("warehouse-a", command.getValue().legs().get(0).warehousePublicId());\n        assertEquals(new java.math.BigDecimal("1.25"), command.getValue().legs().get(0).quantity());\n        assertEquals("http boundary", command.getValue().notes());\n    }\n\n    @Test void authenticatedDirectPostingPermissionDenialMapsToForbidden() throws Exception {\n        WmsAuthenticatedPrincipal principal = principal();\n        when(postingService.post(eq(principal), any(WmsInventoryPostingService.PostingCommand.class)))\n                .thenThrow(new AccessDeniedException("permission denied"));\n\n        mockMvc.perform(post("/api/wms/v1/tenants/current/inventory/postings")\n                        .contentType(MediaType.APPLICATION_JSON)\n                        .content("{\\\"requestId\\\":\\\"2a8e5d0a-15b1-4a68-bcc1-0f0d9e8c0d10\\\",\\\"movementType\\\":\\\"RECEIPT\\\",\\\"legs\\\":[{\\\"warehousePublicId\\\":\\\"warehouse-a\\\",\\\"locationPublicId\\\":\\\"location-a\\\",\\\"itemPublicId\\\":\\\"item-a\\\",\\\"quantity\\\":1.25}]}")\n                        .with(authentication(authenticated(principal))))\n                .andExpect(status().isForbidden());\n        verify(postingService).post(eq(principal), any(WmsInventoryPostingService.PostingCommand.class));\n    }\n\n    private static UsernamePasswordAuthenticationToken authenticated(WmsAuthenticatedPrincipal principal) {
         return new UsernamePasswordAuthenticationToken(principal, null, List.of());
     }
 
