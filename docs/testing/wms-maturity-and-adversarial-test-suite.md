@@ -34,7 +34,8 @@ The initial profile reuses existing high-value tests rather than creating a dupl
 | `WmsOperationalReportingMySqlTenantIsolationTest` | Tenant A/B reporting isolation across tested aggregates | Real MySQL reporting queries and aggregate scope covered by fixtures |
 | `WmsLivePermissionRevocationMySqlIntegrationTest` | Live permission and membership revocation behavior | Real MySQL-backed authorization state and service enforcement |
 | `WmsClosedTenantMembershipRevocationMySqlIntegrationTest` | Closed-tenant and revoked-membership access denial | Real MySQL-backed tenant lifecycle and membership state |
-| `WmsStockCountPackingHttpBoundaryTest` | Anonymous 401, authenticated principal forwarding, service permission denial to 403, DTO validation | Mocked application services; HTTP adapter/validation/error mapping only, not persisted authorization or SQL isolation |
+
+The stock-count/packing HTTP boundary tests remain part of the default full regression run; they will be added to this focused profile after the in-flight stock-count HTTP boundary PR is merged, avoiding overlapping edits to the same test class.
 
 This is an initial slice, not a declaration that all WMS modules have adversarial coverage.
 
