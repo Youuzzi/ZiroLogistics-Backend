@@ -86,8 +86,10 @@ public class WmsEmailOutboxDeliveryWorker {
     }
 
     void deliver(WmsEmailOutboxMessage message) {
+        DeliveryContent content;
+        byte[] plaintext;
         try {
-            byte[] plaintext = encryption.decrypt(
+            plaintext = encryption.decrypt(
                     message.messageId(),
                     message.messageType(),
                     message.recipientEmail(),
@@ -96,31 +98,49 @@ public class WmsEmailOutboxDeliveryWorker {
                             message.payloadNonce(),
                             message.payloadCiphertext()));
             try {
-                DeliveryContent content = render(message, plaintext);
-                if (!content.expiresAt().isAfter(clock.instant())) {
-                    storage.scheduleRetry(message.messageId(), message.attemptCount(),
-                            clock.instant(), "ACTION_TOKEN_EXPIRED", message.attemptCount());
-                    return;
-                }
-                SimpleMailMessage mail = new SimpleMailMessage();
-                mail.setFrom(properties.getFromAddress());
-                mail.setTo(message.recipientEmail());
-                mail.setSubject(content.subject());
-                mail.setText(content.body());
-                mailSender.send(mail);
-                storage.markSent(message.messageId(), message.attemptCount(), clock.instant());
+                content = render(message, plaintext);
             } finally {
                 java.util.Arrays.fill(plaintext, (byte) 0);
             }
-        } catch (Exception deliveryFailure) {
-            Duration delay = retryDelay(message.attemptCount());
-            storage.scheduleRetry(
-                    message.messageId(),
-                    message.attemptCount(),
-                    clock.instant().plus(delay),
-                    "DELIVERY_FAILED",
-                    properties.getMaxAttempts());
+        } catch (Exception preparationFailure) {
+            scheduleDeliveryRetry(message);
+            return;
         }
+
+        if (!content.expiresAt().isAfter(clock.instant())) {
+            storage.scheduleRetry(message.messageId(), message.attemptCount(),
+                    clock.instant(), "ACTION_TOKEN_EXPIRED", message.attemptCount());
+            return;
+        }
+
+        SimpleMailMessage mail = new SimpleMailMessage();
+        mail.setFrom(properties.getFromAddress());
+        mail.setTo(message.recipientEmail());
+        mail.setSubject(content.subject());
+        mail.setText(content.body());
+        try {
+            mailSender.send(mail);
+        } catch (Exception smtpFailure) {
+            scheduleDeliveryRetry(message);
+            return;
+        }
+
+        // SMTP has accepted the message. If this durable transition fails, let
+        // the poll fail and leave the lease for stale recovery; do not schedule
+        // an immediate retry that would knowingly resend an accepted message.
+        // Delivery remains at-least-once because stale-lease recovery can still
+        // retry after an ambiguous database outcome.
+        storage.markSent(message.messageId(), message.attemptCount(), clock.instant());
+    }
+
+    private void scheduleDeliveryRetry(WmsEmailOutboxMessage message) {
+        Duration delay = retryDelay(message.attemptCount());
+        storage.scheduleRetry(
+                message.messageId(),
+                message.attemptCount(),
+                clock.instant().plus(delay),
+                "DELIVERY_FAILED",
+                properties.getMaxAttempts());
     }
 
     private DeliveryContent render(WmsEmailOutboxMessage message, byte[] plaintext) throws Exception {
