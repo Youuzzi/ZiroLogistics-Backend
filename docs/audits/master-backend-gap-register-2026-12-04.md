@@ -1,6 +1,6 @@
 # WMS Backend Master Gap Register
 
-**Baseline:** `main` after documentation reconciliation PR #535, commit `effe9f09f2b940b3c9708987c1331cc20f87abbc`  
+**Baseline:** `main` after PR #536 C1 HTTP boundary/gap-register merge, commit `932125a6236924eadb34308b1d6c3507ac2b1fbe`
 **Last reconciled:** 2026-12-04  
 **Scope:** CAP-001 through CAP-012. This register consolidates known implementation gaps, verification gaps, and product/security decision gates. It is not a claim that every possible workflow has been exhaustively audited.
 
@@ -33,7 +33,7 @@ Closure rule: a work item is closed only after the implementation or decision is
 | ID | Type | Priority | Current status | Finding and closure evidence |
 |---|---|---:|---|---|
 | CAP002-F01 | Confirmed security gap | P0 | OPEN | C1 permissions declare fresh MFA, but the traced high-risk action services do not yet consume a trusted, purpose-bound, fresh-MFA proof inside the protected transaction. Complete challenge/factor verification, replay-safe proof issuance/consumption, authenticated HTTP flow, and fail-closed enforcement. Tenant MFA remains opt-in and disabled by default. |
-| CAP002-F02 | Verification gap | P0 | IN PROGRESS | Tenant isolation has substantial MySQL and focused HTTP coverage, but the complete effective runtime route → service → query → persistence matrix is not certified. Remaining areas include uncovered parent/child and bulk-ID paths, shipment allocation transitions, and MySQL A/B coverage for all seven reporting SQL builders. Close only with cross-tenant negative tests and no-side-effect assertions. |
+| CAP002-F02 | Verification gap | P0 | IN PROGRESS | Tenant isolation has substantial MySQL and focused HTTP coverage. PR #537 now proves A/B isolation for the inventory-position query and all seven current workflow status aggregates. The complete effective runtime route → service → query → persistence matrix remains uncertified; uncovered parent/child and bulk-ID paths, shipment allocation transitions, and any additional query shapes still require cross-tenant negative tests and no-side-effect assertions. |
 | CAP002-F03 | Verification gap | P0 | OPEN | Tenant identity propagation through asynchronous execution and any command runner is not fully established. Inventory every async entry point and prove tenant, actor, authorization and audit context are propagated or deliberately unavailable. |
 | CAP002-F04 | Product/authorization decision | P1 | DECISION REQUIRED | Single-operator UMKM workflows and custom-role delegation can block a sole Tenant Owner from assigning certain operational capabilities. Decide the safe self-assignment/delegation model without weakening Owner boundaries or SoD. |
 | CAP002-F05 | Verification gap | P1 | OPEN | Outbound allocation and picking confirmation rely on the additional `WMS_INVENTORY_RESERVE` permission. Document this as an explicit capability dependency and add isolated tests for each permission present/absent combination, including custom roles. |
@@ -82,7 +82,7 @@ Closure rule: a work item is closed only after the implementation or decision is
 | ID | Type | Priority | Current status | Finding and closure evidence |
 |---|---|---:|---|---|
 | CAP008-F01 | Product-scope decision | P1 | DECISION REQUIRED | Only operational-summary is currently exposed, with seven workflow status aggregates. Approve a report catalogue and define required reports versus future scope before adding endpoints. |
-| CAP008-F02 | Verification gap | P0 | OPEN | Tenant predicates exist in all seven reporting SQL builders, but full MySQL A/B isolation for every workflow/filter/query shape is not complete. Add paired-tenant tests proving both correct results and no cross-tenant leakage. |
+| CAP008-F02 | Verification gap | P0 | IN PROGRESS | PR #537 adds MySQL A/B isolation for the inventory-position query and all seven current workflow status aggregates. Reconcile any additional query/filter shapes discovered by the route audit; do not extend the claim to future reports, pagination/export or performance. |
 | CAP008-F03 | API/performance gap | P1 | OPEN | Define date-boundary semantics, filters, stable pagination, export behavior, result limits and performance targets for the approved report catalogue; validate query plans against representative data volumes. |
 
 ### CAP-009 — Platform Administration
@@ -98,7 +98,7 @@ Closure rule: a work item is closed only after the implementation or decision is
 
 | ID | Type | Priority | Current status | Finding and closure evidence |
 |---|---|---:|---|---|
-| CAP010-F01 | Contract gap | P1 | OPEN | A consolidated, reviewed method/path/request/response/permission/error contract and generated/reviewed OpenAPI are not complete for all 21 controllers and 145 source mapping annotations. Verify effective runtime mappings rather than treating source annotation counts as runtime registration. |
+| CAP010-F01 | Contract gap | P1 | OPEN | A consolidated, reviewed method/path/request/response/permission/error contract and generated/reviewed OpenAPI are not complete for all 21 controllers and 145 source mapping annotations. The six public-auth routes and authenticated password-change adapter now have focused MockMvc success/validation/auth evidence; verify effective runtime mappings and complete endpoint-specific contracts rather than treating source annotation counts as runtime registration. |
 | CAP010-F02 | Verification gap | P1 | IN PROGRESS | Pagination is heterogeneous: page objects, opt-in pagination, bare arrays and fixed-cap collections coexist. Verify count predicates, filters, stable ordering, offsets, caps and compatibility endpoint by endpoint; do not impose a blanket pagination rewrite. |
 | CAP010-F03 | Contract/decision gap | P1 | OPEN | Tenant-local timezone and DST semantics for timezone-free `LocalDateTime` schedule fields remain unresolved. Define IANA timezone, ambiguous/nonexistent local-time handling and UTC wire/storage rules before client or worker changes. |
 | CAP010-F04 | Verification gap | P1 | OPEN | Request-ID replay, changed-payload behavior, expectedVersion, concurrency and retention are command-specific. Complete a mutation-by-mutation contract and test duplicate/replay/conflict behavior; a unique request ID is not automatically replay-safe idempotency. |
