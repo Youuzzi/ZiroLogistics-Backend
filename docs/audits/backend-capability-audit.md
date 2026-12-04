@@ -659,3 +659,13 @@ A focused re-read of the current `WmsStockCountManagementService` and the comple
 The tests execute the real service and MySQL 8.4 Testcontainers persistence path, not mocked repositories. Together they cover the specific freeze/snapshot, recount, variance approval/posting, cancellation and concurrent observation dimensions named in CAP007-F02.
 
 **Closure boundary:** CAP007-F02 is closed for the current stock-count lifecycle and persistence invariants. This does not close CAP007-F03 inventory-adjustment SoD/correction/reversal policy, post-posting adjustment reversal, every HTTP route/permission/error combination, all possible audit-write failure points, recount-round limits, or unsupported serialized stock-status mappings. Those remain separate findings/decision gates. No runtime or schema change is made by this evidence reconciliation.
+
+### 5.17 CAP-007 stock-count HTTP mutation boundary follow-up (2026-12-04)
+
+The existing `WmsStockCountPackingHttpBoundaryTest` previously proved anonymous denial only for stock-count list and create. The follow-up expands its stock-count slice across the full current mutation surface:
+- Anonymous requests to create, plan, start, add line, record result, submit, review line, approve and cancel all return 401 without invoking the service.
+- Authenticated requests forward the exact resolved `WmsAuthenticatedPrincipal` and command DTOs to each corresponding service method.
+- An application-layer permission denial from each mutation service method maps to HTTP 403.
+- Invalid create/add-line/result DTOs return HTTP 400 before any service interaction.
+
+**Evidence boundary:** these are `@WebMvcTest` tests with mocked application services. They prove HTTP adapter, validation and error translation only. The MySQL lifecycle, tenant, freeze, serial, recount, approval, posting and concurrency evidence remains in `WmsStockCountMySqlIntegrationTest`; the HTTP tests do not replace persisted permission or transaction evidence. No route contract or runtime behavior is changed.
