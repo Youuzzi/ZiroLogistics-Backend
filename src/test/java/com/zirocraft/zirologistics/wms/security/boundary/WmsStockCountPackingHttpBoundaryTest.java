@@ -8,7 +8,6 @@ import com.zirocraft.zirologistics.wms.security.config.WmsHttpSecurityTestApplic
 import com.zirocraft.zirologistics.wms.security.config.WmsSecurityConfiguration;
 import com.zirocraft.zirologistics.wms.stockcount.application.WmsStockCountManagementService;
 import com.zirocraft.zirologistics.wms.stockcount.http.WmsStockCountManagementController;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -37,7 +36,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "wms.security.jwt.enabled=true",
         "wms.security.http.auth-endpoints-enabled=false"
 })
-@Tag("adversarial")
 class WmsStockCountPackingHttpBoundaryTest {
     private static final String STOCK_COUNT_ROUTE = "/api/wms/v1/tenants/current/stock-counts";
     private static final String PACKING_ROUTE = "/api/wms/v1/tenants/current/packing-sessions";
