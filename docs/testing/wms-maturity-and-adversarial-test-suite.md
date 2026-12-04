@@ -34,8 +34,9 @@ The initial profile reuses existing high-value tests rather than creating a dupl
 | `WmsOperationalReportingMySqlTenantIsolationTest` | Tenant A/B reporting isolation across tested aggregates | Real MySQL reporting queries and aggregate scope covered by fixtures |
 | `WmsLivePermissionRevocationMySqlIntegrationTest` | Live permission and membership revocation behavior | Real MySQL-backed authorization state and service enforcement |
 | `WmsClosedTenantMembershipRevocationMySqlIntegrationTest` | Closed-tenant and revoked-membership access denial | Real MySQL-backed tenant lifecycle and membership state |
+| `MySqlWmsEmailOutboxStorageAdapterIntegrationTest` | Concurrent disjoint claims, `SKIP LOCKED`, lease recovery fencing, retry and dead-letter transitions | Real MySQL 8.4 persistence/transaction behavior; SMTP delivery itself is not exercised |
 
-The stock-count/packing HTTP boundary tests remain part of the default full regression run; they will be added to this focused profile after the in-flight stock-count HTTP boundary PR is merged, avoiding overlapping edits to the same test class.
+The stock-count/packing HTTP boundary tests remain part of the default full regression run; they will be added to this focused profile after the in-flight stock-count HTTP boundary PR is merged, avoiding overlapping edits to the same test class. The SMTP delivery unit test is also deferred until the in-flight worker retry PR is merged, avoiding overlapping edits to that test class.
 
 This is an initial slice, not a declaration that all WMS modules have adversarial coverage.
 
