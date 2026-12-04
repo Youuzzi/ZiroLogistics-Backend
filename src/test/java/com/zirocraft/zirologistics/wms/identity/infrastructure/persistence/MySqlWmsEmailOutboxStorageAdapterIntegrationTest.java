@@ -6,6 +6,7 @@ import com.zirocraft.zirologistics.wms.identity.domain.WmsIdentityActionTokenPur
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
@@ -30,6 +31,7 @@ import java.util.concurrent.Future;
 import static org.junit.jupiter.api.Assertions.*;
 
 @Testcontainers(disabledWithoutDocker = true)
+@Tag("adversarial")
 class MySqlWmsEmailOutboxStorageAdapterIntegrationTest {
 
     private static final Instant NOW = Instant.parse("2026-11-16T13:00:00Z");
