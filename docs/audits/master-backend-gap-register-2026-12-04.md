@@ -1,6 +1,6 @@
 # WMS Backend Master Gap Register
 
-**Baseline:** `main` after PR #536 C1 HTTP boundary/gap-register merge, commit `932125a6236924eadb34308b1d6c3507ac2b1fbe`  
+**Baseline:** `main` after PR #536 C1 HTTP boundary/gap-register merge, commit `932125a6236924eadb34308b1d6c3507ac2b1fbe`
 **Last reconciled:** 2026-12-04  
 **Scope:** CAP-001 through CAP-012. This register consolidates known implementation gaps, verification gaps, and product/security decision gates. It is not a claim that every possible workflow has been exhaustively audited.
 
