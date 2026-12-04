@@ -69,7 +69,7 @@ These tests are strong evidence for adapter concurrency and persistence transiti
 ## 5. Delivery guarantees and operational failure modes
 
 The documented delivery guarantee is **at-least-once**, not exactly-once:
-- If SMTP accepts the message but the database write marking it `SENT` fails, the message can be retried and the recipient can receive a duplicate.
+- If SMTP accepts the message but the database write marking it `SENT` fails, the worker does not immediately schedule a retry; it leaves the processing lease for stale recovery. The message can still be retried after lease recovery and the recipient can receive a duplicate.
 - The worker has no portable SMTP idempotency key or provider delivery reconciliation path in the inspected implementation.
 - Expired action tokens are not sent; they are transitioned to terminal dead-letter handling.
 - SMTP/provider failures are converted to `DELIVERY_FAILED`; provider exception text is intentionally not persisted.
@@ -128,7 +128,7 @@ The deployment review narrows the operational findings:
 ## 6B. Refined operational risk notes
 
 1. **No total SMTP deadline:** SMTP connect/read/write timeouts are 5s/10s/10s by default, while the lease defaults to 2m. Configuration validation only checks lease > the maximum individual timeout. It does not bound the complete SMTP transaction, JVM pauses or scheduling delay.
-2. **Ambiguous send outcome:** `deliver` invokes SMTP then marks the row SENT. If SMTP accepts the message but `markSent` fails, the broad exception handler attempts to schedule a retry. If that transition succeeds, a later worker can send a duplicate; if the database remains unavailable, the exception escapes and stale lease recovery can later retry it. This is the concrete at-least-once duplicate window.
+2. **Ambiguous send outcome:** `deliver` invokes SMTP then marks the row SENT. If SMTP accepts the message but `markSent` fails, the worker now lets the persistence exception escape and leaves the row in `PROCESSING` for stale-lease recovery; it does not schedule an immediate retry in the same failure handler. This removes the avoidable immediate-retry path but cannot eliminate duplicates: if SMTP accepted the message and the SENT transition was not committed, stale-lease recovery may still requeue and resend it. This is the concrete at-least-once duplicate window.
 3. **No worker health signal:** failures during stale recovery or claim occur outside the per-message delivery catch and can terminate the poll invocation. No dedicated counter, last-success timestamp or alert is present in repository configuration.
 4. **No deployment enablement evidence:** local Compose does not pass the worker's enablement or SMTP/key-ring variables. Production enablement and secret injection must be proven from the actual deployment system before the worker can be called production-operational.
 
@@ -181,3 +181,14 @@ Add retention, privacy review and jittered retry as explicit design decisions; d
 - Do not claim exactly-once email delivery.
 - Do not add a dead-letter replay endpoint or broad operator permission as an audit-only change.
 - Runtime instrumentation, worker topology, and any new operational permissions should be handled in separately scoped implementation PRs with explicit tests and security review.
+
+
+## 6D. Ambiguous SMTP-acceptance persistence handling — 2026-12-04
+
+The delivery worker now separates message preparation, SMTP submission and durable completion:
+- Decryption/render failures and SMTP submission failures use the bounded retry path.
+- Expired action tokens retain their terminal dead-letter transition.
+- Once `JavaMailSender.send` returns, `markSent` runs outside the SMTP/preparation retry catches. If the database transition throws, the exception escapes the poll invocation and the row remains leased for stale-processing recovery; the worker does not immediately schedule a second send.
+- A focused unit test verifies that SMTP is called, `markSent` failure propagates, and `scheduleRetry` is not invoked.
+
+This reduces a known duplicate-amplification path. It does **not** provide exactly-once delivery: the SMTP provider may have accepted the message while the database commit failed, and a later stale-lease recovery can still cause a duplicate. Provider-side idempotency/reconciliation and a proven total processing deadline remain separate work items.
