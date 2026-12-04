@@ -14,6 +14,7 @@ import com.zirocraft.zirologistics.wms.tenancy.application.WmsTenantLifecycleSer
 import com.zirocraft.zirologistics.wms.tenancy.domain.TenantStatus;
 import com.zirocraft.zirologistics.wms.tenancy.infrastructure.persistence.TenantEntity;
 import com.zirocraft.zirologistics.wms.tenancy.infrastructure.persistence.TenantRepository;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -36,6 +37,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @SpringBootTest(classes = WmsRuntimeApplication.class, webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @ActiveProfiles("wms")
+@Tag("adversarial")
 class WmsClosedTenantMembershipRevocationMySqlIntegrationTest {
     @Container
     static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4")

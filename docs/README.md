@@ -49,6 +49,7 @@ Architecture references cover identity, tenant context, authorization, role gove
 Audits are dated and scoped evidence, not certifications or claims that every code path was reviewed.
 
 ## Database and testing
+- [WMS Maturity and Adversarial Test Suite](testing/wms-maturity-and-adversarial-test-suite.md) — focused adversarial regression profile, evidence boundaries, gap classification and expansion order.
 - `database/source/` contains historical schema reference material, not executable migrations.
 - `testing/` contains HTTP contract and regression test references.
 - WMS Flyway migrations are in `src/main/resources/db/wms-migration`; applied migrations are immutable.
