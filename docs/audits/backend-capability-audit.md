@@ -641,3 +641,21 @@ Use the following status vocabulary for each actionable finding:
 - `ACCEPTED_GAP` — explicitly deferred with documented rationale and owner.
 
 No CAP or finding may be marked COMPLETE solely because its audit document or a test-only PR was merged.
+
+
+### 5.16 CAP-007 stock-count lifecycle closure revalidation (2026-12-04)
+
+A focused re-read of the current `WmsStockCountManagementService` and the complete `WmsStockCountMySqlIntegrationTest` confirms that the lifecycle evidence previously described as incomplete is now present in the MySQL-backed suite. This follow-up narrows the remaining CAP-007 work rather than treating all stock-count and adjustment concerns as one unresolved item.
+
+**Lifecycle and invariant coverage verified in the current test source:**
+- Snapshot/freeze/cancel: `startCapturesOnHandSnapshotFreezesLocationAndCancellationUnfreezesIt`; inactive scoped location fallback: `cancellationStillReleasesFreezeWhenScopedLocationBecomesInactive`.
+- Reservation and posting interactions: `stockCountCannotStartWhileScopedInventoryHasOutstandingReservations`, `reservationCannotChangeAvailabilityInsideAFrozenCountLocation`, and `transferIsBlockedWhenEitherSourceOrDestinationLocationIsFrozen`.
+- Snapshot boundary and overlap concurrency: `stockCountStartRacingWithReceiptKeepsSnapshotAndFreezeAtOneConsistentBoundary`, `overlappingActiveCountCannotFreezeTheSameLocationTwice`, and `receiptTransferAndStockCountSnapshotReconcileAcrossBothLocations`.
+- Blind/open read behavior, discrepancy and recount: `blindCountReadDoesNotExposeExpectedQuantityToCounter`, `openCountExposesExpectedQuantityOnlyToAnAuthorizedCounter`, and `discrepancyRequiresIndependentStableRecount`.
+- Serial identity: `serialResultPersistsOnlyDistinctSerialsMatchingTheCountedQuantity`, `stockCountResultRejectsForeignTenantSerialWithoutPersistingObservation`, and serialized variance tests verify found/lost serial outcomes.
+- Review/approval and variance posting: `varianceRequiresIndependentReviewAndFourEyesApprovalAndRemainsFrozen`, `approvedVariancePostsOnlyThroughItsLinkedAdjustmentAndReleasesFreezeAtomically`, and `approvedCountWithoutVarianceCompletesAndReleasesLocationFreeze`.
+- Tenant and parent-child boundaries: `stockCountListDetailAndWorkflowCommandsAreIsolatedAcrossTenants`, `stockCountRejectsBulkLocationSetContainingForeignTenantLocationAtomically`, `stockCountCannotRecordAnotherOwnedCountsLineAgainstTheWrongParent`, and `tenantCannotRecordAResultAgainstAnotherTenantsCountLine`.
+
+The tests execute the real service and MySQL 8.4 Testcontainers persistence path, not mocked repositories. Together they cover the specific freeze/snapshot, recount, variance approval/posting, cancellation and concurrent observation dimensions named in CAP007-F02.
+
+**Closure boundary:** CAP007-F02 is closed for the current stock-count lifecycle and persistence invariants. This does not close CAP007-F03 inventory-adjustment SoD/correction/reversal policy, post-posting adjustment reversal, every HTTP route/permission/error combination, all possible audit-write failure points, recount-round limits, or unsupported serialized stock-status mappings. Those remain separate findings/decision gates. No runtime or schema change is made by this evidence reconciliation.
