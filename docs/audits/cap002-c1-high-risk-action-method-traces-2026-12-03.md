@@ -1,7 +1,7 @@
 # CAP-002 — C1 High-Risk Action Method Traces
 
 **Date:** 2026-12-03
-**Status (reconciled 2026-12-04):** IN PROGRESS — C1 action families remain without action-time fresh-MFA enforcement. PRs #520, #522–#527 add reservation/SoD, replenishment HTTP boundary and step-up purpose/schema evidence; #524 adds tenant TOTP enrollment foundations; #532/#533 add narrow authenticated HTTP denial/forwarding evidence. PR #530 remains open for additional action families and its Backend CI full regression/package run was cancelled before completion.
+**Status (reconciled 2026-12-04):** IN PROGRESS — C1 action families remain without action-time fresh-MFA enforcement. PRs #520, #522–#527 add reservation/SoD and step-up purpose/schema foundations; #524 adds tenant TOTP enrollment foundations; #532/#533 add narrow authenticated HTTP denial/forwarding evidence. The follow-up branch for PR #530's remaining picking, putaway, shipping-commit and adjustment HTTP cases is being revalidated against post-#535 mainline.
 **Baseline:** `main` after PR #525 (`aaff6c2f`).
 **Scope:** Source-backed method-level trace for direct inventory posting, outbound allocation/reservation, picking confirmation, putaway confirmation, and replenishment confirmation. This is a bounded review, not a complete authorization certification.
 
@@ -193,3 +193,15 @@ A transaction-bound challenge storage port and MySQL adapter have been added aga
 The MySQL 8.4 integration suite covers identity and purpose mismatch, expiry, future-created challenge rejection, attempt lockout, one-time consumption, rollback and transaction-mandatory behavior.
 
 This is a persistence slice only. It does not yet retrieve the active factor, verify TOTP, advance the replay watermark, issue a proof, expose an HTTP endpoint, or enforce proof consumption in C1 business transactions. CAP002-C1-01 remains open and MFA remains disabled by default.
+
+
+## 13. Additional authenticated HTTP boundary evidence — follow-up from PR #530
+
+The follow-up test branch carries the four remaining C1 adapter cases into the post-#535 mainline:
+
+- Picking confirmation: anonymous requests return 401 without service invocation; authenticated requests forward the resolved principal and mapped command; service permission denial maps to 403.
+- Putaway confirmation: the same 401 / principal-and-command forwarding / 403 contract.
+- Shipping commit: the same 401 / principal-and-command forwarding / 403 contract.
+- Inventory-adjustment posting: the same 401 / principal forwarding / 403 contract.
+
+The tests use mocked application services. They prove the HTTP authentication and adapter contract only; they do not prove persisted permission evaluation, tenant SQL isolation, SoD, inventory rollback, or audit atomicity. Those remain separate service/MySQL evidence requirements. Fresh-MFA action enforcement remains CAP002-F01 and is not closed by this HTTP coverage.

@@ -18,7 +18,8 @@ Documentation is organized by purpose: current reference, architecture/design, a
 - [Tenant route/controller inventory](audits/tenant-route-controller-inventory-2026-11-29.md) — historical 2026-11-29 inventory; use CAP-010 for the newer 21-controller/145-mapping source trace.
 
 ## Current capability and security audits
-- [Backend capability audit](audits/backend-capability-audit.md) — current capability inventory and CAP-001–008 remediation register.
+- [Master backend gap register (CAP-001–012)](audits/master-backend-gap-register-2026-12-04.md) — consolidated 39-item register distinguishing confirmed gaps, verification gaps, decision gates and the separate SaaS program.
+- [Backend capability audit](audits/backend-capability-audit.md) — source inventory and detailed CAP-001–008 evidence.
 - [CAP-002 permission/action crosswalk](audits/cap002-permission-action-crosswalk-2026-12-03.md) and [C1 action traces](audits/cap002-c1-high-risk-action-method-traces-2026-12-03.md) — current permission-risk and privileged-action evidence.
 - [CAP-009 Platform Administration audit](audits/wms-platform-administration-cap009-audit-2026-12-01.md) — source checkpoint plus PR #531 login-throttle addendum.
 - [CAP-008 reporting boundary remediation](audits/cap-008-reporting-http-boundary-remediation.md) — reporting HTTP and MySQL tenant-isolation evidence, including the seven workflow status aggregates.
