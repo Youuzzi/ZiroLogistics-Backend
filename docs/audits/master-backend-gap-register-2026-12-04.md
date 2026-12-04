@@ -74,7 +74,7 @@ Closure rule: a work item is closed only after the implementation or decision is
 | ID | Type | Priority | Current status | Finding and closure evidence |
 |---|---|---:|---|---|
 | CAP007-F01 | Verification/decision | P1 | IN PROGRESS | Transfer already supports partial dispatch and partial receipt with GOOD/DAMAGED/SHORT reconciliation and independent dispatcher/receiver controls. Remaining work is to verify cancellation/hold/variance and compensation requirements; do not label partial transfer as missing. |
-| CAP007-F02 | Verification gap | P1 | OPEN | Stock-count lifecycle needs a full review of freeze/snapshot, recount, variance approval/posting, cancellation and concurrent observation. Existing foreign-serial observation and same-tenant parent-child tests are narrow evidence, not full lifecycle certification. |
+| CAP007-F02 | Verification gap | P1 | CLOSED | The current MySQL 8.4 integration suite covers snapshot/freeze/cancel, reservation and transfer blocking, overlapping count prevention, receipt/start concurrency, blind/open visibility, independent recount, serial identity, independent review/four-eyes approval, linked adjustment posting, no-variance completion, and tenant/parent-child negative cases. See `backend-capability-audit.md` §5.16. Closure is limited to stock-count lifecycle/persistence invariants; HTTP route matrix and adjustment reversal/SoD remain separate. |
 | CAP007-F03 | Security/lifecycle decision | P0 | OPEN | Inventory adjustment needs a complete SoD and correction/reversal disposition, including who may create, approve and post, and whether reversal is a new compensating ledger event. Preserve current role restrictions until approved and tested. |
 
 ### CAP-008 — Operational reporting

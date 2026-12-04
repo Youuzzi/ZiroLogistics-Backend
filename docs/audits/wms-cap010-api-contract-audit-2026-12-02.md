@@ -87,11 +87,11 @@ Controller prefix: `/api/wms/v1/auth`. It is restricted to profile `wms`, servle
 | `POST /credentials` | `email` required, email format, max 254; `password` required, max 128 | `tenantSelectionToken`, selectable `memberships[]`; 200 | `WmsCredentialAuthenticationService.authenticate(email,password,remoteAddr,X-Forwarded-For)` | HTTP test verifies socket peer and forwarded header are passed to service |
 | `POST /tenant-selection` | `tenantSelectionToken` required max 8192; `membershipPublicId` required max 36 | `accessToken`, `tokenType=Bearer`; 200 | Dedicated tenant-selection decoder; requires `token_use=tenant_selection`, subject and credential-version claim before issuing access token | HTTP test verifies valid token exchange; invalid token maps to generic 401 |
 | `POST /password-reset-requests` | Email request (max 254) | `accepted:boolean`; 200 | `WmsPasswordManagementService.requestPasswordReset` | HTTP test verifies generic accepted response |
-| `POST /password-resets` | `actionToken` required max 512; `newPassword` required max 128 | Empty body; 204 | `WmsPasswordManagementService.completePasswordReset` | HTTP test verifies 204 and exact action-token/new-password forwarding to the service |
-| `POST /email-verification-requests` | Email request (max 254) | `accepted:boolean`; 200 | `WmsEmailVerificationService.requestEmailVerification` | HTTP test verifies generic accepted response and exact email forwarding |
-| `POST /email-verifications` | `actionToken` required max 512 | Empty body; 204 | `WmsEmailVerificationService.completeEmailVerification` | HTTP test verifies 204 and exact action-token forwarding to the service |
+| `POST /password-resets` | `actionToken` required max 512; `newPassword` required max 128 | Empty body; 204 | `WmsPasswordManagementService.completePasswordReset` | Route is source-confirmed; no direct completion test shown in this controller HTTP test |
+| `POST /email-verification-requests` | Email request (max 254) | `accepted:boolean`; 200 | `WmsEmailVerificationService.requestEmailVerification` | Route is source-confirmed; no direct test shown in this controller HTTP test |
+| `POST /email-verifications` | `actionToken` required max 512 | Empty body; 204 | `WmsEmailVerificationService.completeEmailVerification` | Route is source-confirmed; no direct completion test shown in this controller HTTP test |
 
-The current `WmsAuthenticationControllerHttpTest` covers all six public-auth routes: credential login, tenant selection, password-reset request/completion, and email-verification request/completion. It also verifies generic 401 behavior for an invalid tenant-selection JWT. The tests use mocked application services and therefore prove HTTP binding, validation/serialization, status and delegation—not persisted token expiry/replay/consumption or the complete identity lifecycle. Credential login returns a tenant-selection token plus selectable memberships; access-token issuance is a separate exchange and is bound to the membership public ID supplied with the validated selection token.
+The authentication HTTP test class covers credential login, tenant selection and password-reset request. It does not, by itself, establish coverage for all six routes or the complete identity lifecycle. Credential login returns a tenant-selection token plus selectable memberships; access-token issuance is a separate exchange and is bound to the membership public ID supplied with the validated selection token.
 
 #### Inventory — `WmsInventoryController`
 
@@ -143,7 +143,7 @@ The current WMS exception advice maps authentication failures to 401 `AUTHENTICA
 
 #### Evidence boundary and remaining work
 
-- `WmsAuthenticationControllerHttpTest` uses mocked application services and exercises all six public-auth routes, including both action-token completion routes. Its evidence is limited to HTTP adapter behavior and service delegation; MySQL/service tests remain responsible for token persistence, expiry, replay, consumption and transaction semantics.
+- `WmsAuthenticationControllerHttpTest` uses mocked application services and currently exercises three of six routes.
 - `WmsInventoryHttpAuthBoundaryTest` verifies the 21 master-data mappings are registered and that selected anonymous requests are denied without invoking mocked services; it also exercises authenticated item lookup and nested lot read forwarding.
 - The HTTP boundary test does not establish every authenticated permission denial through persisted membership state. The service-level permission and tenant resolution logic must be paired with service/MySQL evidence for each sensitive route.
 - `WmsInventoryPostingMySqlIntegrationTest` is present and wires the real posting/query services; its exact assertions still need route-to-query and request-ID replay/conflict mapping.
@@ -747,7 +747,7 @@ Controller prefix: `/api/wms/v1/auth`. Registration requires the `wms` profile, 
 | `POST /email-verification-requests` | email nonblank, valid email, max 254 | 200; `{accepted:boolean}` | No direct route assertion found in this HTTP test |
 | `POST /email-verifications` | action token nonblank max 512 | 204; empty body | No direct completion-route assertion found in this HTTP test |
 
-The current test class exercises seven HTTP cases across all six routes: credential login, tenant selection, password-reset request and completion, email-verification request and completion, plus invalid tenant-selection JWT handling. It verifies success status/body and exact delegation for both action-token completion routes. It does not prove invalid/expired/consumed action-token persistence behavior, transaction rollback, or token replay resistance; those require service/MySQL evidence. The tenant-selection controller additionally validates `token_use=tenant_selection`, nonblank subject and credential-version claim before issuing the access token; membership binding and token-purpose separation remain security-critical service/decoder contract details.
+The test class therefore exercises four behavioral cases across three routes (credentials, tenant selection including invalid token, and password-reset request), not all six endpoints. The email verification request and both completion flows still need direct HTTP assertions for validation, success status/body, invalid/expired/consumed token handling, and absence of unintended state changes. The tenant-selection controller additionally validates `token_use=tenant_selection`, nonblank subject and credential-version claim before issuing the access token; membership binding and token-purpose separation remain security-critical service/decoder contract details.
 
 #### Authenticated password change — one source mapping
 
@@ -837,24 +837,6 @@ The 2026-12-02 source trace remains the method/path inventory baseline (21 contr
 
 - **PR #532 (merged):** authenticated operational-summary permission denial maps `AccessDeniedException` to HTTP 403. The service is mocked in this HTTP test; persisted permission evaluation and tenant SQL remain supported by separate service/MySQL evidence.
 - **PR #533 (merged):** authenticated HTTP principal and command forwarding plus 403 mapping for direct inventory posting and outbound allocation. This does not authorize `WMS_INVENTORY_POST` in tenant role templates and does not complete the C1 policy.
-- **PR #530 (closed as superseded):** its four remaining C1 HTTP boundary cases were replayed onto current main by PR #536 and merged after Backend CI, OSV, CodeQL and authenticated DAST passed. The merged tests prove anonymous 401/no service invocation, authenticated principal/command forwarding, and application-layer denial to 403 for picking confirmation, putaway confirmation, shipping commit and inventory-adjustment posting. Because application services are mocked, these tests do not replace persisted permission, tenant SQL, SoD, rollback or fresh-MFA evidence.
+- **PR #530 (open):** picking confirmation, putaway confirmation, shipping commit, and inventory-adjustment posting HTTP boundaries. On its inspected head `b4810154c59b89df3896f5c04d82dd49303d72ef`, OSV, CodeQL and authenticated DAST passed, but Backend CI was cancelled before full regression/package completed. The PR must be synchronized with current main and required checks rerun; its tests are not mainline evidence until merged.
 
 These slices improve selected route-family coverage but do not complete the route-to-service-to-query-to-test matrix or CAP-002 tenant isolation verification. The source mapping count is not a runtime RequestMappingHandlerMapping dump.
-
-
-### 2.16 Authentication HTTP contract revalidation — 2026-12-04
-
-A fresh read of `WmsAuthenticationControllerHttpTest` on main after PR #536 confirms direct MockMvc coverage for all six `WmsAuthenticationController` mappings:
-
-| Route | Current HTTP evidence |
-|---|---|
-| `POST /credentials` | 200 response; socket peer and forwarded-header values are delegated to credential authentication |
-| `POST /tenant-selection` | Valid purpose-bound selection token returns a Bearer access token; invalid JWT returns generic 401 |
-| `POST /password-reset-requests` | 200 generic accepted response |
-| `POST /password-resets` | 204 and exact action token/new password forwarded |
-| `POST /email-verification-requests` | 200 generic accepted response and exact email forwarded |
-| `POST /email-verifications` | 204 and exact action token forwarded |
-
-This closes the narrow **six-route HTTP-adapter coverage gap**; it does not close CAP-010's consolidated API contract, effective runtime mapping, endpoint-specific error matrix, or CAP-002 identity lifecycle requirements. Mocked service boundaries do not prove action-token persistence, expiry, one-time consumption, replay rejection, credential-version changes, or MySQL rollback. Keep those claims tied to the corresponding service and MySQL integration evidence.
-
-The separate `WmsPasswordChangeControllerHttpTest` also verifies authenticated password-change request forwarding and 204, in addition to anonymous 401 and validation rejection. It remains distinct from the six public-auth routes above.
