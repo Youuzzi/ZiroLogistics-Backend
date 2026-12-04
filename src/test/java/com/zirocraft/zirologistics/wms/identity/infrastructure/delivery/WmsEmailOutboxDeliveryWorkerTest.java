@@ -160,6 +160,24 @@ class WmsEmailOutboxDeliveryWorkerTest {
         verify(storage).claimAvailable(eq(NOW), eq(1));
     }
 
+    @Test
+    void markSentPersistenceFailurePropagatesWithoutSchedulingAnImmediateRetry() throws Exception {
+        UUID id = UUID.randomUUID();
+        WmsEmailOutboxMessage message = encryptedMessage(
+                id, WmsIdentityActionTokenPurpose.PASSWORD_RESET,
+                """
+                {"purpose":"PASSWORD_RESET","actionToken":"opaque-action-token","targetEmail":"person@example.test","expiresAt":"2026-11-16T15:30:00Z"}
+                """);
+        doThrow(new IllegalStateException("database unavailable"))
+                .when(storage).markSent(id, 1, NOW);
+
+        assertThrows(IllegalStateException.class, () -> worker.deliver(message));
+
+        verify(mailSender).send(any(SimpleMailMessage.class));
+        verify(storage).markSent(id, 1, NOW);
+        verify(storage, never()).scheduleRetry(any(), anyInt(), any(), anyString(), anyInt());
+    }
+
     private WmsEmailOutboxMessage encryptedMessage(
             UUID id, WmsIdentityActionTokenPurpose purpose, String json) throws Exception {
         byte[] plaintext = json.getBytes(java.nio.charset.StandardCharsets.UTF_8);
