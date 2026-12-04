@@ -21,6 +21,7 @@ Documentation is organized by purpose: current reference, architecture/design, a
 - [Backend capability audit](audits/backend-capability-audit.md) — current capability inventory and CAP-001–008 remediation register.
 - [CAP-002 permission/action crosswalk](audits/cap002-permission-action-crosswalk-2026-12-03.md) and [C1 action traces](audits/cap002-c1-high-risk-action-method-traces-2026-12-03.md) — current permission-risk and privileged-action evidence.
 - [CAP-009 Platform Administration audit](audits/wms-platform-administration-cap009-audit-2026-12-01.md) — source checkpoint plus PR #531 login-throttle addendum.
+- [CAP-008 reporting boundary remediation](audits/cap-008-reporting-http-boundary-remediation.md) — reporting HTTP and MySQL tenant-isolation evidence, including the seven workflow status aggregates.
 - [CAP-010 API contract audit](audits/wms-cap010-api-contract-audit-2026-12-02.md) — 21-controller source trace and API contract gaps.
 - [CAP-011 worker operations audit](audits/wms-cap011-worker-operations-audit-2026-12-02.md) — worker, retry, lease and operations evidence.
 

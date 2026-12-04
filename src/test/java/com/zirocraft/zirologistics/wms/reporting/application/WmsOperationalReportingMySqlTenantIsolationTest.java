@@ -59,6 +59,7 @@ class WmsOperationalReportingMySqlTenantIsolationTest {
 
         receive(tenantA, "5.0000");
         receive(tenantB, "20.0000");
+        seedWorkflowDocuments(tenantA, tenantB);
 
         Map<String, Object> summary = reportingService.operationalSummary(tenantA.principal());
         assertEquals(Instant.class, summary.get("generatedAtUtc").getClass());
@@ -70,6 +71,81 @@ class WmsOperationalReportingMySqlTenantIsolationTest {
         assertEquals(new BigDecimal("5.0000"), inventory.get("onHandQty"));
         assertEquals(1L, ((Number) inventory.get("distinctItemCount")).longValue());
         assertEquals(1L, ((Number) inventory.get("warehousesWithInventoryCount")).longValue());
+        assertWorkflowStatuses(summary, "DRAFT");
+
+        Map<String, Object> tenantBSummary = reportingService.operationalSummary(tenantB.principal());
+        assertWorkflowStatuses(tenantBSummary, "CANCELLED");
+    }
+
+    @SuppressWarnings("unchecked")
+    private void assertWorkflowStatuses(Map<String, Object> summary, String expectedStatus) {
+        Map<String, Object> workflows = (Map<String, Object>) summary.get("workflowDocumentsByStatus");
+        assertEquals(Set.of("inboundReceipts", "putawayTasks", "outboundShipments",
+                "interWarehouseTransfers", "replenishmentTasks", "stockCounts", "inventoryAdjustments"),
+                workflows.keySet());
+        for (Object value : workflows.values()) {
+            List<Map<String, Object>> rows = (List<Map<String, Object>>) value;
+            assertEquals(1, rows.size());
+            assertEquals(expectedStatus, rows.get(0).get("status"));
+            assertEquals(1L, ((Number) rows.get(0).get("documentCount")).longValue());
+        }
+    }
+
+    private void seedWorkflowDocuments(Fixture tenantA, Fixture tenantB) {
+        insertWorkflowDocuments(tenantA, "DRAFT");
+        insertWorkflowDocuments(tenantB, "CANCELLED");
+    }
+
+    private void insertWorkflowDocuments(Fixture f, String status) {
+        String receiptPublicId = uuid();
+        jdbc.update("""
+                INSERT INTO inbound_receipts
+                  (public_id, tenant_id, warehouse_id, supplier_partner_id, document_number,
+                   receiving_location_id, created_by_membership_id, status)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """, receiptPublicId, f.tenantId(), f.warehouseId(), f.partnerId(),
+                "RPT-" + uuid(), f.locationId(), f.membershipId(), status);
+        long receiptId = jdbc.queryForObject(
+                "SELECT id FROM inbound_receipts WHERE tenant_id=? AND public_id=?",
+                Long.class, f.tenantId(), receiptPublicId);
+
+        jdbc.update("""
+                INSERT INTO putaway_tasks
+                  (public_id, tenant_id, warehouse_id, inbound_receipt_id, task_number,
+                   created_by_membership_id, status)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """, uuid(), f.tenantId(), f.warehouseId(), receiptId,
+                "PUT-" + uuid(), f.membershipId(), status);
+        jdbc.update("""
+                INSERT INTO outbound_shipments
+                  (public_id, tenant_id, warehouse_id, customer_partner_id, document_number,
+                   created_by_membership_id, status)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """, uuid(), f.tenantId(), f.warehouseId(), f.partnerId(),
+                "OUT-" + uuid(), f.membershipId(), status);
+        jdbc.update("""
+                INSERT INTO stock_transfers
+                  (public_id, tenant_id, source_warehouse_id, destination_warehouse_id,
+                   document_number, created_by_membership_id, status)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """, uuid(), f.tenantId(), f.warehouseId(), f.secondWarehouseId(),
+                "TRF-" + uuid(), f.membershipId(), status);
+        jdbc.update("""
+                INSERT INTO replenishment_tasks
+                  (public_id, tenant_id, warehouse_id, task_number, created_by_membership_id, status)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """, uuid(), f.tenantId(), f.warehouseId(), "REP-" + uuid(), f.membershipId(), status);
+        jdbc.update("""
+                INSERT INTO stock_counts
+                  (public_id, tenant_id, warehouse_id, document_number, created_by_membership_id, status)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """, uuid(), f.tenantId(), f.warehouseId(), "CNT-" + uuid(), f.membershipId(), status);
+        jdbc.update("""
+                INSERT INTO inventory_adjustments
+                  (public_id, tenant_id, warehouse_id, document_number, reason_code,
+                   created_by_membership_id, status)
+                VALUES (?, ?, ?, ?, 'REPORTING_TEST', ?, ?)
+                """, uuid(), f.tenantId(), f.warehouseId(), "ADJ-" + uuid(), f.membershipId(), status);
     }
 
     private void receive(Fixture f, String quantity) {
@@ -130,12 +206,33 @@ class WmsOperationalReportingMySqlTenantIsolationTest {
                 "SELECT id FROM warehouses WHERE tenant_id=? AND public_id=?",
                 Long.class, tenantId, warehousePublicId);
 
+        String secondWarehousePublicId = uuid();
+        jdbc.update("""
+                INSERT INTO warehouses (public_id, tenant_id, warehouse_code, warehouse_name, status)
+                VALUES (?, ?, ?, ?, 'ACTIVE')
+                """, secondWarehousePublicId, tenantId, prefix + "_WH2", prefix + " Second Warehouse");
+        long secondWarehouseId = jdbc.queryForObject(
+                "SELECT id FROM warehouses WHERE tenant_id=? AND public_id=?",
+                Long.class, tenantId, secondWarehousePublicId);
+
+        String partnerPublicId = uuid();
+        jdbc.update("""
+                INSERT INTO business_partners (public_id, tenant_id, partner_code, partner_name, status)
+                VALUES (?, ?, ?, ?, 'ACTIVE')
+                """, partnerPublicId, tenantId, prefix + "_PARTNER", prefix + " Partner");
+        long partnerId = jdbc.queryForObject(
+                "SELECT id FROM business_partners WHERE tenant_id=? AND public_id=?",
+                Long.class, tenantId, partnerPublicId);
+
         String locationPublicId = uuid();
         jdbc.update("""
                 INSERT INTO warehouse_locations
                   (public_id, tenant_id, warehouse_id, location_code, location_name, location_type, status)
                 VALUES (?, ?, ?, ?, ?, 'STORAGE', 'ACTIVE')
                 """, locationPublicId, tenantId, warehouseId, prefix + "_LOC", prefix + " Location");
+        long locationId = jdbc.queryForObject(
+                "SELECT id FROM warehouse_locations WHERE tenant_id=? AND public_id=?",
+                Long.class, tenantId, locationPublicId);
 
         String itemPublicId = uuid();
         jdbc.update("""
@@ -145,13 +242,16 @@ class WmsOperationalReportingMySqlTenantIsolationTest {
 
         WmsAuthenticatedPrincipal principal = new WmsAuthenticatedPrincipal(
                 userPublicId, tenantId, tenantPublicId, membershipId, membershipPublicId, Set.of());
-        return new Fixture(tenantId, warehousePublicId, locationPublicId, itemPublicId, principal);
+        return new Fixture(tenantId, warehouseId, secondWarehouseId, membershipId, partnerId, locationId,
+                warehousePublicId, locationPublicId, itemPublicId, principal);
     }
 
     private String uuid() {
         return UUID.randomUUID().toString();
     }
 
-    private record Fixture(long tenantId, String warehousePublicId, String locationPublicId,
-                           String itemPublicId, WmsAuthenticatedPrincipal principal) {}
+    private record Fixture(long tenantId, long warehouseId, long secondWarehouseId,
+                           long membershipId, long partnerId, long locationId, String warehousePublicId,
+                           String locationPublicId, String itemPublicId,
+                           WmsAuthenticatedPrincipal principal) {}
 }
