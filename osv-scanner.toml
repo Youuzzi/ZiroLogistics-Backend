@@ -14,3 +14,8 @@ reason = "Accepted as not reachable in the current WMS runtime after source/conf
 id = "CVE-2026-47884"
 effectiveUntil = 2026-12-31
 reason = "Accepted as not reachable in the current WMS runtime after source/config review: all 19 HTTP controllers are @RestController with explicit REST mappings; no XsltView, ViewResolver, or server-rendered templates exist. Reassess if view rendering or catch-all view mappings are introduced. See docs/security/dependency-vulnerability-triage-2026-11-21.md."
+
+[[IgnoredVulns]]
+id = "CVE-2026-59281"
+effectiveUntil = 2026-12-31
+reason = "Accepted as conditionally unreachable in the current WMS REST-only runtime: the advisory requires HTML-escaped Spring binding Errors to be rendered through no-argument getFieldErrors()/getFieldError(); current controllers are REST adapters and both WMS/platform validation handlers return generic JSON without reading field errors. No BindingResult field-error rendering, view resolver, server-rendered template or HTML view path was found. Reassess if HTML/view rendering or field-error rendering is introduced. See docs/security/dependency-vulnerability-triage-2026-11-21.md."
