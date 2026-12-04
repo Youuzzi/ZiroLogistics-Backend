@@ -641,3 +641,14 @@ Use the following status vocabulary for each actionable finding:
 - `ACCEPTED_GAP` — explicitly deferred with documented rationale and owner.
 
 No CAP or finding may be marked COMPLETE solely because its audit document or a test-only PR was merged.
+
+
+### 5.17 CAP-007 stock-count HTTP mutation boundary follow-up (2026-12-04)
+
+The existing `WmsStockCountPackingHttpBoundaryTest` previously proved anonymous denial only for stock-count list and create. The follow-up expands its stock-count slice across the full current mutation surface:
+- Anonymous requests to create, plan, start, add line, record result, submit, review line, approve and cancel all return 401 without invoking the service.
+- Authenticated requests forward the exact resolved `WmsAuthenticatedPrincipal` and command DTOs to each corresponding service method.
+- An application-layer permission denial from each mutation service method maps to HTTP 403.
+- Invalid create/add-line/result DTOs return HTTP 400 before any service interaction.
+
+**Evidence boundary:** these are `@WebMvcTest` tests with mocked application services. They prove HTTP adapter, validation and error translation only. The MySQL lifecycle, tenant, freeze, serial, recount, approval, posting and concurrency evidence remains in `WmsStockCountMySqlIntegrationTest`; the HTTP tests do not replace persisted permission or transaction evidence. No route contract or runtime behavior is changed.
