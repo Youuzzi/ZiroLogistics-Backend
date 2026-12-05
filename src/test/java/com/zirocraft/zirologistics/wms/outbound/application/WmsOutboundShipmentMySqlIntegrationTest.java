@@ -233,6 +233,8 @@ class WmsOutboundShipmentMySqlIntegrationTest {
 
         int ledgerBefore = count(
                 "SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id = ?", fixture.tenantId());
+        int auditBefore = count(
+                "SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id = ?", fixture.tenantId());
         revokePermission(fixture, "WMS_INVENTORY_RESERVE");
 
         assertThrows(AccessDeniedException.class, () -> pickingService.confirm(
@@ -244,12 +246,81 @@ class WmsOutboundShipmentMySqlIntegrationTest {
         assertEquals(new BigDecimal("5.0000"), onHand(fixture));
         assertEquals(ledgerBefore, count(
                 "SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id = ?", fixture.tenantId()));
+        assertEquals(auditBefore, count(
+                "SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id = ?", fixture.tenantId()));
         assertEquals(new BigDecimal("0.0000"), jdbc.queryForObject("""
                 SELECT picked_qty FROM picking_task_lines
                 WHERE tenant_id = ?
                   AND picking_task_id = (SELECT id FROM picking_tasks WHERE tenant_id = ? AND public_id = ?)
                   AND line_number = 1
                 """, BigDecimal.class, fixture.tenantId(), fixture.tenantId(), taskId));
+    }
+
+    @Test
+    void pickingConfirmationRequiresPickingConfirmPermissionIndependently() {
+        String shipmentId = createShipment(fixture);
+        String lineId = addLine(fixture, shipmentId, "5.0000");
+        shipmentService.allocate(fixture.principal(), shipmentId, lineId,
+                new WmsOutboundShipmentService.AllocationCommand(List.of(
+                        new WmsOutboundShipmentService.AllocationLine(
+                                fixture.receivingLocationPublicId(), null,
+                                new BigDecimal("5.0000"), List.of()))));
+        shipmentService.release(fixture.principal(), shipmentId);
+        String taskId = (String) pickingService.create(fixture.principal(),
+                new WmsPickingManagementService.CreatePickingCommand(
+                        shipmentId, "PICK-" + UUID.randomUUID().toString().substring(0, 8), "NORMAL", null))
+                .get("public_id");
+        pickingService.assign(fixture.principal(), taskId,
+                new WmsPickingManagementService.AssignPickingCommand(fixture.membershipPublicId()));
+        pickingService.start(fixture.principal(), taskId);
+
+        String staging = UUID.randomUUID().toString();
+        long warehouseId = jdbc.queryForObject(
+                "SELECT id FROM warehouses WHERE tenant_id = ? AND public_id = ?",
+                Long.class, fixture.tenantId(), fixture.warehousePublicId());
+        jdbc.update("""
+                INSERT INTO warehouse_locations(public_id, tenant_id, warehouse_id, location_code,
+                    location_name, location_type, status)
+                VALUES (?, ?, ?, ?, 'Staging', 'STAGING', 'ACTIVE')
+                """, staging, fixture.tenantId(), warehouseId,
+                "STG_" + UUID.randomUUID().toString().substring(0, 8));
+
+        int ledgerBefore = count(
+                "SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id = ?", fixture.tenantId());
+        int auditBefore = count(
+                "SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id = ?", fixture.tenantId());
+        revokePermission(fixture, "WMS_PICKING_CONFIRM");
+
+        assertThrows(AccessDeniedException.class, () -> pickingService.confirm(
+                fixture.principal(), taskId, 1,
+                new WmsPickingManagementService.ConfirmPickingCommand(
+                        UUID.randomUUID(), new BigDecimal("2.0000"), staging, List.of(), null)));
+
+        assertEquals(new BigDecimal("5.0000"), reserved(fixture));
+        assertEquals(new BigDecimal("5.0000"), onHand(fixture));
+        assertEquals(ledgerBefore, count(
+                "SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id = ?", fixture.tenantId()));
+        assertEquals(auditBefore, count(
+                "SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id = ?", fixture.tenantId()));
+        assertEquals(new BigDecimal("0.0000"), jdbc.queryForObject("""
+                SELECT picked_qty FROM picking_task_lines
+                WHERE tenant_id = ?
+                  AND picking_task_id = (SELECT id FROM picking_tasks WHERE tenant_id = ? AND public_id = ?)
+                  AND line_number = 1
+                """, BigDecimal.class, fixture.tenantId(), fixture.tenantId(), taskId));
+        assertEquals("IN_PROGRESS", jdbc.queryForObject("""
+                SELECT status FROM picking_tasks WHERE tenant_id = ? AND public_id = ?
+                """, String.class, fixture.tenantId(), taskId));
+        assertEquals(0, count("""
+                SELECT COUNT(*) FROM picking_confirmations confirmation
+                JOIN picking_task_lines line
+                  ON line.id = confirmation.picking_task_line_id
+                 AND line.tenant_id = confirmation.tenant_id
+                WHERE confirmation.tenant_id = ?
+                  AND line.picking_task_id = (
+                      SELECT id FROM picking_tasks WHERE tenant_id = ? AND public_id = ?
+                  )
+                """, fixture.tenantId(), fixture.tenantId(), taskId));
     }
 
     @Test
