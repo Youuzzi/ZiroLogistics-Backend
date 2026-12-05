@@ -61,7 +61,7 @@ Closure rule: a work item is closed only after the implementation or decision is
 | CAP005-F01 | Lifecycle gap + decision | P0 | OPEN | Receiving has create/add-line/post but no confirmed edit/cancel/reversal lifecycle. Putaway has create/ready/assign/start/confirm but no confirmed cancel/reopen/reversal lifecycle. Define immutable posting boundaries and compensating commands before implementation; test atomic ledger, serial and audit effects. |
 | CAP005-F02 | Business policy decision | P1 | DECISION REQUIRED | Current receiving behavior is one-shot: positive expected quantity is an upper bound, over-receipt is rejected, under-receipt is accepted and receipt becomes terminal. Decide partial receipt continuation, discrepancy handling, and under-receipt acceptance before adding follow-up receipt commands. |
 | CAP005-F03 | Verification gap | P1 | OPEN | Receiving/putaway still need complete route-level authenticated boundary, validation/error, rollback and concurrency coverage for all relevant commands. Existing partial-confirmation and tenant-isolation tests are useful but do not certify every HTTP and persistence branch. |
-| CAP005-F04 | Authorization/contract mismatch | P1 | OPEN | Putaway `start` accepts READY even if no assignee is set; `assign` stores `assigned_to_membership_id` without changing status; and `confirm` does not enforce that the actor is the assignee. The service does not enforce the documented READY → ASSIGNED → IN_PROGRESS sequence. This contradicts `wms-warehouse-operations-architecture.md`, which promises READY → ASSIGNED → IN_PROGRESS and assignee-only execution. Decide hard binding vs explicit supervisor override, then align source, tests and docs. |
+| CAP005-F04 | Regression verification gap | P1 | IN PROGRESS | Source enforces READY → ASSIGNED → IN_PROGRESS: `assign` sets ASSIGNED, `start` requires ASSIGNED and the assigned membership, and `confirm` also requires the assigned membership. The MySQL suite tests successful same-assignee execution but has no wrong-assignee denial/no-side-effect regression. Add a second active membership with the required permission, prove it cannot start or confirm another member's task, and assert no task, confirmation, ledger, serial or audit mutation. No source behavior change is currently required. |
 
 ### CAP-006 — Outbound, picking, packing and shipping
 
@@ -132,7 +132,7 @@ This baseline contains **42 tracked work items**:
 - 30 WMS capability/security/API work items (CAP-002–CAP-010)
 - 7 worker/operations work items (CAP-011)
 - 1 separate SaaS program item (CAP-012)
-- The remaining rows are distributed across CAP-003–CAP-008 as shown above; CAP-005 includes putaway assignment enforcement CAP005-F04; CAP-007 includes replenishment assignment semantics CAP007-F04; CAP-010 includes the explicit error-contract integration finding CAP010-F05.
+- The remaining rows are distributed across CAP-003–CAP-008 as shown above; CAP-005-F04 is a regression-test gap for existing putaway assignee enforcement; CAP-007-F04 tracks missing replenishment assignee enforcement/policy; CAP-010 includes the explicit error-contract integration finding CAP010-F05.
 
 The count is not “39 bugs”. It includes confirmed missing capabilities, verification work, and decisions. Some items may split into multiple implementation PRs after route-level discovery; others may close through an explicit scope decision and verified evidence. Do not report a closed count from PR count or number of tests.
 
