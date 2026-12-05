@@ -1,8 +1,8 @@
 # Backend source and test audit — 2026-12-05
 
 **Source baseline:** `main` at `02f3f73523d960c1cf781d82b9873140d627241c` (PR #544 merged).
-**Audit mode:** source-first; production Java, test Java, controllers, migrations, configuration and CI were inspected before reconciling documentation.
-**Status:** active audit checkpoint, not a production-readiness certification.
+**Audit mode:** source-first. The complete repository tree and Java file inventory were enumerated before documentation review; all 21 production controllers and their route annotations were inspected, along with focused production/test source across Stage 16, identity, inventory, workflow, reporting, API and worker paths.
+**Status:** active audit checkpoint, not a production-readiness certification. The 231 production and 170 test Java paths are inventoried, but exhaustive file-by-file reading of every remaining class and test is still in progress; this document must not be read as a claim that all 401 files have already been fully reviewed.
 
 ## 1. Repository inventory
 
@@ -66,6 +66,14 @@ The following is a test-file linkage inventory, not a claim that every mapping h
 | **Total** | **231** | **170** |
 
 The operational test grouping includes migration, warehouse, transfer, reporting, inbound/outbound, putaway, stock count and runtime integration suites.
+
+## 1.1 File-review progress (explicit boundary)
+
+- **Repository tree:** complete recursive tree, 593 blobs; no truncation.
+- **Production controller inventory:** all 21 controller files inspected; source mapping annotations and handler method shapes inventoried (145 mapping annotations). This is not a live Spring MVC runtime dump.
+- **Deep source review completed in this checkpoint:** tenant membership/permission resolution; tenant MFA enrollment/reauthentication and step-up persistence; platform permissions, support-grant lifecycle/consumer and control-plane routes; WMS identity invitation/acceptance/email verification/password lifecycle; inventory reservation/posting; putaway and replenishment assignment paths; outbound allocation; platform reads; reporting; error advice; pagination and temporal helpers; email outbox worker.
+- **Test review completed in this checkpoint:** focused test suites for tenant access/role policy, platform control-plane/support grants, identity, MFA storage/enrollment, inbound, inventory, putaway, replenishment, stock count, outbound/picking/packing, warehouse and reporting were inspected for their explicit cases. The full test-file-by-test-file review and the remaining production class review are still open.
+- **Completion rule:** no package is marked complete until every in-scope production file and test file has been reviewed, route/query/test linkage has evidence, and uncovered gaps have been registered. A filename or test count is not evidence of behavior.
 
 ## 2. Status vocabulary and evidence boundary
 
