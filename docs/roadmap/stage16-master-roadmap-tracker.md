@@ -126,3 +126,4 @@ Parallel changes must use isolated branches and must not edit the same migration
 
 
 - 2026-12-05: Reconciled current main at `02f3f735`. PR #536 merged authenticated C1 HTTP boundary coverage; #537 merged reporting MySQL A/B isolation; #544 merged Argon2 adversarial tags and a 60-minute CI timeout. PR #530 is closed without merge. P0.1–P0.5 remain incomplete; P0.2 remains IN PROGRESS.
+- 2026-12-05: PR #551 adds the missing custom-role negative test for picking confirmation when `WMS_PICKING_CONFIRM` is absent but `WMS_INVENTORY_RESERVE` remains granted. Existing MySQL tests already cover each missing outbound-allocation permission and missing reserve on picking confirmation. CAP002-F05 remains pending the PR's MySQL CI and merge.
