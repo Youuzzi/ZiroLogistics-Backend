@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -78,6 +79,38 @@ class WmsPutawayManagementMySqlIntegrationTest {
         assertEquals("COMPLETED", lineStatus(fixture, lineId));
         assertEquals(5, count("SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id = ?", fixture.tenantId()));
         assertEquals(2, count("""
+                SELECT COUNT(*) FROM putaway_confirmations
+                WHERE tenant_id = ? AND putaway_task_id =
+                  (SELECT id FROM putaway_tasks WHERE tenant_id = ? AND public_id = ?)
+                """, fixture.tenantId(), fixture.tenantId(), taskId));
+    }
+
+    @Test
+    void onlyAssignedMembershipCanStartAndConfirmPutawayTask() {
+        Receipt receipt = receive(fixture, "NONE", "2.0000", List.of());
+        String taskId = createTask(fixture, receipt, "2.0000", List.of());
+        String lineId = taskLineId(fixture, taskId);
+        putawayService.ready(fixture.principal(), taskId);
+        putawayService.assign(fixture.principal(), taskId,
+                new WmsPutawayManagementService.AssignTaskCommand(fixture.membershipPublicId()));
+        WmsAuthenticatedPrincipal otherMember = independentActor(fixture);
+        int ledgerBefore = count("SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id = ?", fixture.tenantId());
+
+        assertThrows(AccessDeniedException.class, () -> putawayService.start(otherMember, taskId));
+        assertEquals("ASSIGNED", taskStatus(fixture, taskId));
+
+        putawayService.start(fixture.principal(), taskId);
+        assertThrows(AccessDeniedException.class, () -> putawayService.confirm(
+                otherMember, taskId, lineId,
+                new WmsPutawayManagementService.ConfirmPutawayCommand(
+                        UUID.randomUUID(), new BigDecimal("1.0000"), List.of(),
+                        "Unauthorized putaway confirmation")));
+
+        assertEquals("IN_PROGRESS", taskStatus(fixture, taskId));
+        assertEquals(new BigDecimal("2.0000"), balance(fixture, fixture.receivingLocationPublicId()));
+        assertEquals(BigDecimal.ZERO.setScale(4), balance(fixture, fixture.storageLocationPublicId()));
+        assertEquals(ledgerBefore, count("SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id = ?", fixture.tenantId()));
+        assertEquals(0, count("""
                 SELECT COUNT(*) FROM putaway_confirmations
                 WHERE tenant_id = ? AND putaway_task_id =
                   (SELECT id FROM putaway_tasks WHERE tenant_id = ? AND public_id = ?)
@@ -273,6 +306,31 @@ class WmsPutawayManagementMySqlIntegrationTest {
                         List.of(new WmsPutawayManagementService.TaskLineCommand(
                                 receipt.linePublicId(), null, f.storageLocationPublicId(),
                                 new BigDecimal(qty), serialIds, null)))).get("public_id");
+    }
+
+    private WmsAuthenticatedPrincipal independentActor(Fixture f) {
+        String userPublicId = UUID.randomUUID().toString();
+        String membershipPublicId = UUID.randomUUID().toString();
+        jdbc.update("""
+                INSERT INTO users (public_id, email, password_hash, full_name, status)
+                VALUES (?, ?, 'test-hash-not-used', 'Independent Putaway Actor', 'ACTIVE')
+                """, userPublicId, "putaway-independent-" + userPublicId + "@example.test");
+        long userId = jdbc.queryForObject("SELECT id FROM users WHERE public_id = ?", Long.class, userPublicId);
+        jdbc.update("""
+                INSERT INTO tenant_memberships (public_id, tenant_id, user_id, status, joined_at)
+                VALUES (?, ?, ?, 'ACTIVE', UTC_TIMESTAMP(6))
+                """, membershipPublicId, f.tenantId(), userId);
+        long membershipId = jdbc.queryForObject(
+                "SELECT id FROM tenant_memberships WHERE tenant_id = ? AND public_id = ?",
+                Long.class, f.tenantId(), membershipPublicId);
+        long roleId = jdbc.queryForObject("""
+                SELECT role_id FROM membership_roles
+                WHERE tenant_id = ? AND membership_id = ? LIMIT 1
+                """, Long.class, f.tenantId(), f.principal().membershipId());
+        jdbc.update("INSERT INTO membership_roles (tenant_id, membership_id, role_id) VALUES (?, ?, ?)",
+                f.tenantId(), membershipId, roleId);
+        return new WmsAuthenticatedPrincipal(userPublicId, f.tenantId(),
+                f.principal().tenantPublicId(), membershipId, membershipPublicId, Set.of());
     }
 
     private void startTask(Fixture f, String taskId) {
