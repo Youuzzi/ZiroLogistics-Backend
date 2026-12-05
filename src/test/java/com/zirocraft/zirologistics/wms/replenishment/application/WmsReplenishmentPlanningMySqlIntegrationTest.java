@@ -198,7 +198,9 @@ class WmsReplenishmentPlanningMySqlIntegrationTest {
 
         assertThrows(AccessDeniedException.class,
                 () -> taskService.start(otherMember, taskId, 2L));
-        assertEquals("ASSIGNED", taskStatus(fixture, taskId));
+        assertEquals("ASSIGNED", jdbc.queryForObject(
+                "SELECT status FROM replenishment_tasks WHERE tenant_id=? AND public_id=?",
+                String.class, fixture.tenantId(), taskId));
 
         taskService.start(fixture.principal(), taskId, 2L);
         var command = new WmsReplenishmentTaskService.ConfirmCommand(
