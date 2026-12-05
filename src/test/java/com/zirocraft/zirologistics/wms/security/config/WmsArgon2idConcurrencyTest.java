@@ -11,6 +11,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -20,6 +21,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
  *
  * This test uses only a synthetic password and never accesses application data.
  */
+@Tag("adversarial")
 class WmsArgon2idConcurrencyTest {
 
     private static final int WARMUP_ROUNDS = 5;
