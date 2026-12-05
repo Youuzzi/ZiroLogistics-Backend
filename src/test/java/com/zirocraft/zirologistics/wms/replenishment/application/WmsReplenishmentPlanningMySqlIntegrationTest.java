@@ -185,6 +185,38 @@ class WmsReplenishmentPlanningMySqlIntegrationTest {
 
 
     @Test
+    void onlyAssignedMembershipCanStartAndConfirmReplenishmentTask() {
+        receive(fixture, fixture.sourceLocationPublicId(), "10.0000");
+        String ruleId = createRule(fixture, "MIN_MAX", "3.0000", "8.0000", null);
+        Map<String, Object> task = service.plan(fixture.principal(), ruleId, null);
+        String taskId = (String) task.get("public_id");
+
+        taskService.release(fixture.principal(), taskId, 0L);
+        taskService.assign(fixture.principal(), taskId, 1L,
+                fixture.principal().membershipPublicId());
+        WmsAuthenticatedPrincipal otherMember = independentActor(fixture);
+
+        assertThrows(AccessDeniedException.class,
+                () -> taskService.start(otherMember, taskId, 2L));
+        assertEquals("ASSIGNED", taskStatus(fixture, taskId));
+
+        taskService.start(fixture.principal(), taskId, 2L);
+        var command = new WmsReplenishmentTaskService.ConfirmCommand(
+                UUID.randomUUID(), 1, new BigDecimal("1.0000"), List.of(), "Unauthorized confirmation attempt");
+
+        assertThrows(AccessDeniedException.class,
+                () -> taskService.confirm(otherMember, taskId, command));
+        assertEquals(0, count("""
+                SELECT COUNT(*) FROM replenishment_confirmations
+                WHERE tenant_id=? AND replenishment_task_id=(
+                    SELECT id FROM replenishment_tasks WHERE tenant_id=? AND public_id=?
+                )
+                """, fixture.tenantId(), fixture.tenantId(), taskId));
+        assertEquals(new BigDecimal("10.0000"), onHand(fixture, fixture.sourceLocationPublicId()));
+        assertEquals(new BigDecimal("0.0000"), onHand(fixture, fixture.destinationLocationPublicId()));
+    }
+
+    @Test
     void taskLifecycleSupportsPartialConfirmationAndOneTimeAtomicReversal() {
         receive(fixture, fixture.sourceLocationPublicId(), "10.0000");
         String ruleId = createRule(fixture, "MIN_MAX", "3.0000", "8.0000", null);
