@@ -33,6 +33,7 @@ import java.util.Map;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -165,6 +166,56 @@ class PlatformControlPlaneHttpSecurityTest {
                         .contentType(APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(roles, lifecycle, grants);
+    }
+
+
+    @Test
+    void invalidPlatformCommandDtosReturnBadRequestBeforeApplicationService() throws Exception {
+        Jwt token = token("platform-invalid-command-dto-token");
+        when(platformJwtDecoder.decode("platform-invalid-command-dto-token")).thenReturn(token);
+        PlatformAuthenticatedPrincipal principal =
+                new PlatformAuthenticatedPrincipal("platform-operator-public-id", Instant.now());
+        when(platformAuthenticationConverter.convert(any(Jwt.class))).thenReturn(authenticated(principal));
+        String authorization = "Bearer platform-invalid-command-dto-token";
+
+        mockMvc.perform(post("/api/platform/v1/operators/operator-public-id/roles")
+                        .header("Authorization", authorization)
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"roleCode\":\"invalid\",\"reason\":\"short\",\"operationRef\":\"\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+
+        mockMvc.perform(post("/api/platform/v1/tenants/tenant-public-id/lifecycle-transitions")
+                        .header("Authorization", authorization)
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"action\":null,\"reason\":\"short\",\"operationRef\":\"\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+
+        mockMvc.perform(post("/api/platform/v1/support-grants")
+                        .header("Authorization", authorization)
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"tenantPublicId\":\"\",\"purpose\":\"short\",\"operationRef\":\"\",\"scopes\":[]}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+
+        mockMvc.perform(delete("/api/platform/v1/operators/operator-public-id/roles/PLATFORM_SUPPORT")
+                        .header("Authorization", authorization)
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"reason\":\"short\",\"operationRef\":\"\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+
+        for (String decision : List.of("approve", "reject", "revoke")) {
+            mockMvc.perform(post("/api/platform/v1/support-grants/grant-public-id/" + decision)
+                            .header("Authorization", authorization)
+                            .contentType(APPLICATION_JSON)
+                            .content("{\"reason\":\"short\",\"operationRef\":\"\"}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+        }
 
         verifyNoInteractions(roles, lifecycle, grants);
     }

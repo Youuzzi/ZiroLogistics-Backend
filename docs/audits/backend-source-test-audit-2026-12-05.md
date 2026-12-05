@@ -230,6 +230,12 @@ The inventory and deep-review sections above remain anchored to main commit `02f
 
 - PR #546 (`c9bec88284c3eedb2b69750d73d8e753305a3b44`) closes CAP007-F04 by enforcing the authenticated assigned membership in replenishment `start` and `confirm`, with MySQL negative-path assertions for unchanged confirmation and stock state.
 - PR #547 (`d5809a8d7531ba21f9a3a15572c1659cc013e479`) closes CAP005-F04 by proving existing putaway assignee checks reject a second active same-tenant membership, with unchanged task, confirmation, ledger and inventory state.
-- PR #548 is a follow-up WMS HTTP error-contract fix for unsupported methods; it remains pending required CI at this update. The separate dual-security-chain advice-precedence question remains open.
+- PR #548 was closed as superseded after its standalone MockMvc method-mismatch body assertion failed in Backend CI. PR #552 replaces it with a synchronized branch and authenticated route-level WMS MVC/security-chain error-envelope test; required CI is pending.
+- PR #549 addresses the confirmed advice-precedence hazard: platform-specific advice now has highest precedence and broad WMS advice lowest precedence, with combined-advice MockMvc coverage. Full Spring Boot dual-security-chain integration remains open.
 
 These changes do not complete the repository-wide review: all 231 production Java and 170 test Java files have not yet received documented file-by-file review.
+
+
+### Platform command DTO validation follow-up (PR #550)
+
+The platform control-plane controller request records previously had no Bean Validation annotations and request bodies were not passed through `@Valid`. Several required values (notably lifecycle action, support-grant start/expiry and scope set) could therefore reach service code as null/empty values, producing inconsistent application-layer failures. PR #550 adds validation constraints to role assignment/revocation, tenant lifecycle, support-grant creation and grant-decision request DTOs, applies `@Valid` to the HTTP body parameters, and adds authenticated MockMvc tests proving malformed role/lifecycle/support-grant requests return the stable 400 `INVALID_REQUEST` envelope without invoking mutation services. Time-window semantics (future start, expiry ordering, maximum four-hour grant) remain enforced by the application service and are not replaced by DTO validation.

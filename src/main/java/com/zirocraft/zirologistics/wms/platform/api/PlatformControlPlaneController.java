@@ -7,6 +7,11 @@ import com.zirocraft.zirologistics.wms.platform.support.application.PlatformSupp
 import com.zirocraft.zirologistics.wms.platform.tenancy.application.PlatformTenantLifecycleApplicationService;
 import com.zirocraft.zirologistics.wms.platform.tenancy.application.PlatformTenantLifecycleRequest;
 import com.zirocraft.zirologistics.wms.tenancy.application.WmsTenantLifecycleAction;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -80,7 +85,7 @@ public class PlatformControlPlaneController {
 
     @PostMapping("/operators/{operatorPublicId}/roles")
     public ResponseEntity<Void> assignOperatorRole(
-            @PathVariable String operatorPublicId, @RequestBody RoleAssignmentRequest request) {
+            @PathVariable String operatorPublicId, @Valid @RequestBody RoleAssignmentRequest request) {
         Objects.requireNonNull(request, "role assignment request is required");
         roleAdministration.assignRole(operatorPublicId, request.roleCode(), request.reason(),
                 request.operationRef(), request.expiresAtUtc());
@@ -90,7 +95,7 @@ public class PlatformControlPlaneController {
     @DeleteMapping("/operators/{operatorPublicId}/roles/{roleCode}")
     public ResponseEntity<Void> revokeOperatorRole(
             @PathVariable String operatorPublicId, @PathVariable String roleCode,
-            @RequestBody RoleRevocationRequest request) {
+            @Valid @RequestBody RoleRevocationRequest request) {
         Objects.requireNonNull(request, "role revocation request is required");
         roleAdministration.revokeRole(operatorPublicId, roleCode, request.reason(), request.operationRef());
         return ResponseEntity.noContent().build();
@@ -98,7 +103,7 @@ public class PlatformControlPlaneController {
 
     @PostMapping("/tenants/{tenantPublicId}/lifecycle-transitions")
     public ResponseEntity<Object> transitionTenant(
-            @PathVariable String tenantPublicId, @RequestBody TenantLifecycleCommand request) {
+            @PathVariable String tenantPublicId, @Valid @RequestBody TenantLifecycleCommand request) {
         Objects.requireNonNull(request, "tenant lifecycle request is required");
         var result = tenantLifecycle.transition(new PlatformTenantLifecycleRequest(
                 request.action(), tenantPublicId, request.reason(), request.operationRef(), request.confirmation()));
@@ -107,14 +112,14 @@ public class PlatformControlPlaneController {
 
     @PostMapping("/support-grants")
     public ResponseEntity<SupportGrantCreated> requestSupportGrant(
-            @RequestBody PlatformSupportGrantRequest request) {
+            @Valid @RequestBody PlatformSupportGrantRequest request) {
         String grantPublicId = supportGrants.requestGrant(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(new SupportGrantCreated(grantPublicId));
     }
 
     @PostMapping("/support-grants/{grantPublicId}/approve")
     public ResponseEntity<Void> approveSupportGrant(
-            @PathVariable String grantPublicId, @RequestBody GrantDecisionRequest request) {
+            @PathVariable String grantPublicId, @Valid @RequestBody GrantDecisionRequest request) {
         Objects.requireNonNull(request, "support grant decision is required");
         supportGrants.approveGrant(grantPublicId, request.reason(), request.operationRef());
         return ResponseEntity.noContent().build();
@@ -122,7 +127,7 @@ public class PlatformControlPlaneController {
 
     @PostMapping("/support-grants/{grantPublicId}/reject")
     public ResponseEntity<Void> rejectSupportGrant(
-            @PathVariable String grantPublicId, @RequestBody GrantDecisionRequest request) {
+            @PathVariable String grantPublicId, @Valid @RequestBody GrantDecisionRequest request) {
         Objects.requireNonNull(request, "support grant decision is required");
         supportGrants.rejectGrant(grantPublicId, request.reason(), request.operationRef());
         return ResponseEntity.noContent().build();
@@ -130,7 +135,7 @@ public class PlatformControlPlaneController {
 
     @PostMapping("/support-grants/{grantPublicId}/revoke")
     public ResponseEntity<Void> revokeSupportGrant(
-            @PathVariable String grantPublicId, @RequestBody GrantDecisionRequest request) {
+            @PathVariable String grantPublicId, @Valid @RequestBody GrantDecisionRequest request) {
         Objects.requireNonNull(request, "support grant decision is required");
         supportGrants.revokeGrant(grantPublicId, request.reason(), request.operationRef());
         return ResponseEntity.noContent().build();
@@ -144,10 +149,20 @@ public class PlatformControlPlaneController {
     }
 
     public record RoleAssignmentRequest(
-            String roleCode, String reason, String operationRef, LocalDateTime expiresAtUtc) { }
-    public record RoleRevocationRequest(String reason, String operationRef) { }
+            @NotBlank @Pattern(regexp = "PLATFORM_[A-Z_]{2,76}") String roleCode,
+            @NotBlank @Size(min = 10, max = 500) String reason,
+            @NotBlank String operationRef,
+            LocalDateTime expiresAtUtc) { }
+    public record RoleRevocationRequest(
+            @NotBlank @Size(min = 10, max = 500) String reason,
+            @NotBlank String operationRef) { }
     public record TenantLifecycleCommand(
-            WmsTenantLifecycleAction action, String reason, String operationRef, String confirmation) { }
-    public record GrantDecisionRequest(String reason, String operationRef) { }
+            @NotNull WmsTenantLifecycleAction action,
+            @NotBlank @Size(min = 10, max = 500) String reason,
+            @NotBlank String operationRef,
+            String confirmation) { }
+    public record GrantDecisionRequest(
+            @NotBlank @Size(min = 10, max = 500) String reason,
+            @NotBlank String operationRef) { }
     public record SupportGrantCreated(String grantPublicId) { }
 }
