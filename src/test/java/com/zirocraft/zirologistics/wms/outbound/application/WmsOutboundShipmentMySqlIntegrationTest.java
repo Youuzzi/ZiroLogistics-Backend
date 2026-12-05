@@ -244,6 +244,8 @@ class WmsOutboundShipmentMySqlIntegrationTest {
         assertEquals(new BigDecimal("5.0000"), onHand(fixture));
         assertEquals(ledgerBefore, count(
                 "SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id = ?", fixture.tenantId()));
+        assertEquals(auditBefore, count(
+                "SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id = ?", fixture.tenantId()));
         assertEquals(new BigDecimal("0.0000"), jdbc.queryForObject("""
                 SELECT picked_qty FROM picking_task_lines
                 WHERE tenant_id = ?
@@ -283,6 +285,8 @@ class WmsOutboundShipmentMySqlIntegrationTest {
 
         int ledgerBefore = count(
                 "SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id = ?", fixture.tenantId());
+        int auditBefore = count(
+                "SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id = ?", fixture.tenantId());
         revokePermission(fixture, "WMS_PICKING_CONFIRM");
 
         assertThrows(AccessDeniedException.class, () -> pickingService.confirm(
