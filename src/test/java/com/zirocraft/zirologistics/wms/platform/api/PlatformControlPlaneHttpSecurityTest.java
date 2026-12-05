@@ -33,6 +33,7 @@ import java.util.Map;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -199,6 +200,22 @@ class PlatformControlPlaneHttpSecurityTest {
                         .content("{\"tenantPublicId\":\"\",\"purpose\":\"short\",\"operationRef\":\"\",\"scopes\":[]}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+
+        mockMvc.perform(delete("/api/platform/v1/operators/operator-public-id/roles/PLATFORM_SUPPORT")
+                        .header("Authorization", authorization)
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"reason\":\"short\",\"operationRef\":\"\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+
+        for (String decision : List.of("approve", "reject", "revoke")) {
+            mockMvc.perform(post("/api/platform/v1/support-grants/grant-public-id/" + decision)
+                            .header("Authorization", authorization)
+                            .contentType(APPLICATION_JSON)
+                            .content("{\"reason\":\"short\",\"operationRef\":\"\"}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+        }
 
         verifyNoInteractions(roles, lifecycle, grants);
     }
