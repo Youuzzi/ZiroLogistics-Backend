@@ -222,3 +222,14 @@ Next sequence:
 4. Design reservation release and shipment/receiving/putaway cancellation compensation before implementing ledger changes.
 5. Close P1 error, pagination, OpenAPI and temporal contracts with integration tests.
 6. Keep all docs aligned with the exact merged main commit; do not claim completion from docs or test names alone.
+
+
+## 8. Post-baseline execution addendum — 2026-12-05
+
+The inventory and deep-review sections above remain anchored to main commit `02f3f73523d960c1cf781d82b9873140d627241c`; they are not silently re-baselined by later PRs. Subsequent execution closed two mapped findings:
+
+- PR #546 (`c9bec88284c3eedb2b69750d73d8e753305a3b44`) closes CAP007-F04 by enforcing the authenticated assigned membership in replenishment `start` and `confirm`, with MySQL negative-path assertions for unchanged confirmation and stock state.
+- PR #547 (`d5809a8d7531ba21f9a3a15572c1659cc013e479`) closes CAP005-F04 by proving existing putaway assignee checks reject a second active same-tenant membership, with unchanged task, confirmation, ledger and inventory state.
+- PR #548 is a follow-up WMS HTTP error-contract fix for unsupported methods; it remains pending required CI at this update. The separate dual-security-chain advice-precedence question remains open.
+
+These changes do not complete the repository-wide review: all 231 production Java and 170 test Java files have not yet received documented file-by-file review.
