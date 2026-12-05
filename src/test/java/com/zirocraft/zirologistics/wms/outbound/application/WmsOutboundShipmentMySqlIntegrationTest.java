@@ -304,9 +304,14 @@ class WmsOutboundShipmentMySqlIntegrationTest {
                 SELECT status FROM picking_tasks WHERE tenant_id = ? AND public_id = ?
                 """, String.class, fixture.tenantId(), taskId));
         assertEquals(0, count("""
-                SELECT COUNT(*) FROM picking_confirmations
-                WHERE tenant_id = ?
-                  AND picking_task_id = (SELECT id FROM picking_tasks WHERE tenant_id = ? AND public_id = ?)
+                SELECT COUNT(*) FROM picking_confirmations confirmation
+                JOIN picking_task_lines line
+                  ON line.id = confirmation.picking_task_line_id
+                 AND line.tenant_id = confirmation.tenant_id
+                WHERE confirmation.tenant_id = ?
+                  AND line.picking_task_id = (
+                      SELECT id FROM picking_tasks WHERE tenant_id = ? AND public_id = ?
+                  )
                 """, fixture.tenantId(), fixture.tenantId(), taskId));
     }
 
