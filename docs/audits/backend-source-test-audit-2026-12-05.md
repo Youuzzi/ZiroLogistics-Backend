@@ -233,3 +233,8 @@ The inventory and deep-review sections above remain anchored to main commit `02f
 - PR #548 is a follow-up WMS HTTP error-contract fix for unsupported methods; it remains pending required CI at this update. The separate dual-security-chain advice-precedence question remains open.
 
 These changes do not complete the repository-wide review: all 231 production Java and 170 test Java files have not yet received documented file-by-file review.
+
+
+### Platform command DTO validation follow-up (PR #550)
+
+The platform control-plane controller request records previously had no Bean Validation annotations and request bodies were not passed through `@Valid`. Several required values (notably lifecycle action, support-grant start/expiry and scope set) could therefore reach service code as null/empty values, producing inconsistent application-layer failures. PR #550 adds validation constraints to role assignment/revocation, tenant lifecycle, support-grant creation and grant-decision request DTOs, applies `@Valid` to the HTTP body parameters, and adds authenticated MockMvc tests proving malformed role/lifecycle/support-grant requests return the stable 400 `INVALID_REQUEST` envelope without invoking mutation services. Time-window semantics (future start, expiry ordering, maximum four-hour grant) remain enforced by the application service and are not replaced by DTO validation.
