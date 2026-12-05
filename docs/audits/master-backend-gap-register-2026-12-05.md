@@ -1,7 +1,7 @@
 # WMS Backend Master Gap Register — 2026-12-05
 
 **Baseline:** `main` at commit `02f3f73523d960c1cf781d82b9873140d627241c` after PR #544.
-**Last reconciled:** 2026-12-05
+**Last reconciled:** 2026-12-05 (post-baseline execution update)
 **Supersedes:** [2026-12-04 register](master-backend-gap-register-2026-12-04.md), retained as a historical checkpoint.
 **Scope:** CAP-001 through CAP-012. This register consolidates known implementation gaps, verification gaps, and product/security decision gates. It is not a claim that every possible workflow has been exhaustively audited.
 
@@ -20,6 +20,11 @@ Priority meanings:
 - **P2:** later product capability or a separately governed platform program.
 
 Closure rule: a work item is closed only after the implementation or decision is recorded, relevant tests pass, docs are updated, and the change is merged to `main`. An open PR or a passing mocked-service HTTP test is not proof of persisted authorization, tenant SQL isolation, or workflow integrity.
+
+
+## 1.1 Post-baseline execution update (2026-12-05)
+
+The source audit baseline remains `02f3f73523d960c1cf781d82b9873140d627241c`; subsequent merged source/test changes are recorded without rewriting the historical baseline. PR #546 closes CAP007-F04 (replenishment assignee enforcement), and PR #547 closes CAP005-F04 (putaway wrong-assignee negative-path evidence). PR #548 is in progress for the WMS 405 error contract; it does not close the dual-security-chain advice integration finding. The repository-wide 231-production/170-test file-by-file audit remains incomplete.
 
 ## 2. Master register
 
@@ -61,7 +66,7 @@ Closure rule: a work item is closed only after the implementation or decision is
 | CAP005-F01 | Lifecycle gap + decision | P0 | OPEN | Receiving has create/add-line/post but no confirmed edit/cancel/reversal lifecycle. Putaway has create/ready/assign/start/confirm but no confirmed cancel/reopen/reversal lifecycle. Define immutable posting boundaries and compensating commands before implementation; test atomic ledger, serial and audit effects. |
 | CAP005-F02 | Business policy decision | P1 | DECISION REQUIRED | Current receiving behavior is one-shot: positive expected quantity is an upper bound, over-receipt is rejected, under-receipt is accepted and receipt becomes terminal. Decide partial receipt continuation, discrepancy handling, and under-receipt acceptance before adding follow-up receipt commands. |
 | CAP005-F03 | Verification gap | P1 | OPEN | Receiving/putaway still need complete route-level authenticated boundary, validation/error, rollback and concurrency coverage for all relevant commands. Existing partial-confirmation and tenant-isolation tests are useful but do not certify every HTTP and persistence branch. |
-| CAP005-F04 | Regression verification gap | P1 | IN PROGRESS | Source enforces READY → ASSIGNED → IN_PROGRESS: `assign` sets ASSIGNED, `start` requires ASSIGNED and the assigned membership, and `confirm` also requires the assigned membership. The MySQL suite tests successful same-assignee execution but has no wrong-assignee denial/no-side-effect regression. Add a second active membership with the required permission, prove it cannot start or confirm another member's task, and assert no task, confirmation, ledger, serial or audit mutation. No source behavior change is currently required. |
+| CAP005-F04 | Regression verification gap | P1 | CLOSED | PR #547 merged (`d5809a8d7531ba21f9a3a15572c1659cc013e479`). `WmsPutawayManagementMySqlIntegrationTest.onlyAssignedMembershipCanStartAndConfirmPutawayTask` creates a second active same-tenant membership and proves wrong-assignee start/confirm are denied with task status, confirmation rows, ledger count and inventory balances unchanged. Source assignee enforcement was already present; this closes the missing negative-path evidence only. |
 
 ### CAP-006 — Outbound, picking, packing and shipping
 
@@ -78,7 +83,7 @@ Closure rule: a work item is closed only after the implementation or decision is
 | CAP007-F01 | Verification/decision | P1 | IN PROGRESS | Transfer already supports partial dispatch and partial receipt with GOOD/DAMAGED/SHORT reconciliation and independent dispatcher/receiver controls. Remaining work is to verify cancellation/hold/variance and compensation requirements; do not label partial transfer as missing. |
 | CAP007-F02 | Verification gap | P1 | CLOSED | The current MySQL 8.4 integration suite covers snapshot/freeze/cancel, reservation and transfer blocking, overlapping count prevention, receipt/start concurrency, blind/open visibility, independent recount, serial identity, independent review/four-eyes approval, linked adjustment posting, no-variance completion, and tenant/parent-child negative cases. See `backend-capability-audit.md` §5.16. Closure is limited to stock-count lifecycle/persistence invariants; HTTP route matrix and adjustment reversal/SoD remain separate. |
 | CAP007-F03 | Security/lifecycle decision | P0 | OPEN | Manual and count-linked adjustment paths have MySQL evidence in `WmsStockCountMySqlIntegrationTest`. Current rule is creator ≠ approver and creator ≠ poster; the approver may also post. Confirm whether three-person SoD (creator, approver, poster all distinct) is required. Post-posting reversal/compensating ledger semantics are not implemented. Preserve current role restrictions until the policy is approved and tested. |
-| CAP007-F04 | Authorization/contract decision | P1 | OPEN | Replenishment assignment sets `assigned_to_membership_id` and status ASSIGNED, but `start` and `confirm` do not verify the current actor is the assigned membership. Decide whether assignment is a hard executor boundary or informational/supervisor-overridable; add wrong-assignee MySQL denial/no-side-effect tests and align docs. |
+| CAP007-F04 | Authorization gap | P1 | CLOSED | The implementation now treats assignment as the executor boundary. PR #546 merged (`c9bec88284c3eedb2b69750d73d8e753305a3b44`): `WmsReplenishmentTaskService.start` and `confirm` compare the authenticated membership to `assigned_to_membership_id` and fail closed with `AccessDeniedException`. `WmsReplenishmentPlanningMySqlIntegrationTest.onlyAssignedMembershipCanStartAndConfirmReplenishmentTask` proves a second active same-tenant member cannot start or confirm and cannot create confirmation or move inventory. Supervisor override is not implemented. |
 
 ### CAP-008 — Operational reporting
 
@@ -105,7 +110,7 @@ Closure rule: a work item is closed only after the implementation or decision is
 | CAP010-F02 | Verification gap | P1 | IN PROGRESS | Pagination is heterogeneous: page objects, opt-in pagination, bare arrays and fixed-cap collections coexist. Verify count predicates, filters, stable ordering, offsets, caps and compatibility endpoint by endpoint; do not impose a blanket pagination rewrite. |
 | CAP010-F03 | Contract/decision gap | P1 | OPEN | Tenant-local timezone and DST semantics for timezone-free `LocalDateTime` schedule fields remain unresolved. Tenant timezone can be changed without a policy for reinterpreting existing schedule values. Task-number generation uses tenant timezone although each warehouse also stores a timezone; define whether business dates follow tenant or warehouse timezone. Define IANA timezone, ambiguous/nonexistent local-time handling, timezone-change behavior and UTC wire/storage rules before client or worker changes. |
 | CAP010-F04 | Verification gap | P1 | OPEN | Request-ID replay, changed-payload behavior, expectedVersion, concurrency and retention are command-specific. Outbound shipment allocation currently has no request/idempotency key, so a retried allocation request can add allocation/reservation effects again. Complete a mutation-by-mutation contract and test duplicate/replay/conflict behavior; a unique request ID is not automatically replay-safe idempotency. |
-| CAP010-F05 | Error-contract / integration gap | P1 | OPEN | WMS error advice has a generic `Exception` fallback but no explicit 405 mapping, so unsupported methods can become 500 responses. The higher-precedence WMS advice also covers the platform package; when both WMS and platform JWT configurations are enabled it may intercept platform exceptions before the platform-specific advice. Add integrated Spring Boot tests for WMS 405 and platform error mappings with both security chains enabled, then fix advice scoping/order and preserve safe envelopes. |
+| CAP010-F05 | Error-contract / integration gap | P1 | IN PROGRESS | WMS error advice originally lacked explicit 405 mapping. PR #548 adds `HttpRequestMethodNotSupportedException` → `405 METHOD_NOT_ALLOWED` and a MockMvc regression test; Backend CI, CodeQL and authenticated DAST are pending. Separate dual-security-chain/advice-precedence integration remains unverified and must be tested before closure. |
 
 ### CAP-011 — Workers and operational readiness
 
@@ -127,7 +132,7 @@ Closure rule: a work item is closed only after the implementation or decision is
 
 ## 3. Counts and interpretation
 
-This baseline contains **42 tracked work items**:
+This baseline contains **42 tracked work items** (two regression/authorization findings are now closed by post-baseline merged PRs #546 and #547; the register count is unchanged):
 - 1 governance item (CAP-001)
 - 33 WMS capability/security/API work items (CAP-002–CAP-010)
 - 7 worker/operations work items (CAP-011)
