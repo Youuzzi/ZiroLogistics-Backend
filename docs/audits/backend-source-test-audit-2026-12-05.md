@@ -233,3 +233,8 @@ The inventory and deep-review sections above remain anchored to main commit `02f
 - PR #548 is a follow-up WMS HTTP error-contract fix for unsupported methods; it remains pending required CI at this update. The separate dual-security-chain advice-precedence question remains open.
 
 These changes do not complete the repository-wide review: all 231 production Java and 170 test Java files have not yet received documented file-by-file review.
+
+
+### C1 permission matrix follow-up (PR #551)
+
+A re-read of `WmsOutboundShipmentMySqlIntegrationTest` showed that most of CAP002-F05 already had coverage: the fixture uses a tenant custom role and existing MySQL tests independently revoke `WMS_INVENTORY_RESERVE` and `WMS_OUTBOUND_SHIPMENT_ALLOCATE` for outbound allocation, plus reserve for picking confirmation. The uncovered inverse was picking confirmation with reserve present but `WMS_PICKING_CONFIRM` absent. PR #551 adds that case and asserts all inventory/task/confirmation effects remain unchanged. Do not mark CAP002-F05 closed until the MySQL CI test passes and PR #551 is merged.
