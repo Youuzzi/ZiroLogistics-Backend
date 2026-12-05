@@ -9,6 +9,7 @@ import com.zirocraft.zirologistics.wms.identity.domain.WmsEncryptedEmailPayload;
 import com.zirocraft.zirologistics.wms.identity.domain.WmsIdentityActionTokenPurpose;
 import com.zirocraft.zirologistics.wms.identity.infrastructure.config.WmsEmailOutboxDeliveryProperties;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -24,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+@Tag("adversarial")
 class WmsEmailOutboxDeliveryWorkerTest {
 
     private static final Instant NOW = Instant.parse("2026-11-16T15:00:00Z");
