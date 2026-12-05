@@ -233,6 +233,8 @@ class WmsOutboundShipmentMySqlIntegrationTest {
 
         int ledgerBefore = count(
                 "SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id = ?", fixture.tenantId());
+        int auditBefore = count(
+                "SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id = ?", fixture.tenantId());
         revokePermission(fixture, "WMS_INVENTORY_RESERVE");
 
         assertThrows(AccessDeniedException.class, () -> pickingService.confirm(
