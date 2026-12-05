@@ -119,7 +119,7 @@ public class PlatformControlPlaneController {
 
     @PostMapping("/support-grants/{grantPublicId}/approve")
     public ResponseEntity<Void> approveSupportGrant(
-            @PathVariable String grantPublicId, @Valid @RequestBody GrantDecisionRequest request) {
+            @PathVariable String grantPublicId, @Valid @Valid @RequestBody GrantDecisionRequest request) {
         Objects.requireNonNull(request, "support grant decision is required");
         supportGrants.approveGrant(grantPublicId, request.reason(), request.operationRef());
         return ResponseEntity.noContent().build();
@@ -127,7 +127,7 @@ public class PlatformControlPlaneController {
 
     @PostMapping("/support-grants/{grantPublicId}/reject")
     public ResponseEntity<Void> rejectSupportGrant(
-            @PathVariable String grantPublicId, @RequestBody GrantDecisionRequest request) {
+            @PathVariable String grantPublicId, @Valid @RequestBody GrantDecisionRequest request) {
         Objects.requireNonNull(request, "support grant decision is required");
         supportGrants.rejectGrant(grantPublicId, request.reason(), request.operationRef());
         return ResponseEntity.noContent().build();
@@ -135,7 +135,7 @@ public class PlatformControlPlaneController {
 
     @PostMapping("/support-grants/{grantPublicId}/revoke")
     public ResponseEntity<Void> revokeSupportGrant(
-            @PathVariable String grantPublicId, @RequestBody GrantDecisionRequest request) {
+            @PathVariable String grantPublicId, @Valid @RequestBody GrantDecisionRequest request) {
         Objects.requireNonNull(request, "support grant decision is required");
         supportGrants.revokeGrant(grantPublicId, request.reason(), request.operationRef());
         return ResponseEntity.noContent().build();
