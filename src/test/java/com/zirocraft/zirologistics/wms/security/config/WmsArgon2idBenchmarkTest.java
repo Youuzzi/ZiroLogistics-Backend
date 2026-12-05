@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.Arrays;
 import java.util.concurrent.TimeUnit;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -15,6 +16,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
  * This is intentionally disabled during normal unit/integration test runs.
  * Run on the target deployment class of machine before selecting login limits.
  */
+@Tag("adversarial")
 class WmsArgon2idBenchmarkTest {
 
     private static final int WARMUP_ROUNDS = 5;

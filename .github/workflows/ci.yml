@@ -16,7 +16,8 @@ jobs:
   test:
     name: Build and test (Java 21)
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # Full MySQL Testcontainers regression can exceed 25 minutes on hosted runners.
+    timeout-minutes: 60
 
     steps:
       - name: Check out source
