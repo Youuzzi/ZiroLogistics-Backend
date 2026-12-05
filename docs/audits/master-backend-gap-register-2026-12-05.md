@@ -129,7 +129,7 @@ Closure rule: a work item is closed only after the implementation or decision is
 
 This baseline contains **42 tracked work items**:
 - 1 governance item (CAP-001)
-- 30 WMS capability/security/API work items (CAP-002–CAP-010)
+- 33 WMS capability/security/API work items (CAP-002–CAP-010)
 - 7 worker/operations work items (CAP-011)
 - 1 separate SaaS program item (CAP-012)
 - The remaining rows are distributed across CAP-003–CAP-008 as shown above; CAP-005-F04 is a regression-test gap for existing putaway assignee enforcement; CAP-007-F04 tracks missing replenishment assignee enforcement/policy; CAP-010 includes the explicit error-contract integration finding CAP010-F05.
