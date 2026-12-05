@@ -233,3 +233,8 @@ The inventory and deep-review sections above remain anchored to main commit `02f
 - PR #548 is a follow-up WMS HTTP error-contract fix for unsupported methods; it remains pending required CI at this update. The separate dual-security-chain advice-precedence question remains open.
 
 These changes do not complete the repository-wide review: all 231 production Java and 170 test Java files have not yet received documented file-by-file review.
+
+
+### Error advice precedence follow-up (PR #549)
+
+Source review of `WmsAuthenticationExceptionHandler` and `PlatformControlPlaneExceptionHandler` found that the WMS advice scans the broad `com.zirocraft.zirologistics.wms` package, including `platform`, and its generic `Exception` handler had highest precedence. That could mask the platform-specific correlation-ID error envelope. PR #549 assigns highest precedence to the platform controller-specific advice and lowest precedence to the broad WMS advice, with a combined-advice MockMvc regression test asserting that platform exceptions retain `correlationId`. This focused advice-resolution test is not a substitute for a full Spring Boot context with both JWT security chains enabled.
