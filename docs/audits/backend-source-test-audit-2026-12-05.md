@@ -233,3 +233,8 @@ The inventory and deep-review sections above remain anchored to main commit `02f
 - PR #548 is a follow-up WMS HTTP error-contract fix for unsupported methods; it remains pending required CI at this update. The separate dual-security-chain advice-precedence question remains open.
 
 These changes do not complete the repository-wide review: all 231 production Java and 170 test Java files have not yet received documented file-by-file review.
+
+
+### WMS 405 route-level regression (PR #552)
+
+The original PR #548 added the production 405 exception mapping, but its first Backend CI run failed because standalone MockMvc returned HTTP 405 with an empty body for a method-mismatch raised during handler mapping. PR #552 preserves a standalone status-only assertion and adds an authenticated `WmsAuthenticationControllerHttpTest` case that traverses the real WMS security chain and MVC mapping, then asserts the stable `METHOD_NOT_ALLOWED` code/message. PR #548 is superseded by this synchronized follow-up; do not count the failed run as evidence. The dual-security-chain Platform advice precedence issue remains separately tracked by PR #549.
