@@ -26,7 +26,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-@Order(Ordered.HIGHEST_PRECEDENCE)
+@Order(Ordered.LOWEST_PRECEDENCE)
 @RestControllerAdvice(basePackages = "com.zirocraft.zirologistics.wms")
 @Profile("wms")
 @Conditional(WmsHttpApiEnabledCondition.class)
