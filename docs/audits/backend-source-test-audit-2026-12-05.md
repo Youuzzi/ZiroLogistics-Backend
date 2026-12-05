@@ -230,7 +230,8 @@ The inventory and deep-review sections above remain anchored to main commit `02f
 
 - PR #546 (`c9bec88284c3eedb2b69750d73d8e753305a3b44`) closes CAP007-F04 by enforcing the authenticated assigned membership in replenishment `start` and `confirm`, with MySQL negative-path assertions for unchanged confirmation and stock state.
 - PR #547 (`d5809a8d7531ba21f9a3a15572c1659cc013e479`) closes CAP005-F04 by proving existing putaway assignee checks reject a second active same-tenant membership, with unchanged task, confirmation, ledger and inventory state.
-- PR #548 is a follow-up WMS HTTP error-contract fix for unsupported methods; it remains pending required CI at this update. The separate dual-security-chain advice-precedence question remains open.
+- PR #548 is a follow-up WMS HTTP error-contract fix for unsupported methods; its Backend CI is pending at this update.
+- PR #549 addresses the confirmed advice-precedence hazard: platform-specific advice now has highest precedence and broad WMS advice lowest precedence, with combined-advice MockMvc coverage. Full Spring Boot dual-security-chain integration remains open.
 
 These changes do not complete the repository-wide review: all 231 production Java and 170 test Java files have not yet received documented file-by-file review.
 
