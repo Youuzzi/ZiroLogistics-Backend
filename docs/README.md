@@ -3,7 +3,8 @@
 Documentation is organized by purpose: current reference, architecture/design, audits/evidence, runtime/deployment, security, testing, and historical material.
 
 ## Current entry points
-- [Backend documentation reconciliation (2026-12-04)](audits/backend-documentation-reconciliation-2026-12-04.md) — current source-backed checkpoint, documentation inventory, mainline evidence and reconciliation sequence; supersedes older handoff snapshots for live status.
+- [Backend documentation reconciliation (2026-12-05)](audits/backend-documentation-reconciliation-2026-12-05.md) — current source-backed checkpoint, mainline evidence and documentation reconciliation; supersedes the 2026-12-04 snapshot for live status.
+- [Backend source and test audit (2026-12-05)](audits/backend-source-test-audit-2026-12-05.md) — source-first review of production Java, test Java, migrations, API maturity and current gaps.
 - [Backend maintenance handoff](project/backend-maintenance-handoff-2026-11-27.md) — historical 2026-11-27 continuation snapshot; use the current reconciliation and Stage 16 tracker for live status.
 - [Backend improvement roadmap](roadmap/backend-improvement-roadmap.md) — prioritized backend security and operational follow-up; frontend foundation may proceed with synthetic data while real-account integration remains gated.
 - [Historical documentation content audit](audits/documentation-content-audit-2026-11-27.md) — naming/title/content cleanup snapshot at its original source checkpoint.
@@ -18,7 +19,7 @@ Documentation is organized by purpose: current reference, architecture/design, a
 - [Tenant route/controller inventory](audits/tenant-route-controller-inventory-2026-11-29.md) — historical 2026-11-29 inventory; use CAP-010 for the newer 21-controller/145-mapping source trace.
 
 ## Current capability and security audits
-- [Master backend gap register (CAP-001–012)](audits/master-backend-gap-register-2026-12-04.md) — consolidated 39-item register distinguishing confirmed gaps, verification gaps, decision gates and the separate SaaS program.
+- [Master backend gap register (CAP-001–012)](audits/master-backend-gap-register-2026-12-05.md) — current 42-item register distinguishing confirmed gaps, verification gaps, decision gates and the separate SaaS program; the 2026-12-04 file is retained as a historical checkpoint.
 - [Backend capability audit](audits/backend-capability-audit.md) — source inventory and detailed CAP-001–008 evidence.
 - [CAP-002 permission/action crosswalk](audits/cap002-permission-action-crosswalk-2026-12-03.md) and [C1 action traces](audits/cap002-c1-high-risk-action-method-traces-2026-12-03.md) — current permission-risk and privileged-action evidence.
 - [CAP-009 Platform Administration audit](audits/wms-platform-administration-cap009-audit-2026-12-01.md) — source checkpoint plus PR #531 login-throttle addendum.
@@ -37,7 +38,7 @@ Architecture references cover identity, tenant context, authorization, role gove
 
 ## Audits and verification
 - [Historical security and QA baseline](audits/security-qa-baseline.md)
-- [Historical Security and QA verification snapshot](audits/security-qa-closure-criteria.md) — 2026-11-30 checkpoint; use the Stage 16 tracker and current reconciliation for live status.
+- [Historical Security and QA verification snapshot](audits/security-qa-closure-criteria.md) — 2026-11-30 checkpoint; use the Stage 16 tracker and 2026-12-05 reconciliation for live status.
 - [Historical QA closure evidence archive](audits/security-qa-evidence-history-2026-11-23.md) — detailed PR/CI/artifact evidence retained for provenance; not current status.
 - [Historical QA/security baseline archive](audits/security-qa-initial-baseline-history-2026-11-20.md) — original test inventory and staged QA plan retained as a dated snapshot.
 - [Historical platform control-plane review](audits/platform-control-plane-review-2026-11-27.md)
@@ -73,6 +74,6 @@ Use these documents as the primary reference for each subject. Supporting audits
 | Tenant MFA | [Tenant MFA and Step-Up Authentication Contract](security/tenant-mfa-and-step-up-authentication-contract.md) | MFA persistence and test evidence referenced by that contract |
 | Warehouse and inventory | [Warehouse Operations Architecture](architecture/wms-warehouse-operations-architecture.md) | [Warehouse Master Data](architecture/wms-warehouse-master-data-design.md), [Inventory Core](architecture/wms-inventory-core-architecture.md), [Inventory Posting](architecture/wms-inventory-posting-core-design.md), [Inventory Control](architecture/inventory-control-architecture.md) |
 | Locale and temporal behavior | [Tenant Locale and Temporal Data Policy Audit](audits/tenant-locale-and-temporal-data-policy-audit.md) | [Temporal Field and Worker Inventory](audits/temporal-field-and-worker-inventory.md), [Temporal Consistency Plan](audits/temporal-consistency-implementation-plan.md) |
-| Security and QA status | [Stage 16 master tracker](roadmap/stage16-master-roadmap-tracker.md) and [Backend Documentation Reconciliation](audits/backend-documentation-reconciliation-2026-12-04.md) | Historical QA baseline/closure snapshots, focused security reviews, coverage inventories, and DAST plan |
+| Security and QA status | [Stage 16 master tracker](roadmap/stage16-master-roadmap-tracker.md) and [Backend Documentation Reconciliation](audits/backend-documentation-reconciliation-2026-12-05.md) | Historical QA baseline/closure snapshots, focused security reviews, coverage inventories, and DAST plan |
 | Database compatibility | [Runtime Boundary](runtime/wms-runtime-boundary.md) | [WMS V1 Schema Baseline](architecture/wms-v1-schema-implementation-baseline.md), [Flyway/MySQL Compatibility](architecture/wms-flyway-mysql-84-compatibility.md), migration-specific audits |
-| Backend continuation | [Backend Documentation Reconciliation](audits/backend-documentation-reconciliation-2026-12-04.md), [Stage 16 Tracker](roadmap/stage16-master-roadmap-tracker.md), and [Backend Improvement Roadmap](roadmap/backend-improvement-roadmap.md) | Historical handoff snapshots and dated documentation audits |
+| Backend continuation | [Backend Documentation Reconciliation](audits/backend-documentation-reconciliation-2026-12-05.md), [Backend Source and Test Audit](audits/backend-source-test-audit-2026-12-05.md), [Master Backend Gap Register](audits/master-backend-gap-register-2026-12-05.md), [Stage 16 Tracker](roadmap/stage16-master-roadmap-tracker.md), and [Backend Improvement Roadmap](roadmap/backend-improvement-roadmap.md) | Historical handoff snapshots and dated documentation audits |

@@ -1,7 +1,7 @@
 # ZiroLogistics WMS v1 API Reference
 
 **API prefix:** `/api/wms/v1`
-**Checkpoint:** Reconciled against mainline `9bbbfb30ba98a71d8d54ce885aac2b08f67af543` on 2026-12-04. The source inventory currently contains 21 production controllers and 145 method-mapping annotations (CAP-010 source audit); this is not a runtime mapping dump.
+**Checkpoint:** Reconciled against mainline `02f3f73523d960c1cf781d82b9873140d627241c` on 2026-12-05. The source inventory contains 21 production controllers and 145 source mapping annotations (CAP-010); this is not a runtime mapping dump. PlatformControlPlaneController has 12 route methods.
 **Status:** Compatibility-oriented reference. Endpoint families are inventoried, but this document does not claim that every workflow is fully implemented, end-to-end verified, or production-ready.
 
 ## Runtime and API boundary
@@ -98,7 +98,7 @@ Warehouse, item/UOM, inventory, receiving, putaway, transfers, stock count, adju
 
 ## Verification boundaries
 
-The current backend has selected source reviews, unit and HTTP tests, MySQL integration tests, and PR CI evidence. The current Stage 16 tracker records merged evidence through PR #534. PR #530 is still open and must not be represented as mainline behavior until merged and rechecked. Their scopes differ. This reference is not a complete route-to-query verification, an exhaustive serialization contract, a penetration-test report, or a production-readiness declaration.
+The current backend has selected source reviews, unit and HTTP tests, MySQL integration tests, and PR CI evidence. Mainline includes PR #536 authenticated C1 HTTP boundary evidence, PR #537 reporting MySQL A/B isolation evidence and PR #544 adversarial Argon2 tags/60-minute CI timeout. PR #530 was closed without merge and is not mainline evidence. This reference is not a complete route-to-query verification, an exhaustive serialization contract, a generated OpenAPI specification, a penetration-test report, or a production-readiness declaration.
 
 ## Frontend integration approach
 

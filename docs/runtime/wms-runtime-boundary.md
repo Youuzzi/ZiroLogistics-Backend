@@ -72,4 +72,4 @@ The dedicated structural audit records the disposition of the former 63 producti
 
 The repository currently contains WMS migrations V1–V37, including tenant MFA enrollment/step-up purpose foundations and platform login-throttle buckets. Treat every applied migration as immutable. Future schema changes must be additive beginning at V38; do not rename historical tables or map retired entities onto WMS tables.
 
-**Documentation checkpoint (2026-12-04):** source tree inventory at main commit `9bbbfb30ba98a71d8d54ce885aac2b08f67af543`. See [Backend Documentation Reconciliation](../audits/backend-documentation-reconciliation-2026-12-04.md) for current implementation boundaries and known stale-document policy.
+**Documentation checkpoint (2026-12-05):** source tree inventory at main commit `02f3f73523d960c1cf781d82b9873140d627241c`. See [Backend Documentation Reconciliation](../audits/backend-documentation-reconciliation-2026-12-05.md) and [Backend Source and Test Audit](../audits/backend-source-test-audit-2026-12-05.md) for current implementation boundaries and known stale-document policy.

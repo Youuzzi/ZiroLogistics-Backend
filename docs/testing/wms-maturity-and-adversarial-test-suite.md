@@ -1,7 +1,7 @@
 # WMS Maturity and Adversarial Test Suite
 
-**Status:** Initial executable baseline  
-**Scope:** Existing WMS capabilities on the current `main` branch  
+**Status:** Executable baseline; refreshed against main `02f3f73523d960c1cf781d82b9873140d627241c` on 2026-12-05
+**Scope:** Existing WMS capabilities on the current `main` branch
 **Purpose:** Find and reproduce security, tenant-boundary, workflow, inventory, transaction, and API-contract gaps before adding new product capability.
 
 This is a repeatable adversarial regression gate, not a scanner that can prove the absence of every defect. It combines HTTP boundary tests with real MySQL 8.4 persistence tests. Every result must state the exact behavior and evidence boundary exercised.
@@ -13,6 +13,14 @@ Run only tests tagged as adversarial:
 ```bash
 mvn -Pwms-adversarial verify
 ```
+
+The Argon2 benchmark and concurrency probes are tagged `adversarial` but also have explicit opt-in system-property guards. To actually execute both probes, use:
+
+```powershell
+.\mvnw.cmd "-Dmaven.resolver.transport=wagon" -Pwms-adversarial "-Dwms.argon2.benchmark=true" "-Dwms.argon2.concurrency=true" "-Dtest=WmsArgon2idBenchmarkTest,WmsArgon2idConcurrencyTest" test
+```
+
+Without both properties, Surefire may report the classes as selected but the test methods are skipped. Do not treat `Tests run: 0` or skipped probes as a pass.
 
 Run the complete existing test suite:
 
@@ -36,11 +44,13 @@ The initial profile reuses existing high-value tests rather than creating a dupl
 | `WmsClosedTenantMembershipRevocationMySqlIntegrationTest` | Closed-tenant and revoked-membership access denial | Real MySQL-backed tenant lifecycle and membership state |
 | `MySqlWmsEmailOutboxStorageAdapterIntegrationTest` | Concurrent disjoint claims, `SKIP LOCKED`, lease recovery fencing, retry and dead-letter transitions | Real MySQL 8.4 persistence/transaction behavior; SMTP delivery itself is not exercised |
 | `WmsStockCountPackingHttpBoundaryTest` | Stock-count and packing authentication, permission denial, principal forwarding, mutation DTO validation | MockMvc HTTP adapter/security boundary with mocked application services; not proof of persisted authorization or SQL isolation |
+| `WmsPickingPutawayHttpBoundaryTest` | Picking/putaway plus shipping/adjustment high-risk command authentication, principal forwarding and permission denial | MockMvc HTTP boundary with mocked application services; included in normal suite, not tagged for the focused adversarial profile |
+| `WmsAdjustmentShippingHttpBoundaryTest` | Anonymous list/mutation denial for adjustment and shipping routes | MockMvc unauthenticated-denial boundary with mocked application services; included in normal suite, not tagged for the focused adversarial profile |
 | `WmsEmailOutboxDeliveryWorkerTest` | SMTP failure retry behavior, recipient/token validation, expiry handling, and ambiguous `markSent` persistence failure | Unit-level worker orchestration with mocked persistence and mail delivery; not proof of SMTP provider delivery or database lease behavior |
 
 The stock-count/packing HTTP boundary tests and SMTP delivery worker unit test are now included in the focused profile. Their evidence remains deliberately bounded: the HTTP tests use mocked application services, while the worker unit test uses mocked persistence and mail delivery.
 
-This is an initial slice, not a declaration that all WMS modules have adversarial coverage.
+This is a bounded slice, not a declaration that all WMS modules have adversarial coverage. PR #536 merged the authenticated C1 HTTP boundary follow-up for picking, putaway, shipping and adjustment; PR #544 tagged the opt-in Argon2 benchmark/concurrency probes and raised Backend CI timeout from 25 to 60 minutes. The HTTP boundary tests added by #536 are part of the normal test suite; they are not all members of the focused `wms-adversarial` tag selection.
 
 ## 3. Required adversarial dimensions
 
@@ -102,3 +112,12 @@ Prioritize and parallelize only non-overlapping modules:
 6. Platform administration: platform identity, operator lifecycle, support-grant enforcement, MFA and audit boundaries.
 
 A module may be called mature only when applicable adversarial dimensions have explicit evidence or an approved decision gate. This is not a blanket certification of the entire WMS.
+
+
+## 7. Mainline execution notes — 2026-12-05
+
+- Baseline: `02f3f73523d960c1cf781d82b9873140d627241c`.
+- PR #536 merged authenticated C1 HTTP boundary tests for picking, putaway, shipping and adjustment.
+- PR #544 merged `@Tag("adversarial")` on `WmsArgon2idBenchmarkTest` and `WmsArgon2idConcurrencyTest`, and raised `.github/workflows/ci.yml` timeout to 60 minutes.
+- Backend CI runs the normal `wms-runtime` verification profile. The Argon2 probes remain opt-in because of their `@EnabledIfSystemProperty` guards; supply both system properties to execute them.
+- Mainline Backend CI passed 822 tests (0 failures, 0 errors, 2 skips; both skips are the opt-in Argon2 benchmark/concurrency probes), then completed full package, entry-point verification and Docker image build. CodeQL and dependency submission passed. PR #544 authenticated DAST passed on its PR head.

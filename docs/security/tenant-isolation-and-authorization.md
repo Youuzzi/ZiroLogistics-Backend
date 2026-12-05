@@ -2,7 +2,7 @@
 
 **Status: CURRENT SECURITY BASELINE — PARTIALLY VERIFIED; NOT A TENANT-ISOLATION CERTIFICATION**
 **Original source-review baseline:** `main` at `b95a98cde08492353e2d96f1de43fdb2da2d2b26` (historical)
-**Source checkpoint reviewed for this documentation refresh:** `main` at `9bbbfb30ba98a71d8d54ce885aac2b08f67af543` (2026-12-04; see the [current documentation audit](../audits/backend-documentation-reconciliation-2026-12-04.md) for merged #524–#534 evidence and open PR #530 boundary)
+**Source checkpoint reviewed for this documentation refresh:** `main` at `02f3f73523d960c1cf781d82b9873140d627241c` (2026-12-05; see the [current documentation audit](../audits/backend-documentation-reconciliation-2026-12-05.md) for merged #536/#537/#544 evidence; PR #530 was closed without merge)
 **Follow-up evidence:** [Route-to-query verification plan](../audits/tenant-isolation-route-to-query-verification-plan.md), [Tenant isolation review](../audits/tenant-isolation-review-2026-11-27.md), [Outbound fulfillment review](../audits/outbound-tenant-isolation-review-2026-11-27.md), and [Cross-tenant verification](../audits/cross-tenant-verification.md).
 **Scope:** WMS tenant identity resolution, HTTP authorization boundary, tenant-scoped operational services, persistence access patterns, and available isolation tests.
 
@@ -76,7 +76,7 @@ Most operational modules use explicit SQL through `JdbcTemplate`; the WMS source
 - PR #437 adds MySQL 8.4 tests proving a tenant cannot assign a foreign-tenant membership to its picking task or packing session; rejected attempts leave workflow status, assignee and audit state unchanged.
 - PR #532 adds authenticated operational-summary permission-denial HTTP evidence (service mocked; persisted permission/tenant SQL proof remains separate).
 - PR #533 adds authenticated HTTP principal/command-forwarding and 403 mapping evidence for direct inventory posting and outbound allocation.
-- PR #530 remains open at the 2026-12-04 checkpoint for picking, putaway, shipping-commit and adjustment HTTP boundaries; do not count it as merged evidence.
+- PR #536 merged authenticated C1 HTTP boundary evidence for picking, putaway, shipping and adjustment. PR #537 merged reporting inventory-position and seven-aggregate MySQL A/B isolation coverage. PR #544 is the current mainline test/CI hardening checkpoint. PR #530 was closed without merge and is not mainline evidence.
 - Replenishment boundary test verifies a foreign replenishment task is not resolved under the authenticated tenant.
 - Transfer boundary test verifies a foreign transfer ID is not resolved under the authenticated tenant.
 - Membership and permission integration tests verify that another user's membership public ID cannot be used to resolve access, tenant A permissions do not leak into tenant B, inactive roles contribute no permissions, and suspended user/membership/tenant states are denied.
