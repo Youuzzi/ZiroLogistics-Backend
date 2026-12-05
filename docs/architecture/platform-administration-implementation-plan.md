@@ -1,7 +1,7 @@
 # Platform Administration Implementation Plan
 
 **Status:** Partially implemented WMS-local foundation and management API. End-to-end platform MFA/login HTTP, first-operator provisioning, complete six-role permission matrix, Central Identity, Central Platform and product adapters remain open. See [Central Platform integration architecture](zirocraft-central-platform-integration-architecture.md) and the [current CAP-009 audit](../audits/wms-platform-administration-cap009-audit-2026-12-01.md).
-**Source checkpoint reviewed for this plan refresh:** WMS mainline `9bbbfb30ba98a71d8d54ce885aac2b08f67af543` (2026-12-04). PR #531 adds the opt-in platform MySQL login-throttle adapter in V37; credential login is still not exposed through an HTTP adapter, and end-to-end MFA/bootstrap remain incomplete.
+**Source checkpoint reviewed for this plan refresh:** WMS mainline `02f3f73523d960c1cf781d82b9873140d627241c` (2026-12-05). PR #531's V37 opt-in platform MySQL login-throttle adapter remains a persistence foundation; PR #544 adds only Argon2 test/CI hardening. Credential login is still not exposed through a platform HTTP adapter, and end-to-end MFA/bootstrap remain incomplete.
 **Primary architecture:** `docs/architecture/platform-administration-and-operations.md`.
 
 ## 1. Current implementation boundary

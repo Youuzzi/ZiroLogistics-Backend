@@ -2,7 +2,7 @@
 
 **Status:** Active verification plan; tenant isolation remains partially verified.
 **Original plan baseline:** `2b72fb4b7870e8312b643a2b5fb71321eab0ab45`.
-**Source checkpoint reviewed for this plan refresh:** `main` at `9bbbfb30ba98a71d8d54ce885aac2b08f67af543` (2026-12-04). The original route-to-query findings remain valid as a plan; the source inventory now records 21 controller files / 145 mapping annotations. PR #532 adds reporting permission-denial HTTP evidence, PR #533 adds direct inventory-post/outbound-allocation HTTP evidence, and PR #530 remains open with Backend CI cancelled before full regression/package; sync and rerun before counting its tests. See [CAP-010](wms-cap010-api-contract-audit-2026-12-02.md) and the [current reconciliation](backend-documentation-reconciliation-2026-12-04.md).
+**Source checkpoint reviewed for this plan refresh:** `main` at `02f3f73523d960c1cf781d82b9873140d627241c` (2026-12-05). The source inventory records 21 controller files / 145 mapping annotations; these are source counts, not runtime certification. PR #532 adds reporting permission-denial HTTP evidence, PR #533 adds direct inventory-post/outbound-allocation HTTP evidence, PR #536 merges authenticated C1 HTTP boundary evidence for picking/putaway/shipping/adjustment, and PR #537 adds MySQL reporting A/B isolation evidence. PR #530 was closed without merge. See [CAP-010](wms-cap010-api-contract-audit-2026-12-02.md) and the [current reconciliation](backend-documentation-reconciliation-2026-12-05.md).
 **Related baseline:** `docs/security/tenant-isolation-and-authorization.md`.
 
 ## 1. Existing positive evidence

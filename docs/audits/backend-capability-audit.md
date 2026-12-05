@@ -1,7 +1,7 @@
 # Backend Capability Audit — Initial Baseline
 
 **Initial detailed audit checkpoint:** 2026-12-01
-**Inventory refreshed:** 2026-12-04 against main `9bbbfb30ba98a71d8d54ce885aac2b08f67af543`
+**Inventory refreshed:** 2026-12-05 against main `02f3f73523d960c1cf781d82b9873140d627241c`
 **Repository:** `Youuzzi/ZiroLogistics-Backend`
 **Branch:** `main` at audit start
 **Scope:** WMS backend source, migrations, tests and current architecture documents.
@@ -38,9 +38,9 @@ The GitHub recursive tree for main was inspected at audit start:
 | Production Java files | 231 |
 | Java test files | 170 |
 | WMS Flyway migrations | 37 (V1–V37) |
-| Markdown files under docs | 127 |
-| Root + docs Markdown files | 128 |
-| Total tracked tree entries | Not used as a capability metric |
+| Files under docs | 132 |
+| Markdown files under docs | 130 |
+| Total repository blobs | 593 (inventory only; not a capability metric) |
 
 These are structural inventory counts only. They do not measure code quality, test coverage, or functional completeness. Tests for a domain may be located in shared security, migration, outbound, or integration packages rather than a same-named directory.
 
@@ -569,11 +569,11 @@ Do not implement reservation release, shipment cancellation, short-pick compensa
 
 **Evidence reviewed:** `PlatformControlPlaneController`, `PlatformControlPlaneReadService`, `PlatformSecurityConfiguration`, `PlatformPermissionEvaluator`, `PlatformCredentialAuthenticationService`, `PlatformLoginThrottlePort`, `PlatformOperatorRoleAdministrationService`, `PlatformTenantLifecycleApplicationService`, `PlatformSupportGrantAccessEvaluator`, `WmsPlatformBootstrapService`, platform controller/HTTP/JWT/permission/MySQL tests and the current platform HTTP/authentication contracts.
 
-**Source-confirmed surface:** 11 route shapes cover operator and tenant inventory reads, operator role assignment/revocation, tenant lifecycle transitions, support-grant request/approve/reject/revoke and one scoped tenant-metadata read. Application services derive actors from the platform principal and check current persisted permissions. Read APIs are bounded and mask operator email. Platform JWT chain is separate, stateless, bearer-only and disabled by default.
+**Source-confirmed surface at 2026-12-05:** 12 route methods cover operator and tenant inventory reads, operator role assignment/revocation, tenant lifecycle transitions, support-grant request/approve/reject/revoke and one scoped tenant-metadata read. Application services derive actors from the platform principal and check current persisted permissions. Read APIs are bounded and mask operator email. Platform JWT chain is separate, stateless, bearer-only and disabled by default.
 
 **Implemented security foundations:** persisted fail-closed permission evaluation; five-minute MFA freshness for HIGH/CRITICAL permissions; no self role assignment/revocation; no routine PLATFORM_OWNER assignment/revocation; delegation ceiling; time-limited four-hour support grants; exact tenant/scope/permission/MFA revalidation and transactional access audit. Only TENANT_METADATA_READ has a verified support consumer.
 
-**Confirmed gaps:** platform login HTTP and end-to-end MFA/recovery/step-up are absent; no concrete production login-throttle adapter was found; only V33's reserved PLATFORM_OWNER mapping is established, not a complete six-role matrix; V34 bootstrap remains NOT_STARTED and no first-owner provisioning path exists; complete operator lifecycle API is absent; central identity/console/product adapter remain future work.
+**Confirmed gaps:** platform login HTTP and end-to-end MFA/recovery/step-up are absent; V37 has an opt-in MySQL login-throttle persistence adapter/configuration, but no production credential → MFA → JWT HTTP composition; only V33's reserved PLATFORM_OWNER mapping is established, not a complete six-role matrix; V34 bootstrap-state schema and bootstrap-token cryptography exist but are not connected to a production state consumer, secure delivery or owner-enrollment route; no first-owner provisioning path was verified; no platform tenant-create or operator create/invite route exists; central identity/console/product adapter remain future work.
 
 **Verification gaps:** existing HTTP tests cover anonymous rejection, tenant-principal rejection and platform-principal reachability, but do not constitute a complete persisted-permission/MFA denial matrix across route families. Controller tests mock service boundaries. Tenant lifecycle operation-reference idempotency/concurrency and audit cardinality need exact MySQL evidence. Deployment key separation cannot be proven from repository source.
 
@@ -669,3 +669,33 @@ The existing `WmsStockCountPackingHttpBoundaryTest` previously proved anonymous 
 - Invalid create/add-line/result DTOs return HTTP 400 before any service interaction.
 
 **Evidence boundary:** these are `@WebMvcTest` tests with mocked application services. They prove HTTP adapter, validation and error translation only. The MySQL lifecycle, tenant, freeze, serial, recount, approval, posting and concurrency evidence remains in `WmsStockCountMySqlIntegrationTest`; the HTTP tests do not replace persisted permission or transaction evidence. No route contract or runtime behavior is changed.
+
+
+## 5.18 Mainline source/test revalidation — 2026-12-05
+
+**Exact source baseline:** `02f3f73523d960c1cf781d82b9873140d627241c` (PR #544). The recursive tree contains 231 production Java files, 170 Java test files, 37 Flyway migrations, 132 files under `docs/` (130 Markdown), 21 production controllers and 145 source mapping annotations in the CAP-010 inventory.
+
+This revalidation reads production source and tests before using docs as a comparison. It does not convert source presence into completion:
+
+- **Tenant MFA:** enrollment and persistence foundations are real, including TOTP, reauthentication grants, recovery-code digest persistence, replay protection and MySQL challenge/proof storage tests. No HTTP controller, step-up proof orchestrator/consumer, recovery user flow or C1 action-time enforcement was found. `WmsTenantPermissionRiskRegistry` fresh-MFA metadata is not consumed by the tenant authorization/action path.
+- **Tenant isolation:** current membership/permission resolution is database-backed. MySQL tests cover key inbound, putaway, outbound, picking, packing, shipping, transfer, stock-count, replenishment, inventory and reporting boundaries. PR #536 merged authenticated C1 HTTP boundary evidence for picking/putaway/shipping/adjustment; PR #537 merged reporting A/B MySQL coverage. The full runtime route-to-query matrix remains IN PROGRESS.
+- **Support grants:** the `TENANT_METADATA_READ` consumer is wired to a platform route and rechecks current permission, exact tenant/scope, grant expiry/revocation, recent MFA and audit. This is not general impersonation.
+- **Platform administration:** the platform controller now has 12 route methods. Platform credential-authentication, JWT, TOTP, secret encryption, login-throttle adapter and bootstrap-token foundations exist, but there is no complete platform login/MFA/bootstrap flow, no operator create/invite route and no platform tenant-create route. Tenant provisioning remains command-runner/service based.
+- **Inventory lifecycle:** reservation has reserve/consume but no release. Outbound allocation has no request/idempotency key, so duplicate client retry can add allocation/reservation effects. Shipment/receiving/putaway cancellation and compensation are incomplete. Manual adjustment has MySQL evidence inside `WmsStockCountMySqlIntegrationTest`; current SoD rule is creator different from approver and poster, while approver may also post. Post-posting adjustment reversal remains absent.
+- **API maturity:** selected endpoints have page/size support; many workflow lists remain fixed-limit bare arrays. WMS error advice does not explicitly map unsupported methods to 405; dual WMS/platform advice precedence requires an integrated test with both JWT configurations enabled. No runtime OpenAPI generator or Actuator dependency was found in `pom.xml`.
+- **Temporal/worker:** tenant IANA timezone validation and tenant-local business-date helper exist. Several schedule DTOs still use timezone-free `LocalDateTime`; replenishment planning is API-invoked rather than scheduled. The email outbox is the only production `@Scheduled` worker found.
+- **CI:** PR #539 prevents immediate retry after SMTP acceptance when the SENT database transition fails; stale-lease recovery can still duplicate delivery, so semantics remain at-least-once. PR #544 merged adversarial tags for Argon2 benchmark/concurrency tests and raised Backend CI timeout to 60 minutes. Those probes still require explicit `wms.argon2.benchmark=true` and `wms.argon2.concurrency=true` system properties; ordinary CI does not run them without those flags. Mainline Backend CI, CodeQL and dependency submission passed for this commit.
+
+PR #530 was closed without merge; PR #536 and #537 are mainline evidence, and PR #544 is the current source checkpoint. See [Backend Source and Test Audit (2026-12-05)](backend-source-test-audit-2026-12-05.md) and [Backend Documentation Reconciliation (2026-12-05)](backend-documentation-reconciliation-2026-12-05.md).
+
+
+## 5.19 Assignment enforcement revalidation — 2026-12-05
+
+A source comparison across picking, packing, putaway and replenishment found that putaway already enforces hard assignee binding, while replenishment does not:
+
+- `WmsPickingManagementService` checks `assigned_to_membership_id` against the current membership in both start and confirm.
+- `WmsPackingManagementService` checks the assigned membership before start and package/session operations.
+- `WmsPutawayManagementService.assign` sets status ASSIGNED; `start` requires ASSIGNED and the current membership to equal `assigned_to_membership_id`; `confirm` repeats the assignee check. The source therefore matches READY → ASSIGNED → IN_PROGRESS and assignee-only execution.
+- `WmsReplenishmentTaskService.assign` sets status ASSIGNED and records the assignee, but start/confirm do not compare the current membership to the assignee.
+
+The putaway MySQL suite exercises successful same-assignee execution but has no explicit wrong-assignee denial/no-side-effect regression. Replenishment has the same missing negative regression plus a real source-level enforcement gap. For replenishment, decide whether assignment is a hard executor boundary or informational with an explicit supervisor override; if hard binding is selected, enforce it in start/confirm and add wrong-assignee MySQL denial/no-side-effect tests. For putaway, add the regression test only; no implementation change is currently indicated by source.

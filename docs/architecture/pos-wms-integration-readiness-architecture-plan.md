@@ -1,12 +1,12 @@
 # POS–WMS Integration Readiness & Architecture Plan
 
 **Document status:** Preparation / architecture proposal; not an implementation specification approved for execution.
-**Repository evidence baseline:** WMS `main` at `9bbbfb30ba98a71d8d54ce885aac2b08f67af543` (2026-12-04 documentation reconciliation).
+**Repository evidence baseline:** WMS `main` at `02f3f73523d960c1cf781d82b9873140d627241c` (2026-12-05 source/test audit and documentation reconciliation).
 **Product scope audited:** ZiroCraft WMS repository only. POS repository has not been audited for this document.
 **Implementation status:** No POS–WMS integration is implemented or authorized by this document.
 **Change policy:** This document does not authorize migrations, tables, endpoints, services, events, credentials, partner links, or runtime behavior.
 
-### 2026-12-04 WMS-only evidence reconciliation
+### 2026-12-05 WMS-only evidence reconciliation
 
 The source baseline has advanced since the original review. PR #433 adds tenant MFA recovery-code persistence; #524 adds tenant MFA enrollment orchestration foundations; #531 adds opt-in platform login-throttle persistence/adapter; #532/#533 add narrow authenticated HTTP boundary evidence. These remain internal WMS security/control-plane capabilities and do not provide POS/WMS integration identity. Bounded Platform management APIs are not external partner APIs and do not establish cross-product tenant mapping, invitation, or machine-to-machine trust. No POS repository was audited, and no integration runtime capability is implemented or authorized by this document.
 
