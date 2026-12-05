@@ -169,6 +169,40 @@ class PlatformControlPlaneHttpSecurityTest {
         verifyNoInteractions(roles, lifecycle, grants);
     }
 
+
+    @Test
+    void invalidPlatformCommandDtosReturnBadRequestBeforeApplicationService() throws Exception {
+        Jwt token = token("platform-invalid-command-dto-token");
+        when(platformJwtDecoder.decode("platform-invalid-command-dto-token")).thenReturn(token);
+        PlatformAuthenticatedPrincipal principal =
+                new PlatformAuthenticatedPrincipal("platform-operator-public-id", Instant.now());
+        when(platformAuthenticationConverter.convert(any(Jwt.class))).thenReturn(authenticated(principal));
+        String authorization = "Bearer platform-invalid-command-dto-token";
+
+        mockMvc.perform(post("/api/platform/v1/operators/operator-public-id/roles")
+                        .header("Authorization", authorization)
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"roleCode\":\"invalid\",\"reason\":\"short\",\"operationRef\":\"\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+
+        mockMvc.perform(post("/api/platform/v1/tenants/tenant-public-id/lifecycle-transitions")
+                        .header("Authorization", authorization)
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"action\":null,\"reason\":\"short\",\"operationRef\":\"\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+
+        mockMvc.perform(post("/api/platform/v1/support-grants")
+                        .header("Authorization", authorization)
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"tenantPublicId\":\"\",\"purpose\":\"short\",\"operationRef\":\"\",\"scopes\":[]}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+
+        verifyNoInteractions(roles, lifecycle, grants);
+    }
+
     private static Jwt token(String value) {
         Instant now = Instant.now();
         return Jwt.withTokenValue(value)
