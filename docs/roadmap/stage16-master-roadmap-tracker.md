@@ -1,6 +1,6 @@
 # Stage 16 — Master Roadmap & Completion Tracker
 
-**Last updated:** 2026-12-05 (PR #546/#547 merged; PR #548 in CI)
+**Last updated:** 2026-12-05 (PR #545/#546/#547 merged; PR #549/#550/#551 in CI; PR #552 replaces failed #548 test harness)
 **Purpose:** Single operational index for Stage 16 backend hardening. This tracker separates verified implementation evidence from planned work. A merged PR is not, by itself, proof that a priority is complete. Use the [2026-12-05 source/test audit](../audits/backend-source-test-audit-2026-12-05.md), [master gap register](../audits/master-backend-gap-register-2026-12-05.md) and [documentation reconciliation](../audits/backend-documentation-reconciliation-2026-12-05.md) as the current evidence set.
 
 ## Status rules
@@ -37,7 +37,7 @@ Never mark a security priority complete from documentation alone. Record the exa
 |---|---|---|
 | P1.1 API response consistency | IN PROGRESS | WMS uses a stable `code/message` error envelope; platform uses a distinct correlation-ID envelope. Success shapes still mix raw arrays, maps and paged responses. PR #548 adds explicit WMS 405 mapping and regression coverage; dual-security-chain advice precedence remains open. A complete versioned success/error contract is still required. |
 | P1.2 Pagination and collection limits | PARTIAL | Selected warehouse/location, item master-data, inventory, transfer, role and platform reads support bounded page/size. Many workflow list endpoints remain bare arrays with fixed `LIMIT 200` or `LIMIT 500`; these are bounded but not consistently client-paginated. Audit each endpoint and preserve legacy compatibility. |
-| P1.3 Error handling | PARTIAL | Representative WMS error contracts and platform safe fallback exist. PR #548 adds explicit `HttpRequestMethodNotSupportedException` → 405 mapping and a standalone MockMvc regression test (CI pending). Dual-security-chain advice precedence still needs integrated Spring Boot verification and correction if reproduced; do not mark this package complete. |
+| P1.3 Error handling | PARTIAL | Representative WMS error contracts and platform safe fallback exist. PR #552 adds explicit `HttpRequestMethodNotSupportedException` → 405 mapping and an authenticated route-level WMS MVC/security-chain test for the stable error envelope. The earlier #548 standalone body assertion failed due to its test harness and is superseded. PR #549 addresses broad WMS/platform advice precedence; full dual-security-chain integration remains unverified. |
 | P1.4 OpenAPI | NOT STARTED | No runtime OpenAPI generator dependency was found; the DAST OpenAPI YAML is a scan input, not the complete contract for all 21 controllers. Generate/review OpenAPI after response and error conventions stabilize. |
 | P1.5 Timezone and scheduling | PARTIAL | Tenant IANA timezone validation and tenant-local business-date logic use an injected UTC clock. Schedule fields remain timezone-free `LocalDateTime` with unresolved tenant-local/DST/wire semantics. Replenishment planning is API-invoked, not scheduled; email outbox is the only production `@Scheduled` worker found. |
 
@@ -126,3 +126,4 @@ Parallel changes must use isolated branches and must not edit the same migration
 
 
 - 2026-12-05: Reconciled current main at `02f3f735`. PR #536 merged authenticated C1 HTTP boundary coverage; #537 merged reporting MySQL A/B isolation; #544 merged Argon2 adversarial tags and a 60-minute CI timeout. PR #530 is closed without merge. P0.1–P0.5 remain incomplete; P0.2 remains IN PROGRESS.
+- 2026-12-05: PR #548's standalone method-mismatch JSON assertion failed because the standalone MockMvc harness returned an empty body for the 405 handler-mapping exception. PR #552 replaces that evidence with an authenticated WMS MVC/security-chain route test that asserts the stable 405 envelope; #548 is superseded and should not be treated as passing.

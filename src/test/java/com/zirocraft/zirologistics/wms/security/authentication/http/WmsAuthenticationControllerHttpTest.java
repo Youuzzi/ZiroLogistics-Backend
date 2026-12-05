@@ -7,6 +7,7 @@ import com.zirocraft.zirologistics.wms.identity.application.WmsEmailOutboxEncryp
 import com.zirocraft.zirologistics.wms.identity.application.WmsEmailVerificationService;
 import com.zirocraft.zirologistics.wms.identity.application.WmsPasswordManagementService;
 import com.zirocraft.zirologistics.wms.security.application.WmsJwtTokenService;
+import com.zirocraft.zirologistics.wms.security.application.WmsAuthenticatedPrincipal;
 import com.zirocraft.zirologistics.wms.security.authentication.application.WmsCredentialAuthenticationResult;
 import com.zirocraft.zirologistics.wms.security.authentication.application.WmsCredentialAuthenticationService;
 import com.zirocraft.zirologistics.wms.security.config.WmsSecurityConfiguration;
@@ -18,6 +19,7 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
@@ -30,6 +32,7 @@ import java.util.List;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(controllers = WmsAuthenticationController.class)
@@ -163,6 +166,30 @@ class WmsAuthenticationControllerHttpTest {
                 .andExpect(status().isNoContent());
 
         verify(emailVerification).completeEmailVerification("opaque-verification-action-token");
+    }
+
+
+    @Test
+    void unsupportedMethodReturnsStable405ErrorEnvelopeThroughWmsSecurityAndMvc() throws Exception {
+        Instant now = Instant.now();
+        Jwt access = Jwt.withTokenValue("method-not-allowed-access-token")
+                .header("alg", "RS256")
+                .subject("user-public-id")
+                .issuedAt(now)
+                .expiresAt(now.plusSeconds(300))
+                .build();
+        when(accessJwtDecoder.decode("method-not-allowed-access-token")).thenReturn(access);
+        WmsAuthenticatedPrincipal principal = new WmsAuthenticatedPrincipal(
+                "user-public-id", 1L, "tenant-public-id", 1L, "membership-public-id", 0L, java.util.Set.of());
+        when(authenticationConverter.convert(any(Jwt.class))).thenReturn(
+                UsernamePasswordAuthenticationToken.authenticated(principal, null, List.of()));
+
+        mockMvc.perform(get("/api/wms/v1/auth/credentials")
+                        .header("Authorization", "Bearer method-not-allowed-access-token"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(jsonPath("$.code").value("METHOD_NOT_ALLOWED"))
+                .andExpect(jsonPath("$.message")
+                        .value("The request method is not supported for this resource"));
     }
 
     @Test

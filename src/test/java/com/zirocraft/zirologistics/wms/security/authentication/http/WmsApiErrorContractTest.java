@@ -68,6 +68,12 @@ class WmsApiErrorContractTest {
     }
 
     @Test
+    void unsupportedMethodReturnsMethodNotAllowedStatusInStandaloneMvc() throws Exception {
+        mockMvc.perform(get("/wms-probe/post-only"))
+                .andExpect(status().isMethodNotAllowed());
+    }
+
+    @Test
     void integrityConflictUsesStableConflictContract() throws Exception {
         mockMvc.perform(get("/wms-probe/integrity"))
                 .andExpect(status().isConflict())
@@ -102,6 +108,9 @@ class WmsApiErrorContractTest {
 
         @PostMapping("/wms-probe/body")
         void body(@RequestBody ProbeRequest request) {}
+
+        @PostMapping("/wms-probe/post-only")
+        void postOnly() {}
 
         @GetMapping("/wms-probe/integrity")
         void integrity() { throw new DataIntegrityViolationException("duplicate key in private_db"); }
