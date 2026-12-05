@@ -234,6 +234,7 @@ public class WmsReplenishmentTaskService {
         if (!"ASSIGNED".equals(string(task, "status"))) {
             throw new IllegalStateException("Only an assigned replenishment task can be started");
         }
+        requireAssignedActor(task, a, "Only the assigned member can start this replenishment task");
         int changed = jdbc.update("""
                 UPDATE replenishment_tasks SET status='IN_PROGRESS', started_at=UTC_TIMESTAMP(6),
                     version=version+1, updated_at=UTC_TIMESTAMP(6)
@@ -260,6 +261,7 @@ public class WmsReplenishmentTaskService {
         if (!"IN_PROGRESS".equals(string(task, "status"))) {
             throw new IllegalStateException("Only an in-progress replenishment task can be confirmed");
         }
+        requireAssignedActor(task, a, "Only the assigned member can confirm this replenishment task");
         Map<String, Object> line = taskLine(a.tenantId(), number(task, "id"), Integer.toString(command.lineNumber()), true);
         BigDecimal quantity = quantity(command.quantity());
         BigDecimal remaining = decimal(line.get("planned_qty")).subtract(decimal(line.get("confirmed_qty")));
@@ -646,6 +648,15 @@ public class WmsReplenishmentTaskService {
     private void requireVersion(Map<String, Object> row, long expected) {
         if (number(row, "version") != expected) throw new IllegalStateException("Task version is stale; reload and retry");
     }
+
+    private void requireAssignedActor(Map<String, Object> task, Access access, String message) {
+        Object assignedMembershipId = task.get("assigned_to_membership_id");
+        if (!(assignedMembershipId instanceof Number assigned)
+                || assigned.longValue() != access.membershipId()) {
+            throw new AccessDeniedException(message);
+        }
+    }
+
 
     private void audit(Access access, String subject, String action,
                        Map<String, Object> before, Map<String, Object> after) {
