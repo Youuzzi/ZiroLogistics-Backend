@@ -68,6 +68,14 @@ class WmsApiErrorContractTest {
     }
 
     @Test
+    void unsupportedMethodUsesStableMethodNotAllowedContract() throws Exception {
+        mockMvc.perform(get("/wms-probe/post-only"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(jsonPath("$.code").value("METHOD_NOT_ALLOWED"))
+                .andExpect(jsonPath("$.message").value("The request method is not supported for this resource"));
+    }
+
+    @Test
     void integrityConflictUsesStableConflictContract() throws Exception {
         mockMvc.perform(get("/wms-probe/integrity"))
                 .andExpect(status().isConflict())
@@ -102,6 +110,9 @@ class WmsApiErrorContractTest {
 
         @PostMapping("/wms-probe/body")
         void body(@RequestBody ProbeRequest request) {}
+
+        @PostMapping("/wms-probe/post-only")
+        void postOnly() {}
 
         @GetMapping("/wms-probe/integrity")
         void integrity() { throw new DataIntegrityViolationException("duplicate key in private_db"); }
