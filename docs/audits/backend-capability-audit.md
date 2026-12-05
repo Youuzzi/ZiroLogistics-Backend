@@ -691,11 +691,11 @@ PR #530 was closed without merge; PR #536 and #537 are mainline evidence, and PR
 
 ## 5.19 Assignment enforcement revalidation — 2026-12-05
 
-A source comparison across picking, packing, putaway and replenishment found inconsistent task-assignee enforcement:
+A source comparison across picking, packing, putaway and replenishment found that putaway already enforces hard assignee binding, while replenishment does not:
 
 - `WmsPickingManagementService` checks `assigned_to_membership_id` against the current membership in both start and confirm.
 - `WmsPackingManagementService` checks the assigned membership before start and package/session operations.
-- `WmsPutawayManagementService.assign` stores the assignee, but start/confirm do not compare it to the current membership; assignment does not transition the task status to ASSIGNED. The architecture contract currently says READY → ASSIGNED → IN_PROGRESS and assignee-only execution, so current source contradicts that contract.
+- `WmsPutawayManagementService.assign` sets status ASSIGNED; `start` requires ASSIGNED and the current membership to equal `assigned_to_membership_id`; `confirm` repeats the assignee check. The source therefore matches READY → ASSIGNED → IN_PROGRESS and assignee-only execution.
 - `WmsReplenishmentTaskService.assign` sets status ASSIGNED and records the assignee, but start/confirm do not compare the current membership to the assignee.
 
-The current MySQL tests exercise assignment using the same fixture actor and do not prove wrong-assignee denial; the replenishment test suite likewise has no wrong-assignee denial case. Treat putaway as a source/architecture mismatch and replenishment as an authorization-policy decision. Decide whether assignment is a hard executor boundary or an informational field with an explicit supervisor override. Add wrong-assignee denial/no-side-effect MySQL tests and align source, API docs and workflow architecture before calling these task-ownership controls complete.
+The putaway MySQL suite exercises successful same-assignee execution but has no explicit wrong-assignee denial/no-side-effect regression. Replenishment has the same missing negative regression plus a real source-level enforcement gap. For replenishment, decide whether assignment is a hard executor boundary or informational with an explicit supervisor override; if hard binding is selected, enforce it in start/confirm and add wrong-assignee MySQL denial/no-side-effect tests. For putaway, add the regression test only; no implementation change is currently indicated by source.
