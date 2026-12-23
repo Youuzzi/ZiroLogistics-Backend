@@ -17,8 +17,8 @@ import com.zirocraft.zirologistics.wms.security.config.WmsSecurityConfiguration;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -64,19 +64,19 @@ class WmsPickingPutawayHttpBoundaryTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @MockBean(name = "wmsAccessJwtDecoder")
+    @MockitoBean(name = "wmsAccessJwtDecoder")
     private JwtDecoder accessJwtDecoder;
-    @MockBean(name = "wmsTenantSelectionJwtDecoder")
+    @MockitoBean(name = "wmsTenantSelectionJwtDecoder")
     private JwtDecoder tenantSelectionDecoder;
-    @MockBean
+    @MockitoBean
     private WmsJwtAuthenticationConverter authenticationConverter;
-    @MockBean
+    @MockitoBean
     private WmsPickingManagementService pickingService;
-    @MockBean
+    @MockitoBean
     private WmsPutawayManagementService putawayService;
-    @MockBean
+    @MockitoBean
     private WmsInventoryAdjustmentService adjustmentService;
-    @MockBean
+    @MockitoBean
     private WmsShippingManagementService shippingService;
 
     @Test

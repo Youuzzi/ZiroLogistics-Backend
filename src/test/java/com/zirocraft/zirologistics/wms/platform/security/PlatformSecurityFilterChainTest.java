@@ -2,8 +2,8 @@ package com.zirocraft.zirologistics.wms.platform.security;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -30,10 +30,10 @@ class PlatformSecurityFilterChainTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @MockBean(name = "platformJwtDecoder")
+    @MockitoBean(name = "platformJwtDecoder")
     private JwtDecoder platformJwtDecoder;
 
-    @MockBean
+    @MockitoBean
     private PlatformJwtAuthenticationConverter platformAuthenticationConverter;
 
     @Test

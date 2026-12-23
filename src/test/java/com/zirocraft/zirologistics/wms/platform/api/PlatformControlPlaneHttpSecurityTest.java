@@ -11,8 +11,8 @@ import com.zirocraft.zirologistics.wms.security.config.WmsCorsConfiguration;
 import com.zirocraft.zirologistics.wms.security.config.WmsHttpSecurityTestApplication;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -51,19 +51,19 @@ class PlatformControlPlaneHttpSecurityTest {
 
     @Autowired MockMvc mockMvc;
 
-    @MockBean(name = "platformJwtDecoder")
+    @MockitoBean(name = "platformJwtDecoder")
     JwtDecoder platformJwtDecoder;
-    @MockBean
+    @MockitoBean
     PlatformJwtAuthenticationConverter platformAuthenticationConverter;
-    @MockBean
+    @MockitoBean
     PlatformControlPlaneReadService reads;
-    @MockBean
+    @MockitoBean
     PlatformOperatorRoleAdministrationService roles;
-    @MockBean
+    @MockitoBean
     PlatformTenantLifecycleApplicationService lifecycle;
-    @MockBean
+    @MockitoBean
     PlatformSupportGrantService grants;
-    @MockBean
+    @MockitoBean
     PlatformSupportTenantMetadataReadService supportMetadata;
 
     @Test

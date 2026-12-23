@@ -6,7 +6,7 @@
 **Applies to:** ZiroLogistics WMS V1 backend
 **Schema authority:** Frozen WMS V1 schema source and checked-in DDL; current runtime applies immutable WMS migrations V1–V37 to the dedicated `zirologistics_wms` database (checkpoint 2026-12-04). Future schema changes are additive from V38.
 
-**Current runtime checkpoint:** Java 21, Spring Boot 3.5.16, MySQL 8.4, Flyway 11.20.3, `WmsRuntimeApplication`, Spring profile `wms`, and Maven profile `wms-runtime`. The historical database name `zirowms_v1` identifies the original schema source only; it is not the current runtime database.
+**Current runtime checkpoint (2026-12-06):** Java 21, Spring Boot 4.2.0, Spring Framework 7.1.0, Spring Security 7.2.0, MySQL 8.4, Flyway 11.20.3, `WmsRuntimeApplication`, Spring profile `wms`, and Maven profile `wms-runtime`. The historical database name `zirowms_v1` identifies the original schema source only; it is not the current runtime database.
 
 > This document is an engineering policy for this product. It distinguishes formal standards, vendor-specific product guidance, technology documentation, and ZiroLogistics architecture decisions. A vendor workflow is evidence of an established implementation pattern, not a universal WMS requirement.
 

@@ -1,7 +1,11 @@
 # Stage 16 — Master Roadmap & Completion Tracker
 
-**Last updated:** 2026-12-05 (PR #545/#546/#547 merged; PR #548/#549 in CI)
+**Last updated:** 2026-12-06 (Spring Framework remediation checkpoint; PR #545/#546/#547 evidence retained)
 **Purpose:** Single operational index for Stage 16 backend hardening. This tracker separates verified implementation evidence from planned work. A merged PR is not, by itself, proof that a priority is complete. Use the [2026-12-05 source/test audit](../audits/backend-source-test-audit-2026-12-05.md), [master gap register](../audits/master-backend-gap-register-2026-12-05.md) and [documentation reconciliation](../audits/backend-documentation-reconciliation-2026-12-05.md) as the current evidence set.
+
+## Cross-cutting security dependency checkpoint — 2026-12-06
+
+The Spring Framework findings CVE-2026-47884, CVE-2026-47890 and CVE-2026-59281 were remediated by upgrading the managed platform to Spring Boot 4.2.0 / Spring Framework 7.1.0 / Spring Security 7.2.0 on Java 21. This closes the dependency findings only; it does not close Stage 16 tenant MFA enforcement, tenant-isolation verification, support-grant consumers, API contract, or workflow lifecycle items. Full Maven verification passed after the proof-expiry regression fix (826 tests, 305 skipped due to unavailable local Docker). See [remediation evidence](../security/spring-framework-upgrade-2026-12-06.md) and [audit progress](../audits/backend-full-audit-2026-12-06.md).
 
 ## Status rules
 

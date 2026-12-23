@@ -8,8 +8,8 @@ import com.zirocraft.zirologistics.wms.security.config.WmsSecurityConfiguration;
 import com.zirocraft.zirologistics.wms.reporting.application.WmsOperationalReportingService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.access.AccessDeniedException;
@@ -35,10 +35,10 @@ import java.util.Set;
 @TestPropertySource(properties = {"wms.security.jwt.enabled=true","wms.security.http.auth-endpoints-enabled=false"})
 class WmsOperationalReportingHttpBoundaryTest {
     @Autowired MockMvc mockMvc;
-    @MockBean(name="wmsAccessJwtDecoder") JwtDecoder accessJwtDecoder;
-    @MockBean(name="wmsTenantSelectionJwtDecoder") JwtDecoder tenantSelectionDecoder;
-    @MockBean WmsJwtAuthenticationConverter authenticationConverter;
-    @MockBean WmsOperationalReportingService service;
+    @MockitoBean(name="wmsAccessJwtDecoder") JwtDecoder accessJwtDecoder;
+    @MockitoBean(name="wmsTenantSelectionJwtDecoder") JwtDecoder tenantSelectionDecoder;
+    @MockitoBean WmsJwtAuthenticationConverter authenticationConverter;
+    @MockitoBean WmsOperationalReportingService service;
 
     @Test void operationalSummaryRequiresAuthenticationAndNeverCallsService() throws Exception {
         mockMvc.perform(get("/api/wms/v1/tenants/current/reports/operational-summary"))

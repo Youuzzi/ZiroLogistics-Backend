@@ -3,7 +3,10 @@ package com.zirocraft.zirologistics.wms.security.mfa.infrastructure.persistence;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -32,12 +35,14 @@ class MySqlWmsTenantMfaReplayProtectionAdapterIntegrationTest {
 
     private static JdbcTemplate jdbc;
     private static MySqlWmsTenantMfaReplayProtectionAdapter adapter;
+    private static PlatformTransactionManager transactionManager;
 
     @BeforeAll
     static void createDisposableSchema() throws Exception {
         DataSource dataSource = new DriverManagerDataSource(
                 MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword());
         jdbc = new JdbcTemplate(dataSource);
+        transactionManager = new DataSourceTransactionManager(dataSource);
         try (Connection connection = dataSource.getConnection();
              Statement statement = connection.createStatement()) {
             statement.execute("""
@@ -66,10 +71,10 @@ class MySqlWmsTenantMfaReplayProtectionAdapterIntegrationTest {
         long userId = insertUser("ACTIVE");
         long factorId = insertFactor(userId, "ACTIVE", "TOTP", -1, null);
 
-        assertTrue(adapter.acceptTimeStep(factorId, userId, 100));
-        assertFalse(adapter.acceptTimeStep(factorId, userId, 100));
-        assertFalse(adapter.acceptTimeStep(factorId, userId, 99));
-        assertTrue(adapter.acceptTimeStep(factorId, userId, 101));
+        assertTrue(acceptTimeStep(factorId, userId, 100));
+        assertFalse(acceptTimeStep(factorId, userId, 100));
+        assertFalse(acceptTimeStep(factorId, userId, 99));
+        assertTrue(acceptTimeStep(factorId, userId, 101));
         assertEquals(101L, jdbc.queryForObject(
                 "SELECT last_accepted_time_step FROM wms_tenant_mfa_factors WHERE id = ?",
                 Long.class, factorId));
@@ -90,10 +95,7 @@ class MySqlWmsTenantMfaReplayProtectionAdapterIntegrationTest {
                 futures.add(executor.submit(() -> {
                     ready.countDown();
                     assertTrue(start.await(10, java.util.concurrent.TimeUnit.SECONDS));
-                    return new MySqlWmsTenantMfaReplayProtectionAdapter(new JdbcTemplate(
-                            new DriverManagerDataSource(MYSQL.getJdbcUrl(),
-                                    MYSQL.getUsername(), MYSQL.getPassword())))
-                            .acceptTimeStep(factorId, userId, 500);
+                    return acceptTimeStep(factorId, userId, 500);
                 }));
             }
             assertTrue(ready.await(10, java.util.concurrent.TimeUnit.SECONDS));
@@ -117,26 +119,36 @@ class MySqlWmsTenantMfaReplayProtectionAdapterIntegrationTest {
         long otherUser = insertUser("ACTIVE");
         long inactiveUser = insertUser("SUSPENDED");
 
-        assertFalse(adapter.acceptTimeStep(
+        assertFalse(acceptTimeStep(
                 insertFactor(activeUser, "PENDING", "TOTP", -1, null), activeUser, 1));
-        assertFalse(adapter.acceptTimeStep(
+        assertFalse(acceptTimeStep(
                 insertFactor(activeUser, "REVOKED", "TOTP", -1, null), activeUser, 1));
-        assertFalse(adapter.acceptTimeStep(
+        assertFalse(acceptTimeStep(
                 insertFactor(activeUser, "LOCKED", "TOTP", -1, null), activeUser, 1));
-        assertFalse(adapter.acceptTimeStep(
+        assertFalse(acceptTimeStep(
                 insertFactor(activeUser, "ACTIVE", "TOTP", -1, "2999-01-01 00:00:00"), activeUser, 1));
-        assertFalse(adapter.acceptTimeStep(
+        assertFalse(acceptTimeStep(
                 insertFactor(inactiveUser, "ACTIVE", "TOTP", -1, null), inactiveUser, 1));
 
         long activeFactor = insertFactor(activeUser, "ACTIVE", "TOTP", -1, null);
-        assertFalse(adapter.acceptTimeStep(activeFactor, otherUser, 1));
+        assertFalse(acceptTimeStep(activeFactor, otherUser, 1));
     }
 
     @Test
     void rejectsInvalidIdentifiersAndNegativeTimeSteps() {
-        assertThrows(IllegalArgumentException.class, () -> adapter.acceptTimeStep(0, 1, 1));
-        assertThrows(IllegalArgumentException.class, () -> adapter.acceptTimeStep(1, 0, 1));
-        assertThrows(IllegalArgumentException.class, () -> adapter.acceptTimeStep(1, 1, -1));
+        assertThrows(IllegalArgumentException.class, () -> acceptTimeStep(0, 1, 1));
+        assertThrows(IllegalArgumentException.class, () -> acceptTimeStep(1, 0, 1));
+        assertThrows(IllegalArgumentException.class, () -> acceptTimeStep(1, 1, -1));
+    }
+
+    @Test
+    void requiresCallerTransactionBeforeAdvancingReplayWatermark() {
+        assertThrows(IllegalStateException.class, () -> adapter.acceptTimeStep(1, 1, 1));
+    }
+
+    private static boolean acceptTimeStep(long factorId, long userId, long timeStep) {
+        return new TransactionTemplate(transactionManager).execute(
+                status -> adapter.acceptTimeStep(factorId, userId, timeStep));
     }
 
     private static long insertUser(String status) {

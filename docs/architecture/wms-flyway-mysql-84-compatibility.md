@@ -1,7 +1,7 @@
 # WMS Flyway and MySQL 8.4 Compatibility
 
 **Status:** Current dependency alignment is implemented; WMS migrations V1–V37 are the current runtime checkpoint (2026-12-04).
-**Current runtime:** Java 21, Spring Boot 3.5.16, Flyway 11.20.3, MySQL 8.4.
+**Current runtime (2026-12-06):** Java 21, Spring Boot 4.2.0, Spring Framework 7.1.0, Flyway 11.20.3, MySQL 8.4.
 **Runtime database:** `zirologistics_wms`; automated migration tests use disposable MySQL 8.4 Testcontainers databases.
 **Scope:** Flyway/MySQL compatibility and migration safety, not a production database migration approval.
 

@@ -2,6 +2,7 @@ package com.zirocraft.zirologistics.wms.security.mfa.infrastructure.persistence;
 
 import com.zirocraft.zirologistics.wms.security.mfa.application.WmsTenantMfaReplayProtectionPort;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.Objects;
 
@@ -42,6 +43,9 @@ public final class MySqlWmsTenantMfaReplayProtectionAdapter
         }
         if (matchedTimeStep < 0) {
             throw new IllegalArgumentException("matchedTimeStep must not be negative");
+        }
+        if (!TransactionSynchronizationManager.isActualTransactionActive()) {
+            throw new IllegalStateException("Tenant MFA replay protection requires the caller transaction");
         }
         return jdbcTemplate.update(ACCEPT_TIME_STEP,
                 matchedTimeStep, factorId, userId, matchedTimeStep) == 1;

@@ -7,8 +7,8 @@ import com.zirocraft.zirologistics.wms.security.config.WmsHttpSecurityTestApplic
 import com.zirocraft.zirologistics.wms.security.config.WmsSecurityConfiguration;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -28,10 +28,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @TestPropertySource(properties = {"wms.security.jwt.enabled=true","wms.security.http.auth-endpoints-enabled=false"})
 class WmsRoleManagementHttpAuthBoundaryTest {
     @Autowired MockMvc mockMvc;
-    @MockBean(name="wmsAccessJwtDecoder") JwtDecoder accessJwtDecoder;
-    @MockBean(name="wmsTenantSelectionJwtDecoder") JwtDecoder tenantSelectionDecoder;
-    @MockBean WmsJwtAuthenticationConverter authenticationConverter;
-    @MockBean WmsRoleManagementService service;
+    @MockitoBean(name="wmsAccessJwtDecoder") JwtDecoder accessJwtDecoder;
+    @MockitoBean(name="wmsTenantSelectionJwtDecoder") JwtDecoder tenantSelectionDecoder;
+    @MockitoBean WmsJwtAuthenticationConverter authenticationConverter;
+    @MockitoBean WmsRoleManagementService service;
     private static final String ROOT="/api/wms/v1/tenants/current";
 
     @Test void roleListRequiresAuthentication() throws Exception {

@@ -1,21 +1,4 @@
-# Narrow exceptions for Spring MVC advisories whose trigger paths are absent
-# from the current WMS REST-only runtime. See:
-# docs/security/dependency-vulnerability-triage-2026-11-21.md
-#
-# Re-review before introducing SSE, view fragments, XsltView, ViewResolver,
-# server-rendered templates, or catch-all view-rendering controllers.
-
-[[IgnoredVulns]]
-id = "CVE-2026-47890"
-effectiveUntil = 2026-12-31
-reason = "Accepted as not reachable in the current WMS runtime after source/config review: all 19 HTTP controllers are @RestController; no SseEmitter/ServerSentEvent, view-fragment rendering, ViewResolver, XsltView, or server-rendered template resources exist. Reassess if these features are introduced. See docs/security/dependency-vulnerability-triage-2026-11-21.md."
-
-[[IgnoredVulns]]
-id = "CVE-2026-47884"
-effectiveUntil = 2026-12-31
-reason = "Accepted as not reachable in the current WMS runtime after source/config review: all 19 HTTP controllers are @RestController with explicit REST mappings; no XsltView, ViewResolver, or server-rendered templates exist. Reassess if view rendering or catch-all view mappings are introduced. See docs/security/dependency-vulnerability-triage-2026-11-21.md."
-
-[[IgnoredVulns]]
-id = "CVE-2026-59281"
-effectiveUntil = 2026-12-31
-reason = "Accepted as conditionally unreachable in the current WMS REST-only runtime: the advisory requires HTML-escaped Spring binding Errors to be rendered through no-argument getFieldErrors()/getFieldError(); current controllers are REST adapters and both WMS/platform validation handlers return generic JSON without reading field errors. No BindingResult field-error rendering, view resolver, server-rendered template or HTML view path was found. Reassess if HTML/view rendering or field-error rendering is introduced. See docs/security/dependency-vulnerability-triage-2026-11-21.md."
+# No vulnerability suppressions are active.
+# Spring Framework alerts CVE-2026-47884, CVE-2026-47890, and CVE-2026-59281
+# are addressed by the Spring Framework 7.1.0 dependency graph managed by
+# Spring Boot 4.2.0. Keep the CI scan blocking on all findings.

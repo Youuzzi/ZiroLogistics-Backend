@@ -15,8 +15,8 @@ import com.zirocraft.zirologistics.wms.security.config.WmsHttpSecurityTestApplic
 import com.zirocraft.zirologistics.wms.security.config.WmsSecurityConfiguration;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.ActiveProfiles;
@@ -52,12 +52,12 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 class WmsInventoryHttpAuthBoundaryTest {
     @Autowired MockMvc mockMvc;
     @Autowired RequestMappingHandlerMapping handlerMapping;
-    @MockBean(name="wmsAccessJwtDecoder") JwtDecoder accessJwtDecoder;
-    @MockBean(name="wmsTenantSelectionJwtDecoder") JwtDecoder tenantSelectionDecoder;
-    @MockBean WmsJwtAuthenticationConverter authenticationConverter;
-    @MockBean WmsInventoryPostingService postingService;
-    @MockBean WmsInventoryQueryService queryService;
-    @MockBean WmsInventoryMasterDataService masterDataService;
+    @MockitoBean(name="wmsAccessJwtDecoder") JwtDecoder accessJwtDecoder;
+    @MockitoBean(name="wmsTenantSelectionJwtDecoder") JwtDecoder tenantSelectionDecoder;
+    @MockitoBean WmsJwtAuthenticationConverter authenticationConverter;
+    @MockitoBean WmsInventoryPostingService postingService;
+    @MockitoBean WmsInventoryQueryService queryService;
+    @MockitoBean WmsInventoryMasterDataService masterDataService;
 
     @Test
     void runtimeRegistryExposesAllTwentyOneInventoryMasterDataMappings() {

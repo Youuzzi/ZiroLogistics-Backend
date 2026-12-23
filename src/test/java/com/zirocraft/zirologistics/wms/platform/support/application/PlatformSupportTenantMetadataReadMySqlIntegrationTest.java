@@ -24,7 +24,6 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import javax.sql.DataSource;
-import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -85,6 +84,37 @@ class PlatformSupportTenantMetadataReadMySqlIntegrationTest {
                     approverId, operationRef);
 
             authenticate(operatorPublicId);
+            assertThat(context.getBean(PlatformPermissionEvaluator.class)
+                    .hasPermission(new PlatformAuthenticatedPrincipal(operatorPublicId, Instant.now()),
+                            "PLATFORM_TENANT_METADATA_READ"))
+                    .as("the seeded Platform Owner role must grant tenant metadata read")
+                    .isTrue();
+            Map<String, Object> persistedGrant = jdbc.queryForMap("""
+                    SELECT support_grant.status, support_grant.revoked_at,
+                           support_grant.starts_at <= UTC_TIMESTAMP(6) AS started,
+                           support_grant.expires_at > UTC_TIMESTAMP(6) AS unexpired,
+                           tenant.status AS tenant_status,
+                           operator.status AS operator_status,
+                           operator.email_verified_at IS NOT NULL AS email_verified,
+                           grant_scope.scope_code
+                      FROM platform_support_grants support_grant
+                      JOIN tenants tenant ON tenant.id = support_grant.tenant_id
+                      JOIN platform_operators operator
+                        ON operator.id = support_grant.requested_by_operator_id
+                      JOIN platform_support_grant_scopes grant_scope
+                        ON grant_scope.grant_id = support_grant.id
+                     WHERE support_grant.public_id = ?
+                    """, grantPublicId);
+            assertThat(persistedGrant)
+                    .as("the approved support grant fixture must satisfy every persisted access condition")
+                    .containsEntry("status", "APPROVED")
+                    .containsEntry("revoked_at", null)
+                    .containsEntry("started", 1L)
+                    .containsEntry("unexpired", 1L)
+                    .containsEntry("tenant_status", "ACTIVE")
+                    .containsEntry("operator_status", "ACTIVE")
+                    .containsEntry("email_verified", 1L)
+                    .containsEntry("scope_code", "TENANT_METADATA_READ");
             var metadata = service.read(tenantPublicId, grantPublicId, operationRef);
             assertThat(metadata.tenantPublicId()).isEqualTo(tenantPublicId);
             assertThat(metadata.tenantCode()).isEqualTo("ACME-01");
@@ -256,15 +286,14 @@ class PlatformSupportTenantMetadataReadMySqlIntegrationTest {
 
     private static long insertApprovedGrant(JdbcTemplate jdbc, String publicId, long tenantId,
                                             long requesterId, long approverId, String requestOperation) {
-        Instant now = Instant.now();
         jdbc.update("""
                 INSERT INTO platform_support_grants
                   (public_id, tenant_id, requested_by_operator_id, approved_by_operator_id,
                    operation_ref, purpose, status, starts_at, expires_at, approved_at)
                 VALUES (?, ?, ?, ?, ?, 'Approved tenant metadata support inspection',
-                        'APPROVED', ?, ?, UTC_TIMESTAMP(6))
-                """, publicId, tenantId, requesterId, approverId, requestOperation,
-                Timestamp.from(now.minusSeconds(60)), Timestamp.from(now.plusSeconds(3600)));
+                        'APPROVED', DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 60 SECOND),
+                        DATE_ADD(UTC_TIMESTAMP(6), INTERVAL 1 HOUR), UTC_TIMESTAMP(6))
+                """, publicId, tenantId, requesterId, approverId, requestOperation);
         long grantId = jdbc.queryForObject(
                 "SELECT id FROM platform_support_grants WHERE public_id = ?", Long.class, publicId);
         jdbc.update("""

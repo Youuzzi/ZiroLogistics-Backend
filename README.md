@@ -90,10 +90,10 @@ This is a conceptual map of the current code organization, not a guarantee that 
 | Area | Technology |
 |---|---|
 | Language/runtime | Java 21 |
-| Application framework | Spring Boot 3.5.16 |
+| Application framework | Spring Boot 4.2.0 |
 | HTTP | Spring Web / embedded Tomcat |
-| Security | Spring Security 6.5.x, OAuth2 Resource Server, RSA-signed JWT |
-| Persistence | Spring Data JPA / Hibernate |
+| Security | Spring Security 7.2.0, OAuth2 Resource Server, RSA-signed JWT |
+| Persistence | Spring Data JPA 4.2.0 / Hibernate ORM 7.4.15.Final |
 | Database | MySQL 8.4 |
 | Schema migration | Flyway 11.20.3 |
 | Build | Maven Wrapper 3.9.14 |
@@ -102,6 +102,8 @@ This is a conceptual map of the current code organization, not a guarantee that 
 | Coverage | JaCoCo |
 | Containerization | Docker and Docker Compose |
 | CI/security checks | GitHub Actions, dependency vulnerability scanning (OSV), CodeQL, authenticated API DAST (OWASP ZAP) |
+
+The resolved Spring Framework version is 7.1.0. The 2026-12-06 Spring security upgrade and its validation evidence are recorded in [Spring Framework Security Remediation](docs/security/spring-framework-upgrade-2026-12-06.md).
 
 Dependency versions and build configuration are defined in [pom.xml](pom.xml). Workflow definitions are under [.github/workflows](.github/workflows).
 

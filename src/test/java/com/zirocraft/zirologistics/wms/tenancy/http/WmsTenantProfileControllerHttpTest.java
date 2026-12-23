@@ -10,8 +10,8 @@ import com.zirocraft.zirologistics.wms.tenancy.application.WmsTenantProfileServi
 import com.zirocraft.zirologistics.wms.tenancy.domain.TenantStatus;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -45,13 +45,13 @@ class WmsTenantProfileControllerHttpTest {
 
     @Autowired private MockMvc mockMvc;
 
-    @MockBean(name = "wmsAccessJwtDecoder")
+    @MockitoBean(name = "wmsAccessJwtDecoder")
     private JwtDecoder accessJwtDecoder;
-    @MockBean(name = "wmsTenantSelectionJwtDecoder")
+    @MockitoBean(name = "wmsTenantSelectionJwtDecoder")
     private JwtDecoder tenantSelectionDecoder;
-    @MockBean
+    @MockitoBean
     private WmsJwtAuthenticationConverter authenticationConverter;
-    @MockBean
+    @MockitoBean
     private WmsTenantProfileService profileService;
 
     @Test

@@ -123,6 +123,8 @@ A successful verification yields an opaque proof handle; store only its digest. 
 
 Proof validity is at most **5 minutes** from successful verification. It is one-time and purpose-specific. A proof for role assignment cannot authorize single-operator activation or a different action.
 
+The `MySqlWmsTenantMfaStepUpProofStorageAdapter` now enforces this lifetime at the persistence boundary as well: it rejects expiries beyond five minutes before issuing SQL and accepts the exact five-minute maximum. `MySqlWmsTenantMfaStepUpProofStorageAdapterTest` covers both boundaries. The replay adapter now also rejects watermark updates without an active caller transaction, preserving atomicity with challenge consumption and proof issuance; its MySQL integration test covers that guard and concurrent same-step attempts. The opt-in persistence configuration exposes the proof adapter bean. These close bounded persistence/composition gaps only; proof orchestration and protected-action consumption remain open.
+
 The protected application service must consume the proof inside the same database transaction as the protected state change, after locking/revalidating the proof and current membership. Proof consumption and the state change must commit or roll back together. A proof cannot be consumed in a controller and then passed as a boolean to a service.
 
 Do not add `mfa_at` to the normal tenant access JWT as the authoritative proof. A reusable access-token claim would outlive the one-time action and cannot by itself prevent replay. If request authentication later exposes an assurance summary, it is informational only; the persisted proof remains authoritative for privileged commands.

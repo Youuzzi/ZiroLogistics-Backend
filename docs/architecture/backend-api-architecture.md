@@ -2,7 +2,7 @@
 
 **Status:** Historical API completion plan. Its delivery workstreams are retained as implementation history; current API compatibility guidance is in [WMS API v1 Reference](../api/wms-api-v1-reference.md).
 **Starting baseline:** `0441d900f19c028bc5f413695205d04630e73226` (historical).
-**Current runtime:** Java 21, Spring Boot 3.5.16, WMS-only servlet runtime, MySQL 8.4.
+**Current runtime (2026-12-06):** Java 21, Spring Boot 4.2.0, Spring Framework 7.1.0, Spring Security 7.2.0, WMS-only servlet runtime, MySQL 8.4.
 **API prefix:** `/api/wms/v1`.
 
 ## 1. Objective

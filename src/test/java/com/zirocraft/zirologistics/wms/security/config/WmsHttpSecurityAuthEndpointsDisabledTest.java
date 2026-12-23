@@ -7,8 +7,8 @@ import com.zirocraft.zirologistics.wms.security.authentication.http.WmsHttpApiEn
 import com.zirocraft.zirologistics.wms.security.authentication.http.WmsPublicAuthEndpointsEnabledCondition;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
@@ -50,10 +50,10 @@ class WmsHttpSecurityAuthEndpointsDisabledTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @MockBean(name = "wmsAccessJwtDecoder")
+    @MockitoBean(name = "wmsAccessJwtDecoder")
     private JwtDecoder accessJwtDecoder;
 
-    @MockBean
+    @MockitoBean
     private WmsJwtAuthenticationConverter authenticationConverter;
 
     @Test

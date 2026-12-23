@@ -4,6 +4,10 @@
 **Audit mode:** source-first. The complete repository tree and Java file inventory were enumerated before documentation review; all 21 production controllers and their route annotations were inspected, along with focused production/test source across Stage 16, identity, inventory, workflow, reporting, API and worker paths.
 **Status:** active audit checkpoint, not a production-readiness certification. The 231 production and 170 test Java paths are inventoried, but exhaustive file-by-file reading of every remaining class and test is still in progress; this document must not be read as a claim that all 401 files have already been fully reviewed.
 
+## 2026-12-06 post-baseline refresh
+
+Workspace HEAD is `bee95bca6fb90419b0594e3071cf5315a7ffcade`; the current inventory is 231 production Java files and 172 test Java files. All current production and test files compile under the Spring Boot 4.2.0 migration. The initial post-upgrade `clean verify` completed with 824 tests. After the follow-up proof-lifetime regression was added, the latest `mvn -Pwms-runtime clean verify` completed with 826 tests, 0 failures, 0 errors, and 305 skipped. Docker was unavailable, so MySQL/Testcontainers coverage is not verified by this local run. The separate [full audit checkpoint](backend-full-audit-2026-12-06.md) records file review boundaries; compilation and test execution are not equivalent to file-by-file semantic review.
+
 ## 1. Repository inventory
 
 The recursive Git tree at the source baseline was complete (not truncated).
@@ -203,7 +207,7 @@ Request-ID behavior differs by command. Inventory posting and several workflow c
 - The Argon2 probes remain guarded by system properties `wms.argon2.benchmark=true` and `wms.argon2.concurrency=true`; ordinary CI does not execute those opt-in probes unless those properties are supplied.
 - Mainline [Backend CI](https://github.com/Youuzzi/ZiroLogistics-Backend/actions/runs/47509648865) passed 822 tests with 0 failures, 0 errors and 2 skips; the two skips are exactly `WmsArgon2idBenchmarkTest` and `WmsArgon2idConcurrencyTest`, each gated by its opt-in system property. The same job completed full regression/package, runtime entry-point verification and Docker image build. [CodeQL](https://github.com/Youuzzi/ZiroLogistics-Backend/actions/runs/47509648717) and [dependency submission](https://github.com/Youuzzi/ZiroLogistics-Backend/actions/runs/47509648641) also passed. PR #544 authenticated DAST passed on its PR head.
 - `pom.xml` configures JaCoCo reporting but no minimum coverage check was found. No springdoc OpenAPI or Spring Boot Actuator dependency was found in the inspected build.
-- Runtime profile is `wms`; Java 21, Spring Boot 3.5.16, MySQL 8.4 and Flyway V1–V37 are the current repository baseline. New migrations begin at V38.
+- Runtime profile is `wms`; Java 21, Spring Boot 4.2.0, Spring Framework 7.1.0, MySQL 8.4 and Flyway V1–V37 are the current repository baseline. New migrations begin at V38.
 
 ## 7. Mainline changes relevant to this checkpoint
 

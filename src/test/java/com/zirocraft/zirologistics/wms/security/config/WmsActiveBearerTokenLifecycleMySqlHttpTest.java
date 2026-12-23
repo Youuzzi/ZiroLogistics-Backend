@@ -20,9 +20,9 @@ import com.zirocraft.zirologistics.wms.tenancy.infrastructure.persistence.Tenant
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -105,11 +105,11 @@ class WmsActiveBearerTokenLifecycleMySqlHttpTest {
     @Autowired @Qualifier("wmsTenantSelectionJwtDecoder")
     private JwtDecoder tenantSelectionJwtDecoder;
 
-    @MockBean(name = "wmsAccessJwtDecoder")
+    @MockitoBean(name = "wmsAccessJwtDecoder")
     private JwtDecoder accessJwtDecoder;
 
 
-    @MockBean
+    @MockitoBean
     private WmsEmailOutboxEncryptionService emailOutboxEncryptionService;
 
     @Test

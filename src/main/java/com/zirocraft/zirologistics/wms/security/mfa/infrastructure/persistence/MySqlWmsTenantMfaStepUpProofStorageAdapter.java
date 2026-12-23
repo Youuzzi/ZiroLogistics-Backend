@@ -7,6 +7,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.Duration;
 import java.util.Objects;
 import java.util.Set;
 
@@ -20,6 +21,8 @@ import java.util.Set;
  */
 public final class MySqlWmsTenantMfaStepUpProofStorageAdapter
         implements WmsTenantMfaStepUpProofStoragePort {
+
+    private static final Duration MAX_PROOF_LIFETIME = Duration.ofMinutes(5);
 
     private static final Set<String> ALLOWED_PURPOSES = Set.of(
             "SINGLE_OPERATOR_ACTIVATION",
@@ -48,8 +51,8 @@ public final class MySqlWmsTenantMfaStepUpProofStorageAdapter
         validate(proofDigest, userId, tenantId, membershipId, credentialVersion, purpose);
         Objects.requireNonNull(verifiedAt, "verifiedAt must not be null");
         Objects.requireNonNull(expiresAt, "expiresAt must not be null");
-        if (!expiresAt.isAfter(verifiedAt)) {
-            throw new IllegalArgumentException("expiresAt must be after verifiedAt");
+        if (!expiresAt.isAfter(verifiedAt) || expiresAt.isAfter(verifiedAt.plus(MAX_PROOF_LIFETIME))) {
+            throw new IllegalArgumentException("Step-up proof expiry must be within five minutes");
         }
         return jdbc.update("""
                 INSERT INTO wms_tenant_mfa_step_up_proofs

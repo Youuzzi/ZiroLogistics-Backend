@@ -1,5 +1,7 @@
 # WMS Runtime Boundary
 
+**Toolchain checkpoint (2026-12-06):** Java 21, Spring Boot 4.2.0, Spring Framework 7.1.0, Spring Security 7.2.0, Spring Data JPA 4.2.0, Hibernate ORM 7.4.15.Final, and Flyway 11.20.3. See [Spring Framework Security Remediation](../security/spring-framework-upgrade-2026-12-06.md) for the BOM and regression evidence.
+
 ## Purpose
 
 This repository runs one supported application: the tenant-aware WMS. The former single-tenant Logistics runtime has been retired. Historical schema exports and audit records may remain as documentation/reference material, but they are not executable runtime components.

@@ -10,8 +10,8 @@ import com.zirocraft.zirologistics.wms.security.config.WmsHttpSecurityTestApplic
 import com.zirocraft.zirologistics.wms.security.config.WmsSecurityConfiguration;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -45,11 +45,11 @@ class WmsReplenishmentHttpBoundaryTest {
     private static final String TASKS = "/api/wms/v1/tenants/current/replenishment-tasks";
 
     @Autowired MockMvc mockMvc;
-    @MockBean(name="wmsAccessJwtDecoder") JwtDecoder accessJwtDecoder;
-    @MockBean(name="wmsTenantSelectionJwtDecoder") JwtDecoder tenantSelectionDecoder;
-    @MockBean WmsJwtAuthenticationConverter authenticationConverter;
-    @MockBean WmsReplenishmentPlanningService planningService;
-    @MockBean WmsReplenishmentTaskService taskService;
+    @MockitoBean(name="wmsAccessJwtDecoder") JwtDecoder accessJwtDecoder;
+    @MockitoBean(name="wmsTenantSelectionJwtDecoder") JwtDecoder tenantSelectionDecoder;
+    @MockitoBean WmsJwtAuthenticationConverter authenticationConverter;
+    @MockitoBean WmsReplenishmentPlanningService planningService;
+    @MockitoBean WmsReplenishmentTaskService taskService;
 
     private final WmsAuthenticatedPrincipal principal = new WmsAuthenticatedPrincipal(
             "user-public-id", 20L, "tenant-public-id", 30L, "membership-public-id", 1L,

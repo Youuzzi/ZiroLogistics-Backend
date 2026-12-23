@@ -553,6 +553,26 @@ class WmsStockCountMySqlIntegrationTest {
         assertThrows(AccessDeniedException.class, () -> stockCountService.approve(counter, countPublicId));
         assertThrows(AccessDeniedException.class, () -> stockCountService.approve(reviewer, countPublicId));
 
+        Fixture otherTenant = fixture("NONE");
+        long stockBeforeForeignApproval = count(
+                "SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id = ?", fixture.tenantId());
+        long auditBeforeForeignApproval = count(
+                "SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id = ?", fixture.tenantId());
+        long foreignAuditBefore = count(
+                "SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id = ?", otherTenant.tenantId());
+        BigDecimal onHandBeforeForeignApproval = onHand(fixture);
+        assertThrows(com.zirocraft.zirologistics.wms.application.WmsResourceNotFoundException.class,
+                () -> stockCountService.approve(otherTenant.principal(), countPublicId));
+        assertEquals("UNDER_REVIEW", stockCountService.get(fixture.principal(), countPublicId).get("status"));
+        assertEquals(Boolean.TRUE, stockCountService.get(fixture.principal(), countPublicId).get("freezeStock"));
+        assertEquals(onHandBeforeForeignApproval, onHand(fixture));
+        assertEquals(stockBeforeForeignApproval,
+                count("SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id = ?", fixture.tenantId()));
+        assertEquals(auditBeforeForeignApproval,
+                count("SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id = ?", fixture.tenantId()));
+        assertEquals(foreignAuditBefore,
+                count("SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id = ?", otherTenant.tenantId()));
+
         WmsAuthenticatedPrincipal approver = secondCounter(fixture);
         Map<String, Object> approved = stockCountService.approve(approver, countPublicId);
         assertEquals("APPROVED", approved.get("status"));

@@ -2,6 +2,7 @@ package com.zirocraft.zirologistics.wms.security.config;
 
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
+import org.springframework.context.annotation.Import;
 
 /**
  * Minimal Boot configuration for WMS HTTP security slice tests.
@@ -12,5 +13,6 @@ import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
  */
 @SpringBootConfiguration(proxyBeanMethods = false)
 @EnableAutoConfiguration
+@Import(WmsCorsConfiguration.class)
 public class WmsHttpSecurityTestApplication {
 }

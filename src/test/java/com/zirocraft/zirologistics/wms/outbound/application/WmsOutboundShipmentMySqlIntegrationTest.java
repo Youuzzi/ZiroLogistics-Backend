@@ -253,6 +253,56 @@ class WmsOutboundShipmentMySqlIntegrationTest {
     }
 
     @Test
+    void pickingConfirmationRequiresPickingPermissionEvenWhenInventoryReserveIsGranted() {
+        String shipmentId = createShipment(fixture);
+        String lineId = addLine(fixture, shipmentId, "5.0000");
+        shipmentService.allocate(fixture.principal(), shipmentId, lineId,
+                new WmsOutboundShipmentService.AllocationCommand(List.of(
+                        new WmsOutboundShipmentService.AllocationLine(
+                                fixture.receivingLocationPublicId(), null,
+                                new BigDecimal("5.0000"), List.of()))));
+        shipmentService.release(fixture.principal(), shipmentId);
+        String taskId = (String) pickingService.create(fixture.principal(),
+                new WmsPickingManagementService.CreatePickingCommand(
+                        shipmentId, "PICK-" + UUID.randomUUID().toString().substring(0, 8), "NORMAL", null))
+                .get("public_id");
+        pickingService.assign(fixture.principal(), taskId,
+                new WmsPickingManagementService.AssignPickingCommand(fixture.membershipPublicId()));
+        pickingService.start(fixture.principal(), taskId);
+
+        String staging = UUID.randomUUID().toString();
+        long warehouseId = jdbc.queryForObject(
+                "SELECT id FROM warehouses WHERE tenant_id = ? AND public_id = ?",
+                Long.class, fixture.tenantId(), fixture.warehousePublicId());
+        jdbc.update("""
+                INSERT INTO warehouse_locations(public_id, tenant_id, warehouse_id, location_code,
+                    location_name, location_type, status)
+                VALUES (?, ?, ?, ?, 'Staging', 'STAGING', 'ACTIVE')
+                """, staging, fixture.tenantId(), warehouseId,
+                "STG_" + UUID.randomUUID().toString().substring(0, 8));
+
+        int ledgerBefore = count(
+                "SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id = ?", fixture.tenantId());
+        revokePermission(fixture, "WMS_PICKING_CONFIRM");
+
+        assertThrows(AccessDeniedException.class, () -> pickingService.confirm(
+                fixture.principal(), taskId, 1,
+                new WmsPickingManagementService.ConfirmPickingCommand(
+                        UUID.randomUUID(), new BigDecimal("2.0000"), staging, List.of(), null)));
+
+        assertEquals(new BigDecimal("5.0000"), reserved(fixture));
+        assertEquals(new BigDecimal("5.0000"), onHand(fixture));
+        assertEquals(ledgerBefore, count(
+                "SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id = ?", fixture.tenantId()));
+        assertEquals(new BigDecimal("0.0000"), jdbc.queryForObject("""
+                SELECT picked_qty FROM picking_task_lines
+                WHERE tenant_id = ?
+                  AND picking_task_id = (SELECT id FROM picking_tasks WHERE tenant_id = ? AND public_id = ?)
+                  AND line_number = 1
+                """, BigDecimal.class, fixture.tenantId(), fixture.tenantId(), taskId));
+    }
+
+    @Test
     void pickingConsumesReservationAndMovesStockToStagingAtomically() {
         String shipmentId=createShipment(fixture);
         String lineId=addLine(fixture,shipmentId,"5.0000");
@@ -358,6 +408,23 @@ class WmsOutboundShipmentMySqlIntegrationTest {
         assertEquals("PACKED", shipmentStatus(fixture, shipmentId));
         assertEquals(ledgerBeforeShipping,
                 count("SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id=?",fixture.tenantId()));
+        Fixture otherTenant = fixture("NONE");
+        int foreignLedgerBefore = count(
+                "SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id=?", otherTenant.tenantId());
+        int foreignAuditBefore = count(
+                "SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id=?", otherTenant.tenantId());
+        assertThrows(WmsResourceNotFoundException.class,
+                () -> shippingService.ship(otherTenant.principal(), shipmentId,
+                        new WmsShippingManagementService.ShipCommand(
+                                UUID.randomUUID(), null, "FOREIGN-TRACK-" + UUID.randomUUID(), null)));
+        assertEquals("PACKED", shipmentStatus(fixture, shipmentId));
+        assertEquals(ledgerBeforeShipping,
+                count("SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id=?", fixture.tenantId()));
+        assertEquals(new BigDecimal("5.0000"), onHand(fixture));
+        assertEquals(foreignLedgerBefore,
+                count("SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id=?", otherTenant.tenantId()));
+        assertEquals(foreignAuditBefore,
+                count("SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id=?", otherTenant.tenantId()));
         WmsAuthenticatedPrincipal shippingPrincipal = independentShippingPrincipal(fixture);
         long shippingActorMembershipId = shippingPrincipal.membershipId();
         UUID shippingRequestId = UUID.randomUUID();
@@ -1303,6 +1370,95 @@ class WmsOutboundShipmentMySqlIntegrationTest {
     }
 
     @Test
+    void transferReceiptRejectsForeignTenantSerialWithoutChangingEitherTenant() {
+        Fixture own = fixture("SERIAL");
+        Fixture foreign = fixture("SERIAL");
+        String ownSerialNumber = "OWN-RECEIPT-" + UUID.randomUUID();
+        String foreignSerialNumber = "FOREIGN-RECEIPT-" + UUID.randomUUID();
+        receive(own, "1.0000", List.of(ownSerialNumber));
+        receive(foreign, "1.0000", List.of(foreignSerialNumber));
+        String ownSerialId = jdbc.queryForObject(
+                "SELECT public_id FROM inventory_serials WHERE tenant_id=? AND serial_number=?",
+                String.class, own.tenantId(), ownSerialNumber);
+        String foreignSerialId = jdbc.queryForObject(
+                "SELECT public_id FROM inventory_serials WHERE tenant_id=? AND serial_number=?",
+                String.class, foreign.tenantId(), foreignSerialNumber);
+        Destination destination = destination(own);
+        String transferId = createTransfer(own, destination, "1.0000", List.of(ownSerialId));
+        String allocationId = allocationPublicId(own, transferId);
+        transferService.release(own.principal(), transferId, UUID.randomUUID());
+        transferService.dispatch(own.principal(), transferId,
+                new WmsInterWarehouseTransferService.DispatchCommand(UUID.randomUUID(),
+                        List.of(new WmsInterWarehouseTransferService.DispatchAllocation(
+                                allocationId, BigDecimal.ONE, List.of(ownSerialId))), null));
+        int ownLedgerBefore = count("SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id=?", own.tenantId());
+        int foreignLedgerBefore = count("SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id=?", foreign.tenantId());
+        int ownAuditBefore = count("SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id=?", own.tenantId());
+        WmsAuthenticatedPrincipal receiver = independentReceivingPrincipal(own);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> transferService.receive(receiver, transferId,
+                        new WmsInterWarehouseTransferService.ReceiveCommand(UUID.randomUUID(),
+                                List.of(new WmsInterWarehouseTransferService.ReceiveAllocation(
+                                        allocationId, BigDecimal.ONE, BigDecimal.ZERO, BigDecimal.ZERO,
+                                        List.of(foreignSerialId), List.of(), List.of())), null)));
+
+        assertEquals("IN_TRANSIT", transferStatus(own, transferId));
+        assertEquals("IN_TRANSIT", serialStatus(own, ownSerialId));
+        assertEquals("AVAILABLE", serialStatus(foreign, foreignSerialId));
+        assertEquals(BigDecimal.ZERO.setScale(4), balanceAt(own, destination.warehousePublicId(),
+                destination.locationPublicId(), "AVAILABLE"));
+        assertEquals(ownLedgerBefore,
+                count("SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id=?", own.tenantId()));
+        assertEquals(foreignLedgerBefore,
+                count("SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id=?", foreign.tenantId()));
+        assertEquals(ownAuditBefore, count("SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id=?",
+                own.tenantId()));
+        assertEquals(0, count("""
+                SELECT COUNT(*) FROM stock_transfer_allocations
+                WHERE tenant_id=? AND id=(SELECT a.id FROM stock_transfer_allocations a
+                  JOIN stock_transfer_lines l ON l.id=a.stock_transfer_line_id AND l.tenant_id=a.tenant_id
+                  JOIN stock_transfers t ON t.id=l.stock_transfer_id AND l.tenant_id=t.tenant_id
+                  WHERE t.tenant_id=? AND t.public_id=?) AND received_qty>0
+                """, own.tenantId(), own.tenantId(), transferId));
+    }
+
+    @Test
+    void transferReceiptRejectsForeignTenantPrincipalWithoutChangingTransfer() {
+        Destination destination = destination(fixture);
+        String transferId = createTransfer(fixture, destination, "1.0000", List.of());
+        String allocationId = allocationPublicId(fixture, transferId);
+        transferService.release(fixture.principal(), transferId, UUID.randomUUID());
+        transferService.dispatch(fixture.principal(), transferId,
+                new WmsInterWarehouseTransferService.DispatchCommand(UUID.randomUUID(),
+                        List.of(new WmsInterWarehouseTransferService.DispatchAllocation(
+                                allocationId, BigDecimal.ONE, List.of())), null));
+        Fixture otherTenant = fixture("NONE");
+        int ledgerBefore = count("SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id=?", fixture.tenantId());
+        int auditBefore = count("SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id=?", fixture.tenantId());
+
+        assertThrows(WmsResourceNotFoundException.class,
+                () -> transferService.receive(otherTenant.principal(), transferId,
+                        new WmsInterWarehouseTransferService.ReceiveCommand(UUID.randomUUID(),
+                                List.of(new WmsInterWarehouseTransferService.ReceiveAllocation(
+                                        allocationId, BigDecimal.ONE, BigDecimal.ZERO, BigDecimal.ZERO,
+                                        List.of(), List.of(), List.of())), null)));
+
+        assertEquals("IN_TRANSIT", transferStatus(fixture, transferId));
+        assertEquals(0, count("""
+                SELECT COUNT(*) FROM stock_transfer_allocations
+                WHERE tenant_id=? AND id=(SELECT a.id FROM stock_transfer_allocations a
+                  JOIN stock_transfer_lines l ON l.id=a.stock_transfer_line_id AND l.tenant_id=a.tenant_id
+                  JOIN stock_transfers t ON t.id=l.stock_transfer_id AND l.tenant_id=t.tenant_id
+                  WHERE t.tenant_id=? AND t.public_id=?) AND received_qty>0
+                """, fixture.tenantId(), fixture.tenantId(), transferId));
+        assertEquals(BigDecimal.ZERO.setScale(4), balanceAt(fixture, destination.warehousePublicId(),
+                destination.locationPublicId(), "AVAILABLE"));
+        assertEquals(ledgerBefore, count("SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id=?", fixture.tenantId()));
+        assertEquals(auditBefore, count("SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id=?", fixture.tenantId()));
+    }
+
+    @Test
     void transferDispatchRejectsForeignTenantAllocationWithoutStockOrLedgerSideEffects() {
         Destination ownDestination = destination(fixture);
         String ownTransfer = createTransfer(fixture, ownDestination, "5.0000", List.of());
@@ -1375,6 +1531,100 @@ class WmsOutboundShipmentMySqlIntegrationTest {
                         null));
         assertEquals("IN_TRANSIT", transferStatus(fixture, firstTransfer));
         assertEquals(onHandBefore.subtract(new BigDecimal("5.0000")), onHand(fixture));
+    }
+
+    @Test
+    void transferDispatchRejectsForeignTenantSerialWithoutStockOrLedgerSideEffects() {
+        Fixture own = fixture("SERIAL");
+        Fixture foreign = fixture("SERIAL");
+        String ownSerialNumber = "OWN-DISPATCH-" + UUID.randomUUID();
+        String foreignSerialNumber = "FOREIGN-DISPATCH-" + UUID.randomUUID();
+        receive(own, "1.0000", List.of(ownSerialNumber));
+        receive(foreign, "1.0000", List.of(foreignSerialNumber));
+        String ownSerialId = jdbc.queryForObject(
+                "SELECT public_id FROM inventory_serials WHERE tenant_id=? AND serial_number=?",
+                String.class, own.tenantId(), ownSerialNumber);
+        String foreignSerialId = jdbc.queryForObject(
+                "SELECT public_id FROM inventory_serials WHERE tenant_id=? AND serial_number=?",
+                String.class, foreign.tenantId(), foreignSerialNumber);
+        Destination destination = destination(own);
+        String transferId = createTransfer(own, destination, "1.0000", List.of(ownSerialId));
+        String allocationId = allocationPublicId(own, transferId);
+        transferService.release(own.principal(), transferId, UUID.randomUUID());
+        int ownLedgerBefore = count("SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id=?", own.tenantId());
+        int foreignLedgerBefore = count("SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id=?", foreign.tenantId());
+        int ownAuditBefore = count("SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id=?", own.tenantId());
+
+        assertThrows(IllegalArgumentException.class,
+                () -> transferService.dispatch(own.principal(), transferId,
+                        new WmsInterWarehouseTransferService.DispatchCommand(UUID.randomUUID(),
+                                List.of(new WmsInterWarehouseTransferService.DispatchAllocation(
+                                        allocationId, BigDecimal.ONE, List.of(foreignSerialId))), null)));
+
+        assertEquals("RELEASED", transferStatus(own, transferId));
+        assertEquals("AVAILABLE", serialStatus(own, ownSerialId));
+        assertEquals("AVAILABLE", serialStatus(foreign, foreignSerialId));
+        assertEquals(ownLedgerBefore,
+                count("SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id=?", own.tenantId()));
+        assertEquals(foreignLedgerBefore,
+                count("SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id=?", foreign.tenantId()));
+        assertEquals(ownAuditBefore, count("SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id=?",
+                own.tenantId()));
+    }
+
+    @Test
+    void transferReceiptRejectsForeignTenantAllocationWithoutChangingEitherTransfer() {
+        Fixture own = fixture("NONE");
+        Fixture foreign = fixture("NONE");
+        receive(own, "1.0000", List.of());
+        receive(foreign, "1.0000", List.of());
+        Destination ownDestination = destination(own);
+        Destination foreignDestination = destination(foreign);
+        String ownTransferId = createTransfer(own, ownDestination, "1.0000", List.of());
+        String foreignTransferId = createTransfer(foreign, foreignDestination, "1.0000", List.of());
+        String ownAllocationId = allocationPublicId(own, ownTransferId);
+        String foreignAllocationId = allocationPublicId(foreign, foreignTransferId);
+        transferService.release(own.principal(), ownTransferId, UUID.randomUUID());
+        transferService.release(foreign.principal(), foreignTransferId, UUID.randomUUID());
+        transferService.dispatch(own.principal(), ownTransferId,
+                new WmsInterWarehouseTransferService.DispatchCommand(UUID.randomUUID(),
+                        List.of(new WmsInterWarehouseTransferService.DispatchAllocation(
+                                ownAllocationId, BigDecimal.ONE, List.of())), null));
+        transferService.dispatch(foreign.principal(), foreignTransferId,
+                new WmsInterWarehouseTransferService.DispatchCommand(UUID.randomUUID(),
+                        List.of(new WmsInterWarehouseTransferService.DispatchAllocation(
+                                foreignAllocationId, BigDecimal.ONE, List.of())), null));
+        int ownLedgerBefore = count("SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id=?", own.tenantId());
+        int foreignLedgerBefore = count("SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id=?", foreign.tenantId());
+        int ownAuditBefore = count("SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id=?", own.tenantId());
+        int foreignAuditBefore = count("SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id=?", foreign.tenantId());
+        WmsAuthenticatedPrincipal receiver = independentReceivingPrincipal(own);
+
+        assertThrows(WmsResourceNotFoundException.class,
+                () -> transferService.receive(receiver, ownTransferId,
+                        new WmsInterWarehouseTransferService.ReceiveCommand(UUID.randomUUID(),
+                                List.of(new WmsInterWarehouseTransferService.ReceiveAllocation(
+                                        foreignAllocationId, BigDecimal.ONE, BigDecimal.ZERO, BigDecimal.ZERO,
+                                        List.of(), List.of(), List.of())), null)));
+
+        assertEquals("IN_TRANSIT", transferStatus(own, ownTransferId));
+        assertEquals("IN_TRANSIT", transferStatus(foreign, foreignTransferId));
+        assertEquals(BigDecimal.ZERO.setScale(4), balanceAt(own, ownDestination.warehousePublicId(),
+                ownDestination.locationPublicId(), "AVAILABLE"));
+        assertEquals(BigDecimal.ZERO.setScale(4), balanceAt(foreign, foreignDestination.warehousePublicId(),
+                foreignDestination.locationPublicId(), "AVAILABLE"));
+        assertEquals(ownLedgerBefore,
+                count("SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id=?", own.tenantId()));
+        assertEquals(foreignLedgerBefore,
+                count("SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id=?", foreign.tenantId()));
+        assertEquals(ownAuditBefore,
+                count("SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id=?", own.tenantId()));
+        assertEquals(foreignAuditBefore,
+                count("SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id=?", foreign.tenantId()));
+        assertEquals(0, count("SELECT COUNT(*) FROM stock_transfer_allocations WHERE tenant_id=? AND public_id=? AND received_qty>0",
+                own.tenantId(), ownAllocationId));
+        assertEquals(0, count("SELECT COUNT(*) FROM stock_transfer_allocations WHERE tenant_id=? AND public_id=? AND received_qty>0",
+                foreign.tenantId(), foreignAllocationId));
     }
 
     @Test
@@ -1748,6 +1998,34 @@ class WmsOutboundShipmentMySqlIntegrationTest {
         assertEquals(allocationsBefore, count(
                 "SELECT COUNT(*) FROM outbound_shipment_allocations WHERE tenant_id = ?", fixture.tenantId()));
         assertEquals("DRAFT", shipmentStatus(fixture, ownShipmentId));
+    }
+
+    @Test
+    void outboundReleaseRejectsForeignTenantPrincipalWithoutChangingShipmentOrReservation() {
+        String shipmentId = createShipment(fixture);
+        String lineId = addLine(fixture, shipmentId, "1.0000");
+        shipmentService.allocate(fixture.principal(), shipmentId, lineId,
+                new WmsOutboundShipmentService.AllocationCommand(List.of(
+                        new WmsOutboundShipmentService.AllocationLine(
+                                fixture.receivingLocationPublicId(), null, BigDecimal.ONE, List.of()))));
+        Fixture otherTenant = fixture("NONE");
+        int auditBefore = count(
+                "SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id = ? AND subject_public_id = ?",
+                fixture.tenantId(), shipmentId);
+
+        assertThrows(WmsResourceNotFoundException.class,
+                () -> shipmentService.release(otherTenant.principal(), shipmentId));
+
+        assertEquals("DRAFT", shipmentStatus(fixture, shipmentId));
+        assertEquals(BigDecimal.ONE.setScale(4), reserved(fixture));
+        assertEquals(auditBefore, count(
+                "SELECT COUNT(*) FROM tenant_audit_events WHERE tenant_id = ? AND subject_public_id = ?",
+                fixture.tenantId(), shipmentId));
+        assertEquals(0, count("""
+                SELECT COUNT(*) FROM tenant_audit_events
+                WHERE tenant_id = ? AND subject_public_id = ?
+                  AND event_type = 'OUTBOUND_SHIPMENT_RELEASED'
+                """, fixture.tenantId(), shipmentId));
     }
 
 

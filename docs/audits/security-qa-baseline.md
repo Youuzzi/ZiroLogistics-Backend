@@ -13,7 +13,9 @@ Counts were taken from the repository tree at the checkpoint:
 | Production Java source files | 194 |
 | Java test source files | 136 |
 | WMS Flyway migrations | 32 (V1–V32) |
-| Spring Boot | 3.5.16 |
+| Spring Boot | 4.2.0 |
+| Spring Framework | 7.1.0 |
+| Spring Security | 7.2.0 |
 | Java | 21 |
 | Database target | MySQL 8.4 |
 

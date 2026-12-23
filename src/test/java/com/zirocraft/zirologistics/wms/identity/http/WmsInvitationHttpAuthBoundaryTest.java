@@ -10,8 +10,8 @@ import com.zirocraft.zirologistics.wms.security.config.WmsHttpSecurityTestApplic
 import com.zirocraft.zirologistics.wms.security.config.WmsSecurityConfiguration;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -33,12 +33,12 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 @TestPropertySource(properties = {"wms.security.jwt.enabled=true","wms.security.http.auth-endpoints-enabled=true"})
 class WmsInvitationHttpAuthBoundaryTest {
     @Autowired MockMvc mockMvc;
-    @MockBean(name="wmsAccessJwtDecoder") JwtDecoder accessJwtDecoder;
-    @MockBean(name="wmsTenantSelectionJwtDecoder") JwtDecoder tenantSelectionDecoder;
-    @MockBean WmsJwtAuthenticationConverter authenticationConverter;
-    @MockBean WmsTenantInvitationService invitationService;
-    @MockBean WmsInvitationAcceptanceService acceptanceService;
-    @MockBean WmsEmailOutboxEncryptionService encryptionService;
+    @MockitoBean(name="wmsAccessJwtDecoder") JwtDecoder accessJwtDecoder;
+    @MockitoBean(name="wmsTenantSelectionJwtDecoder") JwtDecoder tenantSelectionDecoder;
+    @MockitoBean WmsJwtAuthenticationConverter authenticationConverter;
+    @MockitoBean WmsTenantInvitationService invitationService;
+    @MockitoBean WmsInvitationAcceptanceService acceptanceService;
+    @MockitoBean WmsEmailOutboxEncryptionService encryptionService;
 
     @Test void invitationIssuanceRequiresAuthentication() throws Exception {
         mockMvc.perform(post("/api/wms/v1/invitations")

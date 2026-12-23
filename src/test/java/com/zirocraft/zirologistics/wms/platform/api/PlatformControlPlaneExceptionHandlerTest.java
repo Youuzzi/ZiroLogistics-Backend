@@ -3,6 +3,7 @@ package com.zirocraft.zirologistics.wms.platform.api;
 import com.zirocraft.zirologistics.wms.tenancy.application.WmsTenantLifecycleRejectedException;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.http.HttpInputMessage;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
@@ -10,6 +11,7 @@ import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.mock;
 
 class PlatformControlPlaneExceptionHandlerTest {
 
@@ -30,7 +32,7 @@ class PlatformControlPlaneExceptionHandlerTest {
     @Test
     void malformedHttpPayloadReturnsBadRequestEnvelope() {
         var response = handler.malformedHttpRequest(
-                new HttpMessageNotReadableException("invalid JSON"));
+                new HttpMessageNotReadableException("invalid JSON", mock(HttpInputMessage.class)));
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
         assertEquals("INVALID_REQUEST", response.getBody().code());

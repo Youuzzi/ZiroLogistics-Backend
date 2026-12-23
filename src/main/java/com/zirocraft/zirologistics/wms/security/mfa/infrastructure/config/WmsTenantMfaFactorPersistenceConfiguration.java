@@ -2,10 +2,12 @@ package com.zirocraft.zirologistics.wms.security.mfa.infrastructure.config;
 
 import com.zirocraft.zirologistics.wms.security.mfa.application.WmsTenantMfaFactorLifecyclePort;
 import com.zirocraft.zirologistics.wms.security.mfa.application.WmsTenantMfaReplayProtectionPort;
+import com.zirocraft.zirologistics.wms.security.mfa.application.WmsTenantMfaStepUpChallengeStoragePort;
+import com.zirocraft.zirologistics.wms.security.mfa.application.WmsTenantMfaStepUpProofStoragePort;
 import com.zirocraft.zirologistics.wms.security.mfa.infrastructure.persistence.MySqlWmsTenantMfaFactorLifecycleAdapter;
 import com.zirocraft.zirologistics.wms.security.mfa.infrastructure.persistence.MySqlWmsTenantMfaReplayProtectionAdapter;
 import com.zirocraft.zirologistics.wms.security.mfa.infrastructure.persistence.MySqlWmsTenantMfaStepUpChallengeStorageAdapter;
-import com.zirocraft.zirologistics.wms.security.mfa.application.WmsTenantMfaStepUpChallengeStoragePort;
+import com.zirocraft.zirologistics.wms.security.mfa.infrastructure.persistence.MySqlWmsTenantMfaStepUpProofStorageAdapter;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -37,5 +39,11 @@ public class WmsTenantMfaFactorPersistenceConfiguration {
     WmsTenantMfaStepUpChallengeStoragePort wmsTenantMfaStepUpChallengeStoragePort(
             JdbcTemplate jdbcTemplate) {
         return new MySqlWmsTenantMfaStepUpChallengeStorageAdapter(jdbcTemplate);
+    }
+
+    @Bean
+    WmsTenantMfaStepUpProofStoragePort wmsTenantMfaStepUpProofStoragePort(
+            JdbcTemplate jdbcTemplate) {
+        return new MySqlWmsTenantMfaStepUpProofStorageAdapter(jdbcTemplate);
     }
 }

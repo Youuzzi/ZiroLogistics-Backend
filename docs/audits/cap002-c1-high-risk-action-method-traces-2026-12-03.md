@@ -130,8 +130,10 @@ PR #520 is merged and its MySQL 8.4 integration scenarios are part of `main`. Th
 - Outbound allocation with `WMS_OUTBOUND_SHIPMENT_ALLOCATE` retained but `WMS_INVENTORY_RESERVE` removed must be denied by the nested reservation boundary. The test asserts that reserved stock and outbound allocation rows remain unchanged.
 - Outbound allocation with `WMS_INVENTORY_RESERVE` retained but `WMS_OUTBOUND_SHIPMENT_ALLOCATE` removed must be denied by the shipment boundary. The test asserts that no reservation or allocation is created.
 - Picking confirmation with `WMS_PICKING_CONFIRM` retained but `WMS_INVENTORY_RESERVE` removed must be denied by the nested reservation-consumption boundary. The test asserts reserved/on-hand quantities, ledger row count, and picked quantity remain unchanged.
+- Picking confirmation with `WMS_INVENTORY_RESERVE` retained but `WMS_PICKING_CONFIRM` removed must be denied by the picking service boundary, with reserved/on-hand quantities, ledger count, and picked quantity unchanged. Added in the 2026-12-06 continued audit as `pickingConfirmationRequiresPickingPermissionEvenWhenInventoryReserveIsGranted`.
+- The test fixture creates a tenant custom role (`is_system_role = 0`) and grants the operation permissions for positive-path scenarios, so these present/absent combinations are checked against a custom permission set as well as the system role template definition.
 
-This closes only the verification gap for the two-permission call paths if the PR passes and merges. It does not implement fresh-MFA enforcement, change the permission catalogue, or decide whether the two permissions should remain coupled. The business/security contract remains explicit: both permissions are currently required.
+PR #520 merged the original allocation/reservation and reserve/picking negative checks. The 2026-12-06 continued audit adds the missing `WMS_PICKING_CONFIRM` absent / `WMS_INVENTORY_RESERVE` present negative check. The outbound MySQL integration class then passed 32 tests with 0 failures/errors/skips. The current local evidence covers all independent permission-denial combinations and positive workflows on a tenant custom role. CAP002-F05 remains IN PROGRESS until this follow-up test and documentation update are merged under the register's closure rule. This evidence does not implement fresh-MFA enforcement, change the permission catalogue, or decide whether the permissions should remain coupled; both are currently required.
 
 
 ## 8. Replenishment reversal SoD disposition — verified on main source (2026-12-03)
@@ -205,3 +207,25 @@ The follow-up test branch carries the four remaining C1 adapter cases into the p
 - Inventory-adjustment posting: the same 401 / principal forwarding / 403 contract.
 
 The tests use mocked application services. They prove the HTTP authentication and adapter contract only; they do not prove persisted permission evaluation, tenant SQL isolation, SoD, inventory rollback, or audit atomicity. Those remain separate service/MySQL evidence requirements. Fresh-MFA action enforcement remains CAP002-F01 and is not closed by this HTTP coverage.
+
+## 14. Outbound release tenant-isolation follow-up (2026-12-06)
+
+`WmsOutboundShipmentMySqlIntegrationTest.outboundReleaseRejectsForeignTenantPrincipalWithoutChangingShipmentOrReservation` now verifies that a tenant-B principal cannot release a tenant-A shipment. The MySQL 8.4 Testcontainers case expects the tenant-scoped not-found response and asserts that shipment status stays DRAFT, reserved stock is unchanged, and no release audit event is inserted. The complete integration class passes 33/33 tests locally. This adds a specific route/service boundary proof; it does not close CAP002-F02's full route/query matrix.
+
+## 15. Transfer receipt bulk-serial tenant-isolation follow-up (2026-12-06)
+
+`WmsOutboundShipmentMySqlIntegrationTest.transferReceiptRejectsForeignTenantSerialWithoutChangingEitherTenant` dispatches a tenant-A serial transfer, then attempts to reconcile it using a tenant-B serial public ID. The service rejects the serial because it is not linked to that tenant-A allocation in `IN_TRANSIT` state. The test verifies no receipt ledger/audit, destination balance, allocation receipt quantity, transfer state, or serial state changes in either tenant. The service's current contract is `IllegalArgumentException` for a serial not linked to the allocation (rather than resource-not-found); the test follows that behavior. The complete MySQL 8.4 Testcontainers class passes 35/35 tests locally. CAP002-F02 remains in progress pending the full runtime route/query matrix.
+
+The same class also contains `transferReceiptRejectsForeignTenantPrincipalWithoutChangingTransfer`. It attempts receipt against a tenant-A in-transit transfer with a tenant-B principal, expects tenant-scoped not-found, and verifies no allocation receipt, destination balance, inventory-ledger, transfer status, or audit changes. The later outbound class run passes 36/36 tests. CAP002-F02 remains in progress pending the full runtime route/query matrix.
+
+## 16. Transfer dispatch bulk-serial tenant boundary (2026-12-06)
+
+`WmsOutboundShipmentMySqlIntegrationTest.transferDispatchRejectsForeignTenantSerialWithoutStockOrLedgerSideEffects` attempts dispatch of a tenant-A transfer using a tenant-B serial ID. It expects the transfer allocation state check to reject the serial and verifies that both serials remain AVAILABLE, the transfer remains RELEASED, and neither tenant's ledger changes; tenant-A audit count also remains unchanged. The outbound MySQL 8.4 Testcontainers class passes 36/36 tests with the dispatch case included. CAP002-F02 remains in progress.
+
+## 17. Transfer receipt child-allocation tenant boundary (2026-12-06)
+
+`WmsOutboundShipmentMySqlIntegrationTest.transferReceiptRejectsForeignTenantAllocationWithoutChangingEitherTransfer` attempts to receive tenant A's in-transit transfer with tenant B's allocation public ID. The service returns tenant-scoped not-found; both transfers remain IN_TRANSIT, both destination balances and receipt counters stay unchanged, and ledger/audit counts for both tenants remain unchanged. The latest outbound MySQL 8.4 Testcontainers class passes 37/37 tests. CAP002-F02 remains in progress.
+
+## 18. Final shipment ISSUE tenant boundary (2026-12-06)
+
+Extended `packingRequiresPickedQuantitiesAndSealedPackagesBeforeShipmentBecomesPacked` through its existing packed-shipment phase: before the valid independent receiver ships the shipment, a different tenant's principal attempts the final ship. It receives tenant-scoped not-found; the shipment stays PACKED, tenant-A on-hand and ledger are unchanged, and tenant-B ledger/audit are unchanged. The independent authorized shipping path then continues and passes, preserving the positive workflow assertion. The complete outbound MySQL 8.4 Testcontainers class passes 37/37 tests. CAP002-F02 remains in progress.
